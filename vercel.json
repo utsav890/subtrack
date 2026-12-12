@@ -1,0 +1,55 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/health",
+      "destination": "https://subtrack-api.onrender.com/health"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://subtrack-api.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/groups/:path*",
+      "destination": "https://subtrack-api.onrender.com/groups/:path*"
+    },
+    {
+      "source": "/invitations/accept",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-requested-with",
+          "value": "XMLHttpRequest"
+        }
+      ],
+      "destination": "https://subtrack-api.onrender.com/invitations/accept"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    }
+  ]
+}

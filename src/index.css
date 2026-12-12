@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-bg-primary: #FFFFFF;
+  --color-bg-secondary: #F6F7F5;
+  --color-text-primary: #202522;
+  --color-text-muted: #59615B;
+  --color-accent: #253D32;
+  --color-accent-pale: #E6F1E9;
+  --color-border-subtle: #E8EBE7;
+  --color-success: #26845B;
+  --color-warning: #D69B35;
+  --color-error: #D75C54;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #202522;
+    background-color: #FFFFFF;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}

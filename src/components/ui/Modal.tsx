@@ -1,0 +1,124 @@
+import React, { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import { Button } from './Button';
+
+export interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  variant?: 'modal' | 'drawer';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+const sizeClasses = {
+  sm: 'max-w-md',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+};
+
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  variant = 'modal',
+  size = 'md',
+}) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = '';
+      previousFocus?.focus?.();
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  if (variant === 'drawer') {
+    return (
+      <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+        <div
+          className="fixed inset-0 bg-[#202522]/30 transition-opacity"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+        <div
+          ref={panelRef}
+          tabIndex={-1}
+          className="relative z-10 w-full max-w-md bg-white h-full border-l border-[#E8EBE7] shadow-lg flex flex-col outline-none"
+        >
+          <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E8EBE7]">
+            <div>
+              <h2 className="text-base font-semibold text-[#202522] font-display">{title}</h2>
+              {description && <p className="text-xs text-[#59615B] mt-0.5">{description}</p>}
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+              <X className="h-4 w-4 text-[#59615B]" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          {footer && (
+            <div className="px-5 py-3.5 border-t border-[#E8EBE7] bg-[#F6F7F5]/60 flex items-center justify-end gap-2">
+              {footer}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="fixed inset-0 bg-[#202522]/30 transition-opacity"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={[
+          'relative z-10 w-full bg-white border border-[#E8EBE7] shadow-lg flex flex-col max-h-[90vh] outline-none',
+          'rounded-t-2xl sm:rounded-xl',
+          sizeClasses[size],
+        ].join(' ')}
+      >
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E8EBE7]">
+          <div>
+            <h2 className="text-base font-semibold text-[#202522] font-display">{title}</h2>
+            {description && <p className="text-xs text-[#59615B] mt-0.5">{description}</p>}
+          </div>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X className="h-4 w-4 text-[#59615B]" />
+          </Button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && (
+          <div className="px-5 py-3.5 border-t border-[#E8EBE7] bg-[#F6F7F5]/60 flex items-center justify-end gap-2 rounded-b-xl">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
