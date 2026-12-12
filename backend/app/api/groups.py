@@ -35,6 +35,7 @@ def _ensure_utc(dt: datetime) -> datetime:
 
 
 @router.get("/groups", response_model=list[GroupResponse])
+@router.get("/groups/", response_model=list[GroupResponse], include_in_schema=False)
 def list_my_groups(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -66,6 +67,12 @@ def list_my_groups(
 
 
 @router.post("/groups", response_model=GroupResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/groups/",
+    response_model=GroupResponse,
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
+)
 def create_group(
     payload: GroupCreateRequest,
     current_user: User = Depends(get_current_user),

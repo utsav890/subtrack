@@ -10,6 +10,10 @@
       "destination": "https://subtrack-api-w248.onrender.com/auth/:path*"
     },
     {
+      "source": "/groups",
+      "destination": "https://subtrack-api-w248.onrender.com/groups"
+    },
+    {
       "source": "/groups/:path*",
       "destination": "https://subtrack-api-w248.onrender.com/groups/:path*"
     },

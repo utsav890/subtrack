@@ -17,6 +17,7 @@ app = FastAPI(
     title="SubTrack API",
     version="0.3.0-phase3a",
     description="Authentication, groups, memberships, and invitations for SubTrack.",
+    redirect_slashes=False,
     docs_url=None if is_prod else "/docs",
     redoc_url=None if is_prod else "/redoc",
     openapi_url=None if is_prod else "/openapi.json",
