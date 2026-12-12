@@ -54,6 +54,12 @@ export const AdminMembersPage: React.FC = () => {
   const [inviteUrlsById, setInviteUrlsById] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
 
+  const [addDirectOpen, setAddDirectOpen] = useState(false);
+  const [addDirectEmail, setAddDirectEmail] = useState('');
+  const [addDirectRole, setAddDirectRole] = useState<BackendGroupRole>('member');
+  const [addingDirect, setAddingDirect] = useState(false);
+  const [addDirectError, setAddDirectError] = useState<string | null>(null);
+
   const canManage =
     selectedGroup?.my_role === 'group_admin' || selectedGroup?.my_role === 'super_admin';
 
@@ -255,16 +261,30 @@ export const AdminMembersPage: React.FC = () => {
         }
         actions={
           canManage && (
-            <Button
-              leftIcon={<UserPlus className="h-4 w-4" />}
-              onClick={() => {
-                setGeneratedUrl(null);
-                setInviteError(null);
-                setInviteOpen(true);
-              }}
-            >
-              Invite member
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                leftIcon={<UserPlus className="h-4 w-4" />}
+                onClick={() => {
+                  setAddDirectError(null);
+                  setAddDirectEmail('');
+                  setAddDirectRole('member');
+                  setAddDirectOpen(true);
+                }}
+              >
+                Add registered user
+              </Button>
+              <Button
+                leftIcon={<UserPlus className="h-4 w-4" />}
+                onClick={() => {
+                  setGeneratedUrl(null);
+                  setInviteError(null);
+                  setInviteOpen(true);
+                }}
+              >
+                Invite member
+              </Button>
+            </div>
           )
         }
       />
@@ -588,6 +608,91 @@ export const AdminMembersPage: React.FC = () => {
               </div>
             </div>
           )}
+        </form>
+      </Modal>
+
+      <Modal
+        open={addDirectOpen}
+        onClose={() => setAddDirectOpen(false)}
+        title="Add registered user"
+        description={`Add someone who already has a SubTrack account directly to ${selectedGroup?.name || 'this group'}.`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAddDirectOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="add-direct-member-form" loading={addingDirect}>
+              Add to group
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="add-direct-member-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!selectedGroup) return;
+            setAddDirectError(null);
+            setAddingDirect(true);
+            try {
+              const added = await apiClient.addGroupMember(selectedGroup.id, {
+                email: addDirectEmail.trim(),
+                role: addDirectRole,
+              });
+              setMembers((prev) => [...prev.filter((m) => m.membership_id !== added.membership_id), added]);
+              setAddDirectOpen(false);
+              setAddDirectEmail('');
+              showToast({
+                variant: 'success',
+                title: `${added.display_name} added to ${selectedGroup.name}`,
+                description: 'The group is now visible in their SubTrack account.',
+              });
+            } catch (err) {
+              setAddDirectError(
+                err instanceof ApiError ? err.message : 'Unable to add user to group.'
+              );
+            } finally {
+              setAddingDirect(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          {addDirectError && (
+            <StateBanner
+              variant="error"
+              title="Could not add user"
+              description={addDirectError}
+              actionLabel="Create invite link instead"
+              onAction={() => {
+                setAddDirectOpen(false);
+                setInviteEmail(addDirectEmail);
+                setInviteRole(addDirectRole);
+                setGeneratedUrl(null);
+                setInviteError(null);
+                setInviteOpen(true);
+              }}
+            />
+          )}
+          <Input
+            label="User email"
+            type="email"
+            required
+            placeholder="friend@example.com"
+            value={addDirectEmail}
+            onChange={(e) => setAddDirectEmail(e.target.value)}
+            hint="They will immediately see this group after signing in or refreshing."
+          />
+          <Select
+            label="Role"
+            value={addDirectRole}
+            onChange={(e) => setAddDirectRole(e.target.value as BackendGroupRole)}
+            options={[
+              { value: 'member', label: 'Member' },
+              { value: 'group_admin', label: 'Group admin' },
+              { value: 'viewer', label: 'Viewer' },
+            ]}
+          />
         </form>
       </Modal>
     </div>

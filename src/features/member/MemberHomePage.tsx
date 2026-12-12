@@ -122,13 +122,24 @@ export const MemberHomePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-semibold text-[#202522] font-display">
-          Hi, {user?.display_name || 'there'}
-        </h1>
-        <p className="text-sm text-[#59615B] mt-0.5">
-          Here is your shared subscription summary for {selectedGroup?.name || 'your group'}.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-[#202522] font-display">
+            Hi, {user?.display_name || 'there'}
+          </h1>
+          <p className="text-sm text-[#59615B] mt-0.5">
+            Here is your shared subscription and expense summary for {selectedGroup?.name || 'your group'}.
+          </p>
+        </div>
+        {selectedGroup && !isViewer && selectedGroup.allow_member_expenses && (
+          <Button
+            size="sm"
+            leftIcon={<PlusCircle className="h-4 w-4" />}
+            onClick={() => setAddExpenseOpen(true)}
+          >
+            + Add Expense
+          </Button>
+        )}
       </div>
 
       {!selectedGroup && (

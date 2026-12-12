@@ -508,6 +508,15 @@ export const apiClient = {
   listGroupMembers: (groupId: string) =>
     request<ApiGroupMember[]>(`/groups/${groupId}/members`),
 
+  addGroupMember: (
+    groupId: string,
+    body: { email: string; role: BackendGroupRole }
+  ) =>
+    request<ApiGroupMember>(`/groups/${groupId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   updateProfile: (body: UpdateProfileBody) =>
     request<ApiUser>('/auth/me', {
       method: 'PATCH',

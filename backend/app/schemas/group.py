@@ -59,6 +59,11 @@ class InvitationCreateRequest(BaseModel):
     intended_role: GroupRole = GroupRole.member
 
 
+class GroupAddMemberRequest(BaseModel):
+    email: EmailStr
+    role: GroupRole = GroupRole.member
+
+
 class InvitationResponse(BaseModel):
     id: str
     group_id: str

@@ -168,3 +168,54 @@ def test_suspended_membership_is_denied_group_access(client: TestClient, db_sess
 
     assert client.get(f"/groups/{group_id}", headers=_auth_header(neha_tok)).status_code == 403
     assert client.get(f"/groups/{group_id}/members", headers=_auth_header(neha_tok)).status_code == 403
+
+
+def test_admin_adds_registered_user_directly_and_group_becomes_visible(client: TestClient):
+    sacha_tok, _ = _register(client, "admin@example.com", "Sacha")
+    neha_tok, _ = _register(client, "friend@example.com", "Neha")
+
+    group = client.post(
+        "/groups", json={"name": "Trip Crew"}, headers=_auth_header(sacha_tok)
+    ).json()
+    gid = group["id"]
+
+    # Initially Neha has no groups
+    assert client.get("/groups", headers=_auth_header(neha_tok)).json() == []
+
+    # Unregistered email -> 404
+    not_found = client.post(
+        f"/groups/{gid}/members",
+        json={"email": "missing@example.com", "role": "member"},
+        headers=_auth_header(sacha_tok),
+    )
+    assert not_found.status_code == 404
+
+    # Admin adds Neha directly by email -> 201 and Trip Crew is immediately visible to Neha
+    added = client.post(
+        f"/groups/{gid}/members",
+        json={"email": "friend@example.com", "role": "member"},
+        headers=_auth_header(sacha_tok),
+    )
+    assert added.status_code == 201
+    assert added.json()["email"] == "friend@example.com"
+
+    neha_groups = client.get("/groups", headers=_auth_header(neha_tok)).json()
+    assert len(neha_groups) == 1
+    assert neha_groups[0]["id"] == gid
+    assert neha_groups[0]["name"] == "Trip Crew"
+
+    # Duplicate active add -> 409
+    dup = client.post(
+        f"/groups/{gid}/members",
+        json={"email": "friend@example.com", "role": "member"},
+        headers=_auth_header(sacha_tok),
+    )
+    assert dup.status_code == 409
+
+    # Non-admin cannot add members -> 403
+    forbidden = client.post(
+        f"/groups/{gid}/members",
+        json={"email": "admin@example.com", "role": "member"},
+        headers=_auth_header(neha_tok),
+    )
+    assert forbidden.status_code == 403

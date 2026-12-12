@@ -13,6 +13,7 @@ from app.models.user import User
 from app.schemas.group import (
     AcceptInvitationRequest,
     AcceptInvitationResponse,
+    GroupAddMemberRequest,
     GroupCreateRequest,
     GroupMemberResponse,
     GroupMemberUpdateRequest,
@@ -276,6 +277,91 @@ def list_group_members(
         )
         for m, u in rows
     ]
+
+
+@router.post(
+    "/groups/{group_id}/members",
+    response_model=GroupMemberResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_group_member(
+    group_id: str,
+    payload: GroupAddMemberRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    membership = get_active_membership(group_id, current_user, db)
+    require_group_admin(membership)
+
+    if payload.role == GroupRole.super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot assign super_admin role.",
+        )
+
+    target_email = canonicalize_email(payload.email)
+    target_user = (
+        db.query(User)
+        .filter(User.email == target_email, User.is_active.is_(True))
+        .first()
+    )
+    if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No registered user found with that email. Send an invitation link instead.",
+        )
+
+    existing = (
+        db.query(GroupMembership)
+        .filter(
+            GroupMembership.group_id == group_id,
+            GroupMembership.user_id == target_user.id,
+        )
+        .first()
+    )
+    if existing:
+        if existing.status == MembershipStatus.active:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This user is already an active member of the group.",
+            )
+        existing.status = MembershipStatus.active
+        existing.role = payload.role
+        target_membership = existing
+    else:
+        target_membership = GroupMembership(
+            user_id=target_user.id,
+            group_id=group_id,
+            role=payload.role,
+            status=MembershipStatus.active,
+        )
+        db.add(target_membership)
+        db.flush()
+
+    db.add(
+        AuditLog(
+            group_id=group_id,
+            actor_id=current_user.id,
+            action="group.member.add",
+            target_type="group_membership",
+            target_id=target_membership.id,
+            metadata_json={
+                "member_name": target_user.display_name,
+                "role": payload.role.value,
+            },
+        )
+    )
+    db.commit()
+    db.refresh(target_membership)
+    return GroupMemberResponse(
+        membership_id=target_membership.id,
+        user_id=target_user.id,
+        email=target_user.email,
+        display_name=target_user.display_name,
+        role=target_membership.role,
+        status=target_membership.status,
+        joined_at=target_membership.created_at,
+    )
 
 
 @router.post(
