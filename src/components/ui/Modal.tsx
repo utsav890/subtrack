@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 
@@ -51,7 +52,7 @@ export const Modal: React.FC<ModalProps> = ({
   if (!open) return null;
 
   if (variant === 'drawer') {
-    return (
+    return createPortal(
       <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
         <div
           className="fixed inset-0 bg-[#202522]/30 transition-opacity"
@@ -79,11 +80,12 @@ export const Modal: React.FC<ModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
@@ -119,6 +121,7 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
