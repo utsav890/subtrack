@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     SEED_MEMBER_EMAIL: str = "neha@subtrack.dev"
     SEED_MEMBER_PASSWORD: str = "ChangeMe123!"
 
+    BOOTSTRAP_ADMIN_EMAIL: str = ""
+    BOOTSTRAP_ADMIN_PASSWORD: str = ""
+    BOOTSTRAP_ADMIN_NAME: str = "Admin"
+    BOOTSTRAP_GROUP_NAME: str = "Weekend Crew"
+
     @field_validator("DATABASE_URL")
     @classmethod
     def normalize_postgres_driver(cls, v: str) -> str:

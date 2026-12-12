@@ -248,3 +248,39 @@ def test_production_settings_reject_wildcard_cors_and_dev_secrets():
             assert False, f"Expected ValueError for {bad_kwargs}"
         except ValueError:
             pass
+
+
+def test_bootstrap_admin_env_creates_admin_and_group_idempotently(
+    client, db_session, monkeypatch
+):
+    from app.core import config
+    from app.main import ensure_bootstrap_admin
+
+    monkeypatch.setattr(config.settings, "BOOTSTRAP_ADMIN_EMAIL", "owner@subtrack.app")
+    monkeypatch.setattr(config.settings, "BOOTSTRAP_ADMIN_PASSWORD", "OwnerPass123!")
+    monkeypatch.setattr(config.settings, "BOOTSTRAP_ADMIN_NAME", "Owner")
+    monkeypatch.setattr(config.settings, "BOOTSTRAP_GROUP_NAME", "Crew")
+
+    class _NoCloseSession:
+        def __init__(self, s):
+            self._s = s
+
+        def __getattr__(self, name):
+            return getattr(self._s, name)
+
+        def close(self):
+            pass
+
+    ensure_bootstrap_admin(db_factory=lambda: _NoCloseSession(db_session))
+    ensure_bootstrap_admin(db_factory=lambda: _NoCloseSession(db_session))
+
+    login = client.post(
+        "/auth/login",
+        json={"email": "owner@subtrack.app", "password": "OwnerPass123!"},
+    )
+    assert login.status_code == 200
+    tok = login.json()["access_token"]
+    groups = client.get("/groups", headers={"Authorization": f"Bearer {tok}"}).json()
+    assert len(groups) == 1
+    assert groups[0]["name"] == "Crew"
+    assert groups[0]["my_role"] == "group_admin"
