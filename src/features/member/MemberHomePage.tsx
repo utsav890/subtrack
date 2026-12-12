@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ArrowRight, Bell, Clock, PlusCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   apiClient,
   ApiError,
@@ -19,12 +20,22 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
+import { Modal } from '../../components/ui/Modal';
+import { Input } from '../../components/ui/FormControls';
 import { formatINR, formatMonthDay, formatRelativeTime, formatShortDate } from '../../utils/format';
 import { ManualUpiPaymentModal } from './modals/ManualUpiPaymentModal';
 import { SubscriptionFormModal } from '../admin/modals/SubscriptionFormModal';
 
 export const MemberHomePage: React.FC = () => {
-  const { user, selectedGroup } = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const { user, selectedGroup, refreshGroups, setSelectedGroupId } = useAuth();
+
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupCurrency, setNewGroupCurrency] = useState('INR');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [createGroupError, setCreateGroupError] = useState<string | null>(null);
 
   const [obligations, setObligations] = useState<ApiBillingObligation[]>([]);
   const [subscriptions, setSubscriptions] = useState<ApiSubscription[]>([]);
@@ -119,6 +130,19 @@ export const MemberHomePage: React.FC = () => {
           Here is your shared subscription summary for {selectedGroup?.name || 'your group'}.
         </p>
       </div>
+
+      {!selectedGroup && (
+        <StateBanner
+          variant="info"
+          title="Create your first group"
+          description="Create a group to become its Admin, invite friends, track shared subscriptions, and split expenses."
+          actionLabel="+ Create group"
+          onAction={() => {
+            setCreateGroupError(null);
+            setCreateGroupOpen(true);
+          }}
+        />
+      )}
 
       {isViewer && (
         <StateBanner
@@ -475,6 +499,71 @@ export const MemberHomePage: React.FC = () => {
           />
         </>
       )}
+
+      <Modal
+        open={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        title="Create your first group"
+        description="You will automatically become the Admin of this group."
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateGroupOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="member-create-group-form" loading={creatingGroup}>
+              Create group
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="member-create-group-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!newGroupName.trim()) {
+              setCreateGroupError('Group name is required.');
+              return;
+            }
+            setCreateGroupError(null);
+            setCreatingGroup(true);
+            try {
+              const created = await apiClient.createGroup({
+                name: newGroupName.trim(),
+                currency: newGroupCurrency.trim().toUpperCase() || 'INR',
+              });
+              await refreshGroups();
+              setSelectedGroupId(created.id);
+              setCreateGroupOpen(false);
+              setNewGroupName('');
+              showToast({ variant: 'success', title: `Group "${created.name}" created` });
+              navigate('/admin/overview');
+            } catch (err) {
+              setCreateGroupError(err instanceof ApiError ? err.message : 'Unable to create group.');
+            } finally {
+              setCreatingGroup(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          {createGroupError && (
+            <StateBanner variant="error" title="Could not create group" description={createGroupError} />
+          )}
+          <Input
+            label="Group name"
+            required
+            placeholder="e.g. Weekend Crew"
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+          />
+          <Input
+            label="Currency"
+            maxLength={3}
+            value={newGroupCurrency}
+            onChange={(e) => setNewGroupCurrency(e.target.value.toUpperCase())}
+          />
+        </form>
+      </Modal>
     </div>
   );
 };

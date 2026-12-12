@@ -117,33 +117,45 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         {/* Real authenticated group selector */}
         <div className="flex items-center gap-2 min-w-0">
-          <label htmlFor="header-group-select" className="sr-only">
-            Active group
-          </label>
-          <select
-            id="header-group-select"
-            value={realGroupId || ''}
-            onChange={(e) => {
-              if (e.target.value === '__create__') {
+          {groups.length > 0 ? (
+            <>
+              <label htmlFor="header-group-select" className="sr-only">
+                Active group
+              </label>
+              <select
+                id="header-group-select"
+                value={realGroupId || ''}
+                onChange={(e) => {
+                  if (e.target.value === '__create__') {
+                    setCreateGroupError(null);
+                    setCreateGroupOpen(true);
+                    return;
+                  }
+                  setRealGroupId(e.target.value);
+                }}
+                className="h-8 max-w-[150px] sm:max-w-[220px] truncate rounded-lg border border-[#E8EBE7] bg-[#F6F7F5] px-2.5 text-xs font-medium text-[#202522] outline-none focus:border-[#253D32] cursor-pointer"
+              >
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+                <option value="__create__">+ Create new group</option>
+              </select>
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
                 setCreateGroupError(null);
                 setCreateGroupOpen(true);
-                return;
-              }
-              setRealGroupId(e.target.value);
-            }}
-            className="h-8 max-w-[150px] sm:max-w-[220px] truncate rounded-lg border border-[#E8EBE7] bg-[#F6F7F5] px-2.5 text-xs font-medium text-[#202522] outline-none focus:border-[#253D32] cursor-pointer"
-          >
-            {groups.length > 0 ? (
-              groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))
-            ) : (
-              <option value="">No groups yet</option>
-            )}
-            <option value="__create__">+ Create new group</option>
-          </select>
+              }}
+            >
+              + Create group
+            </Button>
+          )}
         </div>
       </div>
 
