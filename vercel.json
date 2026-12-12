@@ -3,15 +3,15 @@
   "rewrites": [
     {
       "source": "/health",
-      "destination": "https://subtrack-api.onrender.com/health"
+      "destination": "https://subtrack-api-w248.onrender.com/health"
     },
     {
       "source": "/auth/:path*",
-      "destination": "https://subtrack-api.onrender.com/auth/:path*"
+      "destination": "https://subtrack-api-w248.onrender.com/auth/:path*"
     },
     {
       "source": "/groups/:path*",
-      "destination": "https://subtrack-api.onrender.com/groups/:path*"
+      "destination": "https://subtrack-api-w248.onrender.com/groups/:path*"
     },
     {
       "source": "/invitations/accept",
@@ -22,7 +22,7 @@
           "value": "XMLHttpRequest"
         }
       ],
-      "destination": "https://subtrack-api.onrender.com/invitations/accept"
+      "destination": "https://subtrack-api-w248.onrender.com/invitations/accept"
     },
     {
       "source": "/(.*)",

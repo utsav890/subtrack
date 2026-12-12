@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 revision = "0009_group_upi_qr_code"
-down_revision = "0008_shared_expenses_and_saas_basics"
+down_revision = "0008_shared_expenses_saas"
 branch_labels = None
 depends_on = None
 
