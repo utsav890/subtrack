@@ -100,7 +100,7 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/admin/overview');
 
-    const switcher = page.getByLabel('Development role switcher');
+    const switcher = page.getByLabel('Role view switcher');
     await expect(switcher).toBeVisible();
     await switcher.getByRole('button', { name: 'Member' }).click();
 

@@ -160,16 +160,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Temporary Role Switcher — dev-only UI preview for admins, never grants backend access */}
-        {import.meta.env.DEV && hasAdminRole && (
+        {/* Role View Switcher — visible only to group admins, backend RBAC remains authoritative */}
+        {hasAdminRole && (
           <div
             className="flex items-center gap-1 rounded-lg border border-[#E8EBE7] bg-[#F6F7F5] p-0.5"
-            aria-label="Development role switcher"
-            title="Demo UI preview only — does not change backend permissions"
+            aria-label="Role view switcher"
+            title="Switch between Admin console and Member personal view"
           >
-            <span className="hidden lg:inline px-1.5 text-[10px] font-medium text-[#59615B]">
-              Demo UI
-            </span>
             <button
               type="button"
               onClick={() => handleRoleSwitch('admin')}

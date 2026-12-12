@@ -57,22 +57,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { unreadNotificationsCount } = useAuth();
-  const items = role === 'admin' ? adminNavItems : memberNavItems;
+  const isAdmin = role === 'admin';
+  const items = isAdmin ? adminNavItems : memberNavItems;
 
   const navContent = (
-    <div className="flex flex-col h-full bg-[#F6F7F5] border-r border-[#E8EBE7]">
-      <div className="h-14 px-4 flex items-center justify-between border-b border-[#E8EBE7]">
+    <div
+      className={[
+        'flex flex-col h-full border-r',
+        isAdmin
+          ? 'bg-[#253D32] text-white border-[#1C3027]'
+          : 'bg-[#F6F7F5] text-[#202522] border-[#E8EBE7]',
+      ].join(' ')}
+    >
+      <div
+        className={[
+          'h-14 px-4 flex items-center justify-between border-b',
+          isAdmin ? 'border-white/10' : 'border-[#E8EBE7]',
+        ].join(' ')}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-7 w-7 rounded-lg bg-[#253D32] text-white flex items-center justify-center text-xs font-semibold shrink-0 font-display">
+          <div
+            className={[
+              'h-7 w-7 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 font-display',
+              isAdmin ? 'bg-white text-[#253D32]' : 'bg-[#253D32] text-white',
+            ].join(' ')}
+          >
             ST
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <span className="text-sm font-semibold text-[#202522] font-display block leading-none">
+              <span
+                className={[
+                  'text-sm font-semibold font-display block leading-none',
+                  isAdmin ? 'text-white' : 'text-[#202522]',
+                ].join(' ')}
+              >
                 SubTrack
               </span>
-              <span className="text-[11px] text-[#59615B] block mt-0.5 truncate">
-                {role === 'admin' ? 'Organizer view' : 'Member view'}
+              <span
+                className={[
+                  'text-[11px] block mt-0.5 truncate',
+                  isAdmin ? 'text-[#C6DDD0]' : 'text-[#59615B]',
+                ].join(' ')}
+              >
+                {isAdmin ? 'Admin console' : 'Member view'}
               </span>
             </div>
           )}
@@ -82,7 +110,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation"
-            className="p-1.5 rounded-lg text-[#59615B] hover:text-[#202522] hover:bg-white lg:hidden cursor-pointer"
+            className={[
+              'p-1.5 rounded-lg lg:hidden cursor-pointer',
+              isAdmin
+                ? 'text-white/80 hover:text-white hover:bg-white/10'
+                : 'text-[#59615B] hover:text-[#202522] hover:bg-white',
+            ].join(' ')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -99,9 +132,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               [
                 'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150',
                 collapsed ? 'justify-center px-2' : '',
-                isActive
-                  ? 'bg-[#E6F1E9] text-[#253D32]'
-                  : 'text-[#59615B] hover:text-[#202522] hover:bg-white/70',
+                isAdmin
+                  ? isActive
+                    ? 'bg-white/15 text-white'
+                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                  : isActive
+                    ? 'bg-[#E6F1E9] text-[#253D32]'
+                    : 'text-[#59615B] hover:text-[#202522] hover:bg-white/70',
               ].join(' ')
             }
             title={collapsed ? item.label : undefined}
@@ -118,8 +155,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {!collapsed && (
-        <div className="p-3 border-t border-[#E8EBE7]">
-          <p className="text-[11px] text-[#59615B] leading-relaxed">
+        <div
+          className={[
+            'p-3 border-t',
+            isAdmin ? 'border-white/10' : 'border-[#E8EBE7]',
+          ].join(' ')}
+        >
+          <p
+            className={[
+              'text-[11px] leading-relaxed',
+              isAdmin ? 'text-[#C6DDD0]' : 'text-[#59615B]',
+            ].join(' ')}
+          >
             Shared subscriptions, without the awkward reminders.
           </p>
         </div>
