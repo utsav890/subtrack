@@ -39,19 +39,26 @@ export const MemberGroupDetailPage: React.FC = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [summary, members, expenses, settlements] = await Promise.all([
-          apiClient.getGroupSummary(groupId),
+        const [groupData, members, expenses, settlements] = await Promise.all([
+          apiClient.getGroup(groupId),
           apiClient.listGroupMembers(groupId),
           apiClient.listGroupExpenses(groupId),
           apiClient.listGroupSettlements(groupId),
         ]);
-        if (summary) {
+        if (groupData) {
           const currentMember = members.find((m: any) => m.userId === user?.id);
+          const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance || 0;
+          const totalExpenses = groupData.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
+          const memberCount = groupData.balances?.length || 0;
           setData({
-            ...summary,
+            group: groupData.group,
             members,
             expenses,
             settlements,
+            memberCount,
+            totalExpenses,
+            myBalance,
+            recentExpenses: groupData.recentExpenses || [],
             currentMember,
           });
         } else {

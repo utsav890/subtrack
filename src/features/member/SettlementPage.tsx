@@ -61,7 +61,7 @@ export const SettlementPage: React.FC = () => {
 
   const handleRecordPayment = async (settlement: Settlement) => {
     try {
-      await apiClient.recordFullPayment(settlement.id);
+      await apiClient.confirmPayment(settlement.id);
       // Refresh
       const dashboard = await apiClient.getDashboardData();
       setSettlements(dashboard.pendingSettlements);

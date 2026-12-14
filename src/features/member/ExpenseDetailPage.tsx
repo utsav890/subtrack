@@ -89,7 +89,7 @@ export const ExpenseDetailPage: React.FC = () => {
     if (settlement) {
       setSettlingShareId(memberId);
       try {
-        await apiClient.recordFullPayment(settlement.id);
+        await apiClient.confirmPayment(settlement.id);
         // Refresh
         const updatedExpense = await apiClient.getExpense(expenseId);
         if (updatedExpense) setExpense(updatedExpense);

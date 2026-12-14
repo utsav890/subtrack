@@ -21,6 +21,13 @@ interface Group {
   memberCount?: number;
   totalExpenses?: number;
   totalAmount?: number;
+  balances?: Array<{ memberId: string; netBalance: number }>;
+  recentExpenses?: Expense[];
+}
+
+interface Expense {
+  id: string;
+  amount: number;
 }
 
 export const AdminGroupsPage: React.FC = () => {
@@ -38,22 +45,18 @@ export const AdminGroupsPage: React.FC = () => {
       try {
         setLoading(true);
         const groupList = await apiClient.listGroups();
-        // Enhance with stats
-        const enhancedGroups = await Promise.all(
-          groupList.map(async (g: any) => {
-            try {
-              const summary = await apiClient.getGroupSummary(g.id);
-              return {
-                ...g,
-                memberCount: summary?.memberCount || 0,
-                totalExpenses: summary?.recentExpenses?.length || 0,
-                totalAmount: summary?.totalExpenses || 0,
-              };
-            } catch {
-              return { ...g, memberCount: 0, totalExpenses: 0, totalAmount: 0 };
-            }
-          })
-        );
+        // Enhance with stats from balances and recentExpenses
+        const enhancedGroups = groupList.map((g: any) => {
+          const memberCount = g.balances?.length || 0;
+          const totalExpenses = g.recentExpenses?.length || 0;
+          const totalAmount = g.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
+          return {
+            ...g,
+            memberCount,
+            totalExpenses,
+            totalAmount,
+          };
+        });
         setGroups(enhancedGroups);
       } catch (err) {
         setError('Failed to load groups');

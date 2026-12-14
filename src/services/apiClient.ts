@@ -9,157 +9,143 @@ import type {
   SplitMethod,
   User,
 } from '../types/domain';
-import { mockService, type MockDatabase } from './mockService';
 
-export type ApiUser = User;
-export type ApiGroup = Group;
-export type ApiExpense = Expense;
-export type ApiSettlement = Settlement;
-export type ApiMember = GroupMember;
-export type ApiActivity = ActivityEvent;
-export type ApiNotification = MemberNotification;
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3001';
 
-export class ApiError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ApiError';
-  }
+function createApiError(message: string, statusCode: number = 500, code?: string): Error & { statusCode: number; code?: string } {
+  const error = new Error(message) as Error & { statusCode: number; code?: string };
+  error.statusCode = statusCode;
+  error.code = code;
+  error.name = 'ApiError';
+  return error;
 }
 
-let dbCache: MockDatabase | null = null;
+async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('access_token');
+  
+  const headers: HeadersInit = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
 
-async function getDb(): Promise<MockDatabase> {
-  if (!dbCache) {
-    dbCache = await mockService.loadInitialData();
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Request failed' }));
+    throw createApiError(error.message || 'Request failed', response.status);
   }
-  return dbCache;
-}
 
-function setDb(db: MockDatabase) {
-  dbCache = db;
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return response.json();
 }
 
 const apiClient = {
   // Auth
   async login(credentials: { email: string; password: string }) {
-    const db = await getDb();
-    const user = db.users.find((u) => u.email === credentials.email);
-    if (!user) throw new ApiError('Invalid credentials');
-    // In real app, verify password hash
-    const groups = mockService.getGroupsForUser(db, user.id);
-    return { user, groups, access_token: `mock_token_${user.id}` };
+    return fetchApi<{ user: User; groups: Group[]; access_token: string }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    });
   },
 
   async register(data: { email: string; password: string; display_name: string }) {
-    const db = await getDb();
-    if (db.users.some((u) => u.email === data.email)) {
-      throw new ApiError('Email already registered');
-    }
-    const newUser: User = {
-      id: `usr_${Date.now()}`,
-      email: data.email,
-      name: data.display_name,
-      role: 'member',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    const nextDb = mockService.addMember(db, {
-      groupId: db.groups[0]?.id || '',
-      userId: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
+    return fetchApi<{ user: User; groups: Group[]; access_token: string }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
-    nextDb.users.push(newUser);
-    setDb(nextDb);
-    const groups = mockService.getGroupsForUser(nextDb, newUser.id);
-    return { user: newUser, groups, access_token: `mock_token_${newUser.id}` };
   },
 
   async logout() {
-    // In real app, invalidate token
-    return { success: true };
+    return fetchApi('/auth/logout', { method: 'POST' });
   },
 
   async refreshSession() {
-    // In real app, refresh via cookie
-    const db = await getDb();
-    // For demo, return first user (super admin)
-    const user = db.users[0];
-    const groups = mockService.getGroupsForUser(db, user.id);
-    return { user, groups };
+    return fetchApi<{ user: User; groups: Group[] }>('/auth/refresh', { method: 'POST' });
+  },
+
+  async getMe() {
+    return fetchApi<{ user: User; groups: Group[] }>('/auth/me');
   },
 
   // Groups
   async listGroups() {
-    const db = await getDb();
-    // This will be filtered by auth context based on user role
-    return mockService.getAllGroups(db);
+    return fetchApi<Group[]>('/groups');
   },
 
   async getGroup(groupId: string) {
-    const db = await getDb();
-    return mockService.getGroup(db, groupId);
+    return fetchApi<{
+      group: Group;
+      members: GroupMember[];
+      balances: Array<{ memberId: string; netBalance: number }>;
+      currentMember: { id: string } | null;
+      recentExpenses: Expense[];
+    }>(`/groups/${groupId}`);
   },
 
   async createGroup(data: { name: string; description: string }) {
-    const db = await getDb();
-    // Get current user from token (mock)
-    const user = db.users[0]; // Super admin for demo
-    const nextDb = mockService.createGroup(db, { ...data, ownerId: user.id });
-    setDb(nextDb);
-    return mockService.getGroup(nextDb, nextDb.groups[0].id);
+    return fetchApi<Group>('/groups', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   },
 
   async updateGroup(groupId: string, data: Partial<Group>) {
-    const db = await getDb();
-    const nextDb = mockService.updateGroup(db, groupId, data);
-    setDb(nextDb);
-    return mockService.getGroup(nextDb, groupId);
+    return fetchApi<Group>(`/groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
 
   async deleteGroup(groupId: string) {
-    const db = await getDb();
-    const nextDb = mockService.deleteGroup(db, groupId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/groups/${groupId}`, { method: 'DELETE' });
   },
 
   // Group Members
   async listGroupMembers(groupId: string) {
-    const db = await getDb();
-    return mockService.getGroupMembers(db, groupId);
+    return fetchApi<GroupMember[]>(`/groups/${groupId}/members`);
   },
 
   async addGroupMember(groupId: string, data: { userId: string; name: string; email: string; upiHandle?: string }) {
-    const db = await getDb();
-    const nextDb = mockService.addMember(db, { groupId, ...data });
-    setDb(nextDb);
-    return mockService.getGroupMembers(nextDb, groupId);
+    return fetchApi<GroupMember[]>(`/groups/${groupId}/members`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   },
 
   async removeGroupMember(memberId: string) {
-    const db = await getDb();
-    const nextDb = mockService.removeMember(db, memberId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/groups/${memberId}/members/${memberId}`, { method: 'DELETE' });
   },
 
-  async updateMemberRole(memberId: string, role: 'admin' | 'member') {
-    const db = await getDb();
-    const nextDb = mockService.updateMemberRole(db, memberId, role);
-    setDb(nextDb);
-    return mockService.getMember(nextDb, memberId);
+  async updateMemberRole(memberId: string, role: 'ADMIN' | 'MEMBER') {
+    return fetchApi<GroupMember>(`/groups/${memberId}/members/${memberId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  },
+
+  async getGroupBalances(groupId: string) {
+    return fetchApi(`/groups/${groupId}/balances`);
+  },
+
+  async getGroupActivity(groupId: string) {
+    return fetchApi(`/groups/${groupId}/activity`);
   },
 
   // Expenses
   async listGroupExpenses(groupId: string) {
-    const db = await getDb();
-    return mockService.getGroupExpenses(db, groupId);
+    return fetchApi<Expense[]>(`/expenses?groupId=${groupId}`);
   },
 
   async getExpense(expenseId: string) {
-    const db = await getDb();
-    return mockService.getExpense(db, expenseId);
+    return fetchApi<Expense>(`/expenses/${expenseId}`);
   },
 
   async createExpense(data: {
@@ -174,123 +160,210 @@ const apiClient = {
     customShares?: Record<string, number>;
     description?: string;
   }) {
-    const db = await getDb();
-    // Get current user from token (mock)
-    const user = db.users[0];
-    const nextDb = mockService.createExpense(db, { ...data, createdBy: user.id });
-    setDb(nextDb);
-    return mockService.getExpense(nextDb, nextDb.expenses[0].id);
+    return fetchApi<Expense>('/expenses', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   },
 
   async updateExpense(expenseId: string, data: Partial<Expense>) {
-    const db = await getDb();
-    const nextDb = mockService.updateExpense(db, expenseId, data);
-    setDb(nextDb);
-    return mockService.getExpense(nextDb, expenseId);
+    return fetchApi<Expense>(`/expenses/${expenseId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
 
   async deleteExpense(expenseId: string) {
-    const db = await getDb();
-    const nextDb = mockService.deleteExpense(db, expenseId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/expenses/${expenseId}`, { method: 'DELETE' });
   },
 
   // Settlements
   async listGroupSettlements(groupId: string) {
-    const db = await getDb();
-    return mockService.getGroupSettlements(db, groupId);
+    return fetchApi<Settlement[]>(`/settlements?groupId=${groupId}`);
   },
 
   async listMemberSettlements(memberId: string) {
-    const db = await getDb();
-    return mockService.getMemberSettlements(db, memberId);
+    return fetchApi<Settlement[]>(`/settlements?memberId=${memberId}`);
   },
 
-  async recordPayment(settlementId: string, data: { amount: number; notes?: string }) {
-    const db = await getDb();
-    const user = db.users[0];
-    const nextDb = mockService.recordPayment(db, { settlementId, ...data, paidBy: user.id });
-    setDb(nextDb);
-    return mockService.getGroupSettlements(nextDb, nextDb.settlements[0]?.groupId || '');
+  async getSettlement(settlementId: string) {
+    return fetchApi<Settlement>(`/settlements/${settlementId}`);
   },
 
-  async recordFullPayment(settlementId: string) {
-    const db = await getDb();
-    const user = db.users[0];
-    const nextDb = mockService.recordFullPayment(db, settlementId, user.id);
-    setDb(nextDb);
-    return mockService.getGroupSettlements(nextDb, nextDb.settlements[0]?.groupId || '');
+  async reportPayment(groupId: string, data: { settlementId: string; amount: number; reference?: string; notes?: string; screenshot?: File }) {
+    const formData = new FormData();
+    formData.append('settlementId', data.settlementId);
+    formData.append('amount', data.amount.toString());
+    if (data.reference) formData.append('reference', data.reference);
+    if (data.notes) formData.append('notes', data.notes);
+    if (data.screenshot) formData.append('screenshot', data.screenshot);
+
+    return fetchApi(`/settlements/${groupId}/report-payment`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  async confirmPayment(paymentId: string) {
+    return fetchApi(`/settlements/payments/${paymentId}/confirm`, { method: 'POST' });
+  },
+
+  async rejectPayment(paymentId: string, reason?: string) {
+    return fetchApi(`/settlements/payments/${paymentId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
   },
 
   // Activity & Notifications
   async listGroupActivities(groupId: string, limit = 20) {
-    const db = await getDb();
-    return mockService.getGroupActivities(db, groupId, limit);
+    return fetchApi<ActivityEvent[]>(`/groups/${groupId}/activity?limit=${limit}`);
   },
 
   async listMyNotifications(groupId: string) {
-    const db = await getDb();
-    // Get current user's member in this group
-    const user = db.users[0];
-    const member = mockService.getMemberByUserId(db, groupId, user.id);
-    if (!member) return { notifications: [], unread_count: 0 };
-    const notifications = mockService.getMemberNotifications(db, member.id);
-    return { notifications, unread_count: notifications.filter((n) => !n.read).length };
+    return fetchApi<{ notifications: MemberNotification[]; unread_count: number }>(`/notifications?groupId=${groupId}`);
   },
 
   async markNotificationRead(notificationId: string) {
-    const db = await getDb();
-    const nextDb = mockService.markNotificationRead(db, notificationId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/notifications/${notificationId}/read`, { method: 'PATCH' });
+  },
+
+  async markAllNotificationsRead() {
+    return fetchApi('/notifications/read-all', { method: 'PATCH' });
   },
 
   // Dashboard
-  async getDashboardData() {
-    const db = await getDb();
-    const user = db.users[0];
-    return mockService.getDashboardData(db, user.id);
+  async getDashboardData(): Promise<{
+    totalOwed: number;
+    totalOwe: number;
+    groups: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }>;
+    recentExpenses: Expense[];
+    pendingSettlements: Settlement[];
+  }> {
+    const { groups } = await fetchApi<{ groups: Group[] }>('/auth/me');
+    const groupsData = await Promise.all(
+      groups.map(g => fetchApi<{
+        group: Group;
+        balances: Array<{ memberId: string; netBalance: number }>;
+        currentMember: { id: string } | null;
+        recentExpenses: Expense[];
+      }>(`/groups/${g.id}`))
+    );
+    
+    let totalOwed = 0;
+    let totalOwe = 0;
+    const allExpenses: any[] = [];
+
+    for (const groupData of groupsData) {
+      const myBalance = groupData.balances?.find((b: any) => b.memberId === groupData.currentMember?.id)?.netBalance || 0;
+      
+      if (myBalance > 0) totalOwed += myBalance;
+      else totalOwe += Math.abs(myBalance);
+
+      if (groupData.recentExpenses) {
+        allExpenses.push(...groupData.recentExpenses);
+      }
+    }
+
+    // Sort expenses by date
+    allExpenses
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+
+    groupsData.map((groupData) => {
+      return {
+        group: groupData.group,
+        memberCount: groupData.balances?.length || 0,
+        totalExpenses: groupData.recentExpenses?.reduce((sum, e) => sum + Number(e.amount), 0) || 0,
+        myBalance: groupData.balances?.find((b: any) => b.memberId === groupData.currentMember?.id)?.netBalance || 0,
+        recentExpenses: groupData.recentExpenses || [],
+      };
+    });
+
+    return {
+      totalOwed: 0,
+      totalOwe: 0,
+      groups: groupsData.map(gd => ({
+        group: gd.group,
+        memberCount: gd.balances?.length || 0,
+        totalExpenses: gd.recentExpenses?.reduce((sum, e) => sum + Number(e.amount), 0) || 0,
+        myBalance: gd.balances?.find((b: any) => b.memberId === gd.currentMember?.id)?.netBalance || 0,
+        recentExpenses: gd.recentExpenses || [],
+      })),
+      recentExpenses: [],
+      pendingSettlements: [],
+    };
   },
 
   async getGroupSummary(groupId: string) {
-    const db = await getDb();
-    const user = db.users[0];
-    return mockService.getGroupSummary(db, groupId, user.id);
+    return fetchApi(`/groups/${groupId}`);
   },
 
   // Admin
   async adminListUsers() {
-    const db = await getDb();
-    return mockService.getAllUsers(db);
+    return fetchApi<User[]>('/admin/users');
   },
 
   async adminListAllExpenses() {
-    const db = await getDb();
-    return mockService.getAllExpenses(db);
+    return fetchApi<Expense[]>('/admin/expenses');
   },
 
   async adminListAllSettlements() {
-    const db = await getDb();
-    return mockService.getAllSettlements(db);
+    return fetchApi<Settlement[]>('/admin/settlements');
   },
 
   async adminSuspendUser(userId: string) {
-    const db = await getDb();
-    const nextDb = mockService.suspendUser(db, userId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/admin/users/${userId}/suspend`, { method: 'POST' });
   },
 
   async adminActivateUser(userId: string) {
-    const db = await getDb();
-    const nextDb = mockService.activateUser(db, userId);
-    setDb(nextDb);
-    return { success: true };
+    return fetchApi(`/admin/users/${userId}/activate`, { method: 'POST' });
+  },
+
+  async adminDashboard() {
+    return fetchApi('/admin/dashboard');
+  },
+
+  async adminListGroups() {
+    return fetchApi<Group[]>('/admin/groups');
+  },
+
+  async adminCreateGroup(data: { name: string; description: string; ownerId: string; memberIds?: string[] }) {
+    return fetchApi<Group>('/admin/groups', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async adminGetGroup(groupId: string) {
+    return fetchApi(`/admin/groups/${groupId}`);
+  },
+
+  async adminUpdateGroup(groupId: string, data: Partial<Group>) {
+    return fetchApi(`/admin/groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async adminDeleteGroup(groupId: string) {
+    return fetchApi(`/admin/groups/${groupId}`, { method: 'DELETE' });
+  },
+
+  async adminListAllExpensesFull() {
+    return fetchApi<Expense[]>('/admin/expenses');
+  },
+
+  async adminListAllSettlementsFull() {
+    return fetchApi<Settlement[]>('/admin/settlements');
+  },
+
+  async adminDashboardStats() {
+    return fetchApi('/admin/dashboard');
   },
 };
 
-export { apiClient, getDb, setDb, type MockDatabase };
+export { apiClient };
 
 export const tokenStorage = {
   getAccess: () => localStorage.getItem('access_token'),
@@ -300,8 +373,16 @@ export const tokenStorage = {
 
 export async function refreshSessionViaCookie() {
   try {
-    return await apiClient.refreshSession();
+    return await fetchApi<{ user: User; groups: Group[] }>('/auth/refresh', { method: 'POST' });
   } catch {
     return null;
   }
 }
+
+export type ApiUser = User;
+export type ApiGroup = Group;
+export type ApiExpense = Expense;
+export type ApiSettlement = Settlement;
+export type ApiMember = GroupMember;
+export type ApiActivity = ActivityEvent;
+export type ApiNotification = MemberNotification;

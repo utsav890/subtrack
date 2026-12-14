@@ -1,0 +1,380 @@
+import { Router, Request, Response } from 'express';
+import { prisma } from '../config/prisma';
+import { Decimal } from '@prisma/client/runtime/library';
+import { authenticate, requireSuperAdmin } from '../middleware/auth';
+import { formatCurrency } from '../utils/currency';
+
+const router = Router();
+
+// All routes require Super Admin
+router.use(authenticate);
+router.use((req, res, next) => {
+  if (req.user?.role !== 'SUPER_ADMIN') {
+    return res.status(403).json({ error: 'Super Admin access required' });
+  }
+  next();
+});
+
+// GET /admin/dashboard - Admin dashboard stats
+router.get('/dashboard', async (req: Request, res: Response) => {
+  try {
+    const [
+      totalUsers,
+      totalGroups,
+      totalExpenses,
+      totalAmountResult,
+      pendingSettlements,
+      completedSettlements,
+      recentUsers,
+      recentExpenses,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.group.count(),
+      prisma.expense.count(),
+      prisma.expense.aggregate({ _sum: { amount: true } }),
+      prisma.settlement.count({ where: { status: { not: 'COMPLETED' } } }),
+      prisma.settlement.count({ where: { status: 'COMPLETED' } }),
+      prisma.user.findMany({ take: 5, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, email: true, createdAt: true, role: true } }),
+      prisma.expense.findMany({ take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
+    ]);
+
+    const totalAmount = totalAmountResult._sum.amount || new Decimal(0);
+
+    res.json({
+      stats: {
+        totalUsers,
+        totalGroups,
+        totalExpenses,
+        totalAmount: formatCurrency(totalAmount),
+        pendingSettlements,
+        completedSettlements,
+      },
+      recentUsers,
+      recentExpenses: recentExpenses.map((e) => ({
+        ...e,
+        amount: formatCurrency(e.amount),
+      })),
+    });
+  } catch (error) {
+    console.error('Dashboard error:', error);
+    res.status(500).json({ error: 'Failed to load dashboard' });
+  }
+});
+
+// GET /admin/users - List all users with pagination
+router.get('/users', async (req: Request, res: Response) => {
+  try {
+    const { limit = '50', offset = '0', search, role, status } = req.query;
+
+    const where: any = {};
+    if (search) {
+      where.OR = [{ name: { contains: search as string } }, { email: { contains: search as string } }];
+    }
+    if (role) where.role = role;
+    if (status === 'active') where.groupMembers = { some: { status: 'ACTIVE' } };
+    if (status === 'inactive') where.groupMembers = { none: { status: 'ACTIVE' } };
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: parseInt(limit as string),
+        skip: parseInt(offset as string),
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          avatarUrl: true,
+          emailVerified: true,
+          createdAt: true,
+          _count: { select: { groupMembers: { where: { status: 'ACTIVE' } } } },
+        },
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    res.json({ users, total });
+  } catch (error) {
+    console.error('Users list error:', error);
+    res.status(500).json({ error: 'Failed to load users' });
+  }
+});
+
+// GET /admin/users/:userId - Get user details
+router.get('/users/:userId', async (req: Request, res: Response) => {
+  try {
+    const user = await prisma.user.findUniqueOrThrow({
+      where: { id: req.params.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        avatarUrl: true,
+        emailVerified: true,
+        createdAt: true,
+        updatedAt: true,
+        groupMembers: {
+          where: { status: 'ACTIVE' },
+          include: { group: { select: { id: true, name: true } } },
+        },
+        paymentProfile: true,
+        _count: { select: { groupMembers: true, createdExpenses: true } },
+      },
+    });
+
+    res.json({ user });
+  } catch (error) {
+    console.error('User detail error:', error);
+    res.status(500).json({ error: 'Failed to load user' });
+  }
+});
+
+// POST /admin/users/:userId/suspend
+router.post('/users/:userId/suspend', async (req: Request, res: Response) => {
+  try {
+    const targetUser = await prisma.user.findUniqueOrThrow({ where: { id: req.params.userId } });
+
+    if (targetUser.role === 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Cannot suspend Super Admin' });
+    }
+
+    await prisma.groupMember.updateMany({
+      where: { userId: targetUser.id },
+      data: { status: 'INACTIVE' },
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Suspend user error:', error);
+    res.status(500).json({ error: 'Failed to suspend user' });
+  }
+});
+
+// POST /admin/users/:userId/activate
+router.post('/users/:userId/activate', async (req: Request, res: Response) => {
+  try {
+    await prisma.groupMember.updateMany({
+      where: { userId: req.params.userId, status: 'INACTIVE' },
+      data: { status: 'ACTIVE' },
+    });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Activate user error:', error);
+    res.status(500).json({ error: 'Failed to activate user' });
+  }
+});
+
+// GET /admin/groups - List all groups
+router.get('/groups', async (req: Request, res: Response) => {
+  try {
+    const { limit = '50', offset = '0', search } = req.query;
+
+    const where = search ? { name: { contains: search as string } } : {};
+
+    const [groups, total] = await Promise.all([
+      prisma.group.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: parseInt(limit as string),
+        skip: parseInt(offset as string),
+        include: {
+          owner: { select: { id: true, name: true, email: true } },
+          _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: true } },
+        },
+      }),
+      prisma.group.count({ where }),
+    ]);
+
+    res.json({ groups, total });
+  } catch (error) {
+    console.error('Groups list error:', error);
+    res.status(500).json({ error: 'Failed to load groups' });
+  }
+});
+
+// GET /admin/groups/:groupId - Get group details
+router.get('/groups/:groupId', async (req: Request, res: Response) => {
+  try {
+    const group = await prisma.group.findUniqueOrThrow({
+      where: { id: req.params.groupId },
+      include: {
+        owner: { select: { id: true, name: true, email: true } },
+        members: {
+          where: { status: 'ACTIVE' },
+          include: { user: { select: { id: true, name: true, email: true } } },
+        },
+        _count: { select: { expenses: true, settlements: true } },
+      },
+    });
+
+    res.json({ group });
+  } catch (error) {
+    console.error('Group detail error:', error);
+    res.status(500).json({ error: 'Failed to load group' });
+  }
+});
+
+// POST /admin/groups - Create group
+router.post('/groups', async (req: Request, res: Response) => {
+  try {
+    const { name, description, ownerId, memberIds = [] } = req.body;
+
+    if (!ownerId) {
+      return res.status(400).json({ error: 'ownerId required' });
+    }
+    const owner = await prisma.user.findUniqueOrThrow({ where: { id: ownerId } });
+    if (owner.role !== 'SUPER_ADMIN') {
+      return res.status(400).json({ error: 'Owner must be Super Admin' });
+    }
+
+    const group = await prisma.group.create({
+      data: {
+        name,
+        description,
+        ownerId,
+        members: {
+          create: [
+            { userId: ownerId, name: owner.name, email: owner.email, role: 'ADMIN', status: 'ACTIVE' },
+            ...memberIds.map((uid: string) => ({ userId: uid, name: '', email: '', role: 'MEMBER', status: 'ACTIVE' })),
+          ],
+        },
+      },
+      include: { members: { include: { user: true } } },
+    });
+
+    // Update member details
+    if (memberIds.length > 0) {
+      const users = await prisma.user.findMany({ where: { id: { in: memberIds } } });
+      for (const user of users) {
+        await prisma.groupMember.updateMany({
+          where: { groupId: group.id, userId: user.id },
+          data: { name: user.name, email: user.email },
+        });
+      }
+    }
+
+    res.status(201).json({ group });
+  } catch (error) {
+    console.error('Create group error:', error);
+    res.status(500).json({ error: 'Failed to create group' });
+  }
+});
+
+// PATCH /admin/groups/:groupId
+router.patch('/groups/:groupId', async (req: Request, res: Response) => {
+  try {
+    const { name, description } = req.body;
+    const group = await prisma.group.update({
+      where: { id: req.params.groupId },
+      data: { name, description },
+    });
+    res.json({ group });
+  } catch (error) {
+    console.error('Update group error:', error);
+    res.status(500).json({ error: 'Failed to update group' });
+  }
+});
+
+// DELETE /admin/groups/:groupId
+router.delete('/groups/:groupId', async (req: Request, res: Response) => {
+  try {
+    await prisma.group.delete({ where: { id: req.params.groupId } });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Delete group error:', error);
+    res.status(500).json({ error: 'Failed to delete group' });
+  }
+});
+
+// GET /admin/expenses - All expenses
+router.get('/expenses', async (req: Request, res: Response) => {
+  try {
+    const { limit = '50', offset = '0', groupId, category } = req.query;
+
+    const where: any = {};
+    if (groupId) where.groupId = groupId;
+    if (category) where.category = category;
+
+    const [expenses, total] = await Promise.all([
+      prisma.expense.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: parseInt(limit as string),
+        skip: parseInt(offset as string),
+        include: {
+          group: { select: { id: true, name: true } },
+          paidBy: { select: { id: true, name: true } },
+          _count: { select: { shares: true, settlements: true } },
+        },
+      }),
+      prisma.expense.count({ where }),
+    ]);
+
+    res.json({ expenses: expenses.map((e) => ({ ...e, amount: formatCurrency(e.amount) })), total });
+  } catch (error) {
+    console.error('Expenses list error:', error);
+    res.status(500).json({ error: 'Failed to load expenses' });
+  }
+});
+
+// GET /admin/settlements - All settlements
+router.get('/settlements', async (req: Request, res: Response) => {
+  try {
+    const { limit = '50', offset = '0', status, groupId } = req.query;
+
+    const where: any = {};
+    if (status) where.status = status;
+    if (groupId) where.groupId = groupId;
+
+    const [settlements, total] = await Promise.all([
+      prisma.settlement.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: parseInt(limit as string),
+        skip: parseInt(offset as string),
+        include: {
+          group: { select: { id: true, name: true } },
+          expense: { select: { id: true, title: true } },
+          fromMember: { select: { id: true, name: true, email: true } },
+          toMember: { select: { id: true, name: true, email: true } },
+        },
+      }),
+      prisma.settlement.count({ where }),
+    ]);
+
+    res.json({ settlements, total });
+  } catch (error) {
+    console.error('Settlements list error:', error);
+    res.status(500).json({ error: 'Failed to load settlements' });
+  }
+});
+
+// GET /admin/activity - All activity
+router.get('/activity', async (req: Request, res: Response) => {
+  try {
+    const { limit = '100', offset = '0', category, groupId } = req.query;
+
+    const where: any = {};
+    if (category) where.category = category;
+    if (groupId) where.groupId = groupId;
+
+    const [activities, total] = await Promise.all([
+      prisma.activity.findMany({
+        where,
+        orderBy: { timestamp: 'desc' },
+        take: parseInt(limit as string),
+        skip: parseInt(offset as string),
+      }),
+      prisma.activity.count({ where }),
+    ]);
+
+    res.json({ activities, total });
+  } catch (error) {
+    console.error('Activity list error:', error);
+    res.status(500).json({ error: 'Failed to load activity' });
+  }
+});
+
+export default router;
