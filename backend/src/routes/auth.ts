@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -168,7 +168,7 @@ router.post('/logout', authenticate, async (_req: Request, res: Response) => {
 });
 
 // POST /auth/refresh
-router.post('/refresh', async (req: Request, res: Response) => {
+router.post('/refresh', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const token = req.cookies?.access_token;
     if (!token) throw ApiError.unauthorized('No token provided');
@@ -187,7 +187,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Refresh error:', error);
     res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: 'lax', path: '/' });
-    throw ApiError.unauthorized('Invalid or expired token');
+    next(ApiError.unauthorized('Invalid or expired token'));
   }
 });
 
