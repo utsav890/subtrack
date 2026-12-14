@@ -1,6 +1,10 @@
 import React, { useId, useState } from 'react';
 import { Check, ChevronDown, Eye, EyeOff } from 'lucide-react';
 
+function cn(...classes: (string | boolean | undefined | null)[]): string {
+  return classes.filter(Boolean).join(' ');
+}
+
 interface FieldWrapperProps {
   label?: string;
   hint?: string;
@@ -20,23 +24,21 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   children,
   className = '',
 }) => (
-  <div className={`flex flex-col gap-1.5 ${className}`}>
+  <div className={cn('flex flex-col gap-1.5', className)}>
     {label && (
       <label
         htmlFor={htmlFor}
-        className="text-xs font-medium text-[#202522] flex items-center gap-1"
+        className="text-xs font-medium text-on-surface flex items-center gap-1"
       >
         <span>{label}</span>
-        {required && <span className="text-[#D75C54]">*</span>}
+        {required && <span className="text-danger">*</span>}
       </label>
     )}
     {children}
     {error ? (
-      <p className="text-xs text-[#D75C54]" role="alert">
-        {error}
-      </p>
+      <p className="text-xs text-danger" role="alert">{error}</p>
     ) : hint ? (
-      <p className="text-xs text-[#59615B]">{hint}</p>
+      <p className="text-xs text-on-surface-variant">{hint}</p>
     ) : null}
   </div>
 );
@@ -56,26 +58,25 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const isPassword = type === 'password';
     const resolvedType = isPassword ? (showPassword ? 'text' : 'password') : type;
 
+    const inputWrapperClass = cn(
+      'flex items-center h-9 rounded-lg border bg-surface-container-lowest transition-colors duration-150',
+      error && 'border-danger focus-within:ring-2 focus-within:ring-danger/20',
+      !error && 'border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15',
+      disabled && 'bg-surface-container opacity-60 cursor-not-allowed'
+    );
+
+    const inputClass = cn(
+      'w-full h-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none rounded-lg',
+      prefixText ? 'pr-3 pl-0' : 'px-3',
+      isPassword ? 'pr-9' : '',
+      'disabled:cursor-not-allowed',
+      className
+    );
+
     return (
-      <FieldWrapper
-        label={label}
-        hint={hint}
-        error={error}
-        required={required}
-        htmlFor={inputId}
-      >
-        <div
-          className={[
-            'flex items-center h-9 rounded-lg border bg-white transition-colors duration-150',
-            error
-              ? 'border-[#D75C54] focus-within:ring-2 focus-within:ring-[#D75C54]/20'
-              : 'border-[#E8EBE7] focus-within:border-[#253D32] focus-within:ring-2 focus-within:ring-[#253D32]/15',
-            disabled ? 'bg-[#F6F7F5] opacity-60 cursor-not-allowed' : '',
-          ].join(' ')}
-        >
-          {prefixText && (
-            <span className="pl-3 pr-1.5 text-sm text-[#59615B] select-none">{prefixText}</span>
-          )}
+      <FieldWrapper label={label} hint={hint} error={error} required={required} htmlFor={inputId}>
+        <div className={inputWrapperClass}>
+          {prefixText && <span className="pl-3 pr-1.5 text-sm text-on-surface-variant select-none">{prefixText}</span>}
           <input
             ref={ref}
             id={inputId}
@@ -83,13 +84,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             required={required}
             aria-invalid={Boolean(error) || undefined}
-            className={[
-              'w-full h-full bg-transparent text-sm text-[#202522] placeholder:text-[#59615B]/70 outline-none rounded-lg',
-              prefixText ? 'pr-3 pl-0' : 'px-3',
-              isPassword ? 'pr-9' : '',
-              'disabled:cursor-not-allowed',
-              className,
-            ].join(' ')}
+            className={inputClass}
             {...props}
           />
           {isPassword && (
@@ -99,7 +94,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               aria-label="Toggle visibility"
               aria-pressed={showPassword}
               title={showPassword ? 'Hide password' : 'Show password'}
-              className="px-2.5 text-[#59615B] hover:text-[#202522] cursor-pointer focus:outline-none"
+              className="px-2.5 text-on-surface-variant hover:text-on-surface cursor-pointer focus:outline-none"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -129,14 +124,16 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     const generatedId = useId();
     const selectId = id || generatedId;
 
+    const selectWrapperClass = cn(
+      'w-full h-9 appearance-none rounded-lg border bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none transition-colors duration-150',
+      error && 'border-danger focus:ring-2 focus:ring-danger/20',
+      !error && 'border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/15',
+      disabled ? 'bg-surface-container opacity-60 cursor-not-allowed' : 'cursor-pointer',
+      className
+    );
+
     return (
-      <FieldWrapper
-        label={label}
-        hint={hint}
-        error={error}
-        required={required}
-        htmlFor={selectId}
-      >
+      <FieldWrapper label={label} hint={hint} error={error} required={required} htmlFor={selectId}>
         <div className="relative">
           <select
             ref={ref}
@@ -144,14 +141,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             disabled={disabled}
             required={required}
             aria-invalid={Boolean(error) || undefined}
-            className={[
-              'w-full h-9 appearance-none rounded-lg border bg-white pl-3 pr-8 text-sm text-[#202522] outline-none transition-colors duration-150',
-              error
-                ? 'border-[#D75C54] focus:ring-2 focus:ring-[#D75C54]/20'
-                : 'border-[#E8EBE7] focus:border-[#253D32] focus:ring-2 focus:ring-[#253D32]/15',
-              disabled ? 'bg-[#F6F7F5] opacity-60 cursor-not-allowed' : 'cursor-pointer',
-              className,
-            ].join(' ')}
+            className={selectWrapperClass}
             {...props}
           >
             {options.map((opt) => (
@@ -160,10 +150,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#59615B]"
-            aria-hidden="true"
-          />
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" aria-hidden="true" />
         </div>
       </FieldWrapper>
     );
@@ -182,14 +169,16 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     const generatedId = useId();
     const textareaId = id || generatedId;
 
+    const textareaClass = cn(
+      'w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none transition-colors duration-150 resize-y',
+      error && 'border-danger focus:ring-2 focus:ring-danger/20',
+      !error && 'border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/15',
+      disabled && 'bg-surface-container opacity-60 cursor-not-allowed',
+      className
+    );
+
     return (
-      <FieldWrapper
-        label={label}
-        hint={hint}
-        error={error}
-        required={required}
-        htmlFor={textareaId}
-      >
+      <FieldWrapper label={label} hint={hint} error={error} required={required} htmlFor={textareaId}>
         <textarea
           ref={ref}
           id={textareaId}
@@ -197,14 +186,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           disabled={disabled}
           required={required}
           aria-invalid={Boolean(error) || undefined}
-          className={[
-            'w-full rounded-lg border bg-white px-3 py-2 text-sm text-[#202522] placeholder:text-[#59615B]/70 outline-none transition-colors duration-150 resize-y',
-            error
-              ? 'border-[#D75C54] focus:ring-2 focus:ring-[#D75C54]/20'
-              : 'border-[#E8EBE7] focus:border-[#253D32] focus:ring-2 focus:ring-[#253D32]/15',
-            disabled ? 'bg-[#F6F7F5] opacity-60 cursor-not-allowed' : '',
-            className,
-          ].join(' ')}
+          className={textareaClass}
           {...props}
         />
       </FieldWrapper>
@@ -237,15 +219,17 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   const generatedId = useId();
   const checkboxId = id || generatedId;
 
+  const checkboxClass = cn(
+    'mt-0.5 h-4 w-4 rounded border flex items-center justify-center shrink-0 transition-colors duration-150 outline-none',
+    'focus-visible:ring-2 focus-visible:ring-primary/25',
+    checked ? 'bg-primary border-primary text-on-primary' : error ? 'bg-surface-container-lowest border-danger' : 'bg-surface-container-lowest border-outline-variant hover:border-on-surface-variant'
+  );
+
+  const labelClass = cn('inline-flex items-start gap-2.5 select-none', disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer');
+
   return (
     <div className="flex flex-col gap-1">
-      <label
-        htmlFor={checkboxId}
-        className={[
-          'inline-flex items-start gap-2.5 select-none',
-          disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
-        ].join(' ')}
-      >
+      <label htmlFor={checkboxId} className={labelClass}>
         <button
           id={checkboxId}
           type="button"
@@ -254,30 +238,18 @@ export const Checkbox: React.FC<CheckboxProps> = ({
           aria-label={ariaLabel}
           disabled={disabled}
           onClick={() => !disabled && onChange(!checked)}
-          className={[
-            'mt-0.5 h-4 w-4 rounded border flex items-center justify-center shrink-0 transition-colors duration-150 outline-none',
-            'focus-visible:ring-2 focus-visible:ring-[#253D32]/25',
-            checked
-              ? 'bg-[#253D32] border-[#253D32] text-white'
-              : error
-              ? 'bg-white border-[#D75C54]'
-              : 'bg-white border-[#E8EBE7] hover:border-[#59615B]',
-          ].join(' ')}
+          className={checkboxClass}
         >
           {checked && <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />}
         </button>
         {(label || description) && (
           <div className="flex flex-col">
-            {label && <span className="text-sm text-[#202522] leading-5">{label}</span>}
-            {description && <span className="text-xs text-[#59615B]">{description}</span>}
+            {label && <span className="text-sm text-on-surface leading-5">{label}</span>}
+            {description && <span className="text-xs text-on-surface-variant">{description}</span>}
           </div>
         )}
       </label>
-      {error && (
-        <p className="text-xs text-[#D75C54]" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
     </div>
   );
 };
@@ -302,18 +274,21 @@ export const Toggle: React.FC<ToggleProps> = ({
   const generatedId = useId();
   const toggleId = id || generatedId;
 
+  const toggleClass = cn(
+    'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-150 outline-none',
+    'focus-visible:ring-2 focus-visible:ring-primary/25',
+    disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
+    checked ? 'bg-accent' : 'bg-surface-container-high'
+  );
+
+  const labelClass = cn('flex flex-col', disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer');
+
   return (
     <div className="flex items-center justify-between gap-4">
       {(label || description) && (
-        <label
-          htmlFor={toggleId}
-          className={[
-            'flex flex-col',
-            disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer',
-          ].join(' ')}
-        >
-          {label && <span className="text-sm font-medium text-[#202522]">{label}</span>}
-          {description && <span className="text-xs text-[#59615B]">{description}</span>}
+        <label htmlFor={toggleId} className={labelClass}>
+          {label && <span className="text-sm font-medium text-on-surface">{label}</span>}
+          {description && <span className="text-xs text-on-surface-variant">{description}</span>}
         </label>
       )}
       <button
@@ -323,18 +298,13 @@ export const Toggle: React.FC<ToggleProps> = ({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
-        className={[
-          'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-150 outline-none',
-          'focus-visible:ring-2 focus-visible:ring-[#253D32]/25',
-          disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
-          checked ? 'bg-[#253D32]' : 'bg-[#D5DBD6]',
-        ].join(' ')}
+        className={toggleClass}
       >
         <span
-          className={[
-            'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition duration-150',
-            checked ? 'translate-x-4' : 'translate-x-0',
-          ].join(' ')}
+          className={cn(
+            'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-on-accent shadow-xs transition duration-150',
+            checked ? 'translate-x-4' : 'translate-x-0'
+          )}
         />
       </button>
     </div>

@@ -10,73 +10,55 @@ import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { Button } from './components/ui/Button';
 import { AppShell } from './components/layout/AppShell';
 
+// Auth pages
 const LoginPage = lazy(() =>
   import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
 const RegisterPage = lazy(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
-const ForgotPasswordPage = lazy(() =>
-  import('./features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
-);
-const ResetPasswordPage = lazy(() =>
-  import('./features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
-);
-const AcceptInvitationPage = lazy(() =>
-  import('./features/auth/AcceptInvitationPage').then((m) => ({ default: m.AcceptInvitationPage }))
-);
 
-const AdminOverviewPage = lazy(() =>
-  import('./features/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage }))
+// Member pages
+const MemberDashboardPage = lazy(() =>
+  import('./features/member/MemberDashboardPage').then((m) => ({ default: m.MemberDashboardPage }))
 );
-const AdminMembersPage = lazy(() =>
-  import('./features/admin/AdminMembersPage').then((m) => ({ default: m.AdminMembersPage }))
+const MemberGroupsPage = lazy(() =>
+  import('./features/member/MemberGroupsPage').then((m) => ({ default: m.MemberGroupsPage }))
 );
-const AdminSubscriptionsPage = lazy(() =>
-  import('./features/admin/AdminSubscriptionsPage').then((m) => ({
-    default: m.AdminSubscriptionsPage,
-  }))
+const MemberGroupDetailPage = lazy(() =>
+  import('./features/member/MemberGroupDetailPage').then((m) => ({ default: m.MemberGroupDetailPage }))
 );
-const AdminBillingPage = lazy(() =>
-  import('./features/admin/AdminBillingPage').then((m) => ({ default: m.AdminBillingPage }))
+const AddExpensePage = lazy(() =>
+  import('./features/member/AddExpensePage').then((m) => ({ default: m.AddExpensePage }))
 );
-const AdminPaymentsPage = lazy(() =>
-  import('./features/admin/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage }))
+const ExpenseDetailPage = lazy(() =>
+  import('./features/member/ExpenseDetailPage').then((m) => ({ default: m.ExpenseDetailPage }))
 );
-const AdminRemindersPage = lazy(() =>
-  import('./features/admin/AdminRemindersPage').then((m) => ({ default: m.AdminRemindersPage }))
+const SettlementPage = lazy(() =>
+  import('./features/member/SettlementPage').then((m) => ({ default: m.SettlementPage }))
 );
-const AdminActivityPage = lazy(() =>
-  import('./features/admin/AdminActivityPage').then((m) => ({ default: m.AdminActivityPage }))
-);
-const AdminReportsPage = lazy(() =>
-  import('./features/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage }))
-);
-const AdminSettingsPage = lazy(() =>
-  import('./features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage }))
-);
-
-const MemberHomePage = lazy(() =>
-  import('./features/member/MemberHomePage').then((m) => ({ default: m.MemberHomePage }))
-);
-const MemberSubscriptionsPage = lazy(() =>
-  import('./features/member/MemberSubscriptionsPage').then((m) => ({
-    default: m.MemberSubscriptionsPage,
-  }))
-);
-const MemberPaymentsPage = lazy(() =>
-  import('./features/member/MemberPaymentsPage').then((m) => ({ default: m.MemberPaymentsPage }))
-);
-const MemberNotificationsPage = lazy(() =>
-  import('./features/member/MemberNotificationsPage').then((m) => ({
-    default: m.MemberNotificationsPage,
-  }))
+const TransactionHistoryPage = lazy(() =>
+  import('./features/member/TransactionHistoryPage').then((m) => ({ default: m.TransactionHistoryPage }))
 );
 const MemberProfilePage = lazy(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
 );
-const MemberSplitsPage = lazy(() =>
-  import('./features/member/MemberSplitsPage').then((m) => ({ default: m.MemberSplitsPage }))
+
+// Admin pages
+const AdminDashboardPage = lazy(() =>
+  import('./features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const AdminUsersPage = lazy(() =>
+  import('./features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage }))
+);
+const AdminGroupsPage = lazy(() =>
+  import('./features/admin/AdminGroupsPage').then((m) => ({ default: m.AdminGroupsPage }))
+);
+const AdminExpensesPage = lazy(() =>
+  import('./features/admin/AdminExpensesPage').then((m) => ({ default: m.AdminExpensesPage }))
+);
+const AdminSettingsPage = lazy(() =>
+  import('./features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage }))
 );
 
 const RouteRoleSync: React.FC = () => {
@@ -115,28 +97,15 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 };
 
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { selectedGroup, groups, isInitializing } = useAuth();
-  if (isInitializing) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <LoadingSkeleton variant="overview" />
-      </div>
-    );
-  }
-  const hasAnyAdminRole = groups.some(
-    (g) => g.my_role === 'group_admin' || g.my_role === 'super_admin'
-  );
-  const isCurrentGroupAdmin =
-    selectedGroup?.my_role === 'group_admin' || selectedGroup?.my_role === 'super_admin';
-
-  if (groups.length > 0 && (!hasAnyAdminRole || (selectedGroup && !isCurrentGroupAdmin))) {
+  const { isSuperAdmin } = useAuth();
+  if (!isSuperAdmin) {
     return <Navigate to="/member/home" replace />;
   }
   return <>{children}</>;
 };
 
 const RootRedirect: React.FC = () => {
-  const { isAuthenticated, isInitializing, selectedGroup } = useAuth();
+  const { isAuthenticated, isInitializing, isSuperAdmin } = useAuth();
   if (isInitializing) {
     return (
       <div className="max-w-4xl mx-auto p-6">
@@ -147,15 +116,13 @@ const RootRedirect: React.FC = () => {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  const isAdmin =
-    selectedGroup?.my_role === 'super_admin' || selectedGroup?.my_role === 'group_admin';
-  return <Navigate to={isAdmin ? '/admin/overview' : '/member/home'} replace />;
+  return <Navigate to={isSuperAdmin ? '/admin/dashboard' : '/member/home'} replace />;
 };
 
 const NotFoundPage: React.FC = () => {
   const { role } = useAppState();
   const navigate = useNavigate();
-  const homePath = role === 'member' ? '/member/home' : '/admin/overview';
+  const homePath = role === 'member' ? '/member/home' : '/admin/dashboard';
 
   return (
     <div className="py-12 max-w-md mx-auto">
@@ -165,7 +132,7 @@ const NotFoundPage: React.FC = () => {
         description="That URL does not match any SubTrack view. Head back to your home screen."
         action={
           <Button size="sm" onClick={() => navigate(homePath)}>
-            {role === 'member' ? 'Go to Member home' : 'Go to Admin overview'}
+            {role === 'member' ? 'Go to Member home' : 'Go to Admin dashboard'}
           </Button>
         }
       />
@@ -185,49 +152,43 @@ const AppRoutes: React.FC = () => {
         }
       >
         <Routes>
-        <Route path="/" element={<RootRedirect />} />
+          <Route path="/" element={<RootRedirect />} />
 
-        {/* Public Auth & Invitation routes */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+          {/* Public Auth routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
-        {/* Protected App routes */}
-        <Route
-          path="/*"
-          element={
-            <ProtectedRoute>
-              <AppShell>
-                <Routes>
-                  {/* Admin routes */}
-                  <Route path="/admin/overview" element={<AdminRoute><AdminOverviewPage /></AdminRoute>} />
-                  <Route path="/admin/members" element={<AdminRoute><AdminMembersPage /></AdminRoute>} />
-                  <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptionsPage /></AdminRoute>} />
-                  <Route path="/admin/billing" element={<AdminRoute><AdminBillingPage /></AdminRoute>} />
-                  <Route path="/admin/payments" element={<AdminRoute><AdminPaymentsPage /></AdminRoute>} />
-                  <Route path="/admin/reminders" element={<AdminRoute><AdminRemindersPage /></AdminRoute>} />
-                  <Route path="/admin/activity" element={<AdminRoute><AdminActivityPage /></AdminRoute>} />
-                  <Route path="/admin/reports" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
-                  <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
-                  <Route path="/admin/notifications" element={<AdminRoute><MemberNotificationsPage /></AdminRoute>} />
+          {/* Protected App routes */}
+          <Route
+            path="/*"
+            element={
+              <ProtectedRoute>
+                <AppShell>
+                  <Routes>
+                    {/* Member routes */}
+                    <Route path="/member/home" element={<MemberDashboardPage />} />
+                    <Route path="/member/groups" element={<MemberGroupsPage />} />
+                    <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
+                    <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
+                    <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
+                    <Route path="/member/settlements" element={<SettlementPage />} />
+                    <Route path="/member/activity" element={<TransactionHistoryPage />} />
+                    <Route path="/member/profile" element={<MemberProfilePage />} />
 
-                  {/* Member routes */}
-                  <Route path="/member/home" element={<MemberHomePage />} />
-                  <Route path="/member/subscriptions" element={<MemberSubscriptionsPage />} />
-                  <Route path="/member/splits" element={<MemberSplitsPage />} />
-                  <Route path="/member/payments" element={<MemberPaymentsPage />} />
-                  <Route path="/member/notifications" element={<MemberNotificationsPage />} />
-                  <Route path="/member/profile" element={<MemberProfilePage />} />
+                    {/* Admin routes */}
+                    <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
+                    <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+                    <Route path="/admin/groups" element={<AdminRoute><AdminGroupsPage /></AdminRoute>} />
+                    <Route path="/admin/expenses" element={<AdminRoute><AdminExpensesPage /></AdminRoute>} />
+                    <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
 
-                  {/* Fallback */}
-                  <Route path="*" element={<NotFoundPage />} />
-                </Routes>
-              </AppShell>
-            </ProtectedRoute>
-          }
-        />
+                    {/* Fallback */}
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Routes>
+                </AppShell>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </Suspense>
     </>

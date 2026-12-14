@@ -1,4 +1,4 @@
-export function formatINR(amount: number): string {
+export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0,
   }).format(Math.abs(amount));
@@ -24,7 +24,7 @@ export function formatMonthDay(isoDate: string): string {
   }).format(date);
 }
 
-export function formatRelativeTime(isoDate: string): string {
+export function formatRelativeDate(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
   const diffMs = Date.now() - date.getTime();

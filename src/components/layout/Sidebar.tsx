@@ -10,23 +10,17 @@ export interface NavItem {
 }
 
 export const adminNavItems: NavItem[] = [
-  { to: '/admin/overview', label: 'Overview', icon: 'dashboard' },
-  { to: '/admin/members', label: 'Members', icon: 'groups' },
-  { to: '/admin/subscriptions', label: 'Subscriptions', icon: 'autorenew' },
-  { to: '/admin/billing', label: 'Billing', icon: 'receipt_long' },
-  { to: '/admin/payments', label: 'Payments', icon: 'payments' },
-  { to: '/admin/reminders', label: 'Reminders', icon: 'notifications' },
-  { to: '/admin/activity', label: 'Activity', icon: 'history' },
-  { to: '/admin/reports', label: 'Reports', icon: 'table_chart' },
+  { to: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/admin/users', label: 'Users', icon: 'groups' },
+  { to: '/admin/groups', label: 'Groups', icon: 'folder_group' },
+  { to: '/admin/expenses', label: 'Expenses', icon: 'receipt_long' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export const memberNavItems: NavItem[] = [
   { to: '/member/home', label: 'Home', icon: 'home' },
-  { to: '/member/subscriptions', label: 'Plans', icon: 'autorenew' },
-  { to: '/member/splits', label: 'Splits', icon: 'call_split' },
-  { to: '/member/payments', label: 'Payments', icon: 'payments' },
-  { to: '/member/notifications', label: 'Notifications', icon: 'notifications' },
+  { to: '/member/groups', label: 'Groups', icon: 'folder_group' },
+  { to: '/member/activity', label: 'Activity', icon: 'history' },
   { to: '/member/profile', label: 'Profile', icon: 'person' },
 ];
 
@@ -43,8 +37,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen = false,
   onCloseMobile,
 }) => {
-  const { unreadNotificationsCount } = useAuth();
-  const isAdmin = role === 'admin';
+  const { unreadNotificationsCount, isSuperAdmin } = useAuth();
+  const isAdmin = isSuperAdmin || role === 'admin';
   const items = isAdmin ? adminNavItems : memberNavItems;
 
   const navContent = (
@@ -123,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {item.icon}
             </span>
             {!collapsed && <span className="truncate flex-1">{item.label}</span>}
-            {!collapsed && item.to === '/member/notifications' && unreadNotificationsCount > 0 && (
+            {!collapsed && item.to === '/member/activity' && unreadNotificationsCount > 0 && (
               <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-accent text-on-accent tabular-nums">
                 <span className="text-label-md font-label">{unreadNotificationsCount}</span>
               </span>
@@ -143,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               'text-label-sm font-label leading-relaxed text-on-surface-variant',
             ].join(' ')}
           >
-            Shared subscriptions, without the awkward reminders.
+            Private group expenses, simply split.
           </p>
         </div>
       )}

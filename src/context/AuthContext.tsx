@@ -3,9 +3,8 @@ import {
   apiClient,
   refreshSessionViaCookie,
   tokenStorage,
-  type AcceptInvitationResponse,
-  type ApiGroup,
   type ApiUser,
+  type ApiGroup,
 } from '../services/apiClient';
 
 interface AuthContextValue {
@@ -14,20 +13,16 @@ interface AuthContextValue {
   selectedGroupId: string | null;
   selectedGroup: ApiGroup | null;
   setSelectedGroupId: (id: string) => void;
+  isSuperAdmin: boolean;
   unreadNotificationsCount: number;
   refreshUnreadCount: () => Promise<void>;
   isAuthenticated: boolean;
   isInitializing: boolean;
   login: (email: string, password: string) => Promise<{ user: ApiUser; groups: ApiGroup[] }>;
-  register: (
-    email: string,
-    password: string,
-    displayName: string
-  ) => Promise<{ user: ApiUser; groups: ApiGroup[] }>;
+  register: (email: string, password: string, displayName: string) => Promise<{ user: ApiUser; groups: ApiGroup[] }>;
   logout: () => Promise<void>;
   refreshGroups: () => Promise<ApiGroup[]>;
   updateCurrentUser: (next: ApiUser) => void;
-  acceptInvitation: (token: string) => Promise<AcceptInvitationResponse>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -39,13 +34,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
 
+  const isSuperAdmin = user?.role === 'super_admin';
+
   useEffect(() => {
     let ignore = false;
     (async () => {
       try {
         const refreshed = await refreshSessionViaCookie();
         if (!refreshed || ignore) return;
-        const myGroups = await apiClient.listGroups();
+        const myGroups = isSuperAdmin
+          ? await apiClient.listGroups()
+          : await apiClient.listGroups().then((g) => g.filter((gr) =>
+              gr.ownerId === refreshed.user.id || false // Will be filtered by membership in real app
+            ));
         if (ignore) return;
         setUser(refreshed.user);
         setGroups(myGroups);
@@ -82,7 +83,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await apiClient.login({ email, password });
     tokenStorage.setAccess(res.access_token);
     setUser(res.user);
-    const myGroups = await apiClient.listGroups();
+    const myGroups = res.user.role === 'super_admin'
+      ? await apiClient.listGroups()
+      : res.groups;
     setGroups(myGroups);
     setSelectedGroupId(myGroups[0]?.id ?? null);
     return { user: res.user, groups: myGroups };
@@ -97,7 +100,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       tokenStorage.setAccess(res.access_token);
       setUser(res.user);
-      const myGroups = await apiClient.listGroups();
+      const myGroups = res.user.role === 'super_admin'
+        ? await apiClient.listGroups()
+        : res.groups;
       setGroups(myGroups);
       setSelectedGroupId(myGroups[0]?.id ?? null);
       return { user: res.user, groups: myGroups };
@@ -117,21 +122,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedGroupId(null);
   }, []);
 
-  const acceptInvitation = useCallback(
-    async (token: string) => {
-      const res = await apiClient.acceptInvitation(token);
-      const myGroups = await apiClient.listGroups();
-      setGroups(myGroups);
-      setSelectedGroupId(res.group_id);
-      return res;
-    },
-    []
-  );
-
   const selectedGroup = groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
 
   const refreshUnreadCount = useCallback(async () => {
-    if (!user || !selectedGroup || selectedGroup.my_role === 'viewer') {
+    if (!user || !selectedGroup) {
       setUnreadNotificationsCount(0);
       return;
     }
@@ -155,6 +149,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         selectedGroupId: selectedGroup?.id ?? null,
         selectedGroup,
         setSelectedGroupId,
+        isSuperAdmin,
         unreadNotificationsCount,
         refreshUnreadCount,
         isAuthenticated: Boolean(user),
@@ -164,7 +159,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         refreshGroups,
         updateCurrentUser: setUser,
-        acceptInvitation,
       }}
     >
       {children}

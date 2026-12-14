@@ -40,7 +40,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 actionLabel="Retry"
                 onAction={() => {
                   clearError();
-                  reloadData(false);
+                  reloadData();
                 }}
               />
             </div>
@@ -58,13 +58,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               className="w-14 h-14 rounded-full bg-accent text-on-accent border border-outline-variant shadow-sm flex items-center justify-center"
             >
               <span className="material-symbols-outlined text-[24px]" aria-hidden="true">add</span>
-              <span className="visually-hidden">Create subscription or split</span>
+              <span className="visually-hidden">Add expense</span>
             </button>
           </div>
 
           <nav
             aria-label="Member mobile navigation"
-            className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-16 grid grid-cols-5 items-center lg:hidden"
+            className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-16 grid grid-cols-4 items-center lg:hidden"
           >
             <NavLink
               to="/member/home"
@@ -85,7 +85,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               )}
             </NavLink>
             <NavLink
-              to="/member/subscriptions"
+              to="/member/groups"
               className={({ isActive }) =>
                 [
                   'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
@@ -93,11 +93,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ].join(' ')
               }
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">autorenew</span>
-              <span>Plans</span>
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">folder_group</span>
+              <span>Groups</span>
             </NavLink>
             <NavLink
-              to="/member/splits"
+              to="/member/activity"
               className={({ isActive }) =>
                 [
                   'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
@@ -105,19 +105,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ].join(' ')
               }
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">call_split</span>
-              <span>Splits</span>
-            </NavLink>
-            <NavLink
-              to="/member/payments"
-              className={({ isActive }) =>
-                [
-                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
-                ].join(' ')
-              }
-            >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
               <span>Activity</span>
             </NavLink>
             <NavLink

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { ApiError } from '../../services/apiClient';
 import { AuthLayout } from './AuthLayout';
 import { Input } from '../../components/ui/FormControls';
 import { Button } from '../../components/ui/Button';
@@ -23,20 +22,17 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setSubmitting(true);
     try {
-      const { groups } = await login(email, password);
-      const primaryRole = groups[0]?.my_role;
-      const isAdmin = primaryRole === 'super_admin' || primaryRole === 'group_admin';
-      if (from && (isAdmin || !from.startsWith('/admin'))) {
+      await login(email, password);
+      if (from) {
         navigate(from, { replace: true });
         return;
       }
-      const target = isAdmin ? '/admin/overview' : '/member/home';
-      navigate(target, { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof Error
           ? err.message
-          : 'Unable to sign in. Check that the backend server is running.'
+          : 'Unable to sign in. Please check your credentials.'
       );
     } finally {
       setSubmitting(false);
@@ -46,11 +42,11 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout
       title="Sign in"
-      subtitle="Access your shared subscription groups."
+      subtitle="Access your groups and track shared expenses."
       footer={
         <span>
-          Don’t have an account?{' '}
-          <Link to="/register" state={{ from }} className="font-medium text-[#253D32] hover:underline">
+          Don&apos;t have an account?{' '}
+          <Link to="/register" state={{ from }} className="font-medium text-primary hover:underline">
             Create one
           </Link>
         </span>
@@ -80,7 +76,7 @@ export const LoginPage: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex justify-end">
-            <Link to="/forgot-password" className="text-xs text-[#253D32] hover:underline">
+            <Link to="/forgot-password" className="text-xs text-primary hover:underline">
               Forgot password?
             </Link>
           </div>

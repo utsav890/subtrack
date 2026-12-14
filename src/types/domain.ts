@@ -1,124 +1,97 @@
-export type UserRole = 'admin' | 'member';
+export type UserRole = 'super_admin' | 'admin' | 'member';
+export type GroupRole = 'admin' | 'member';
+export type MemberStatus = 'active' | 'invited' | 'inactive';
+export type SplitMethod = 'equal' | 'custom';
+export type SettlementStatus = 'pending' | 'partial' | 'completed';
+export type ExpenseCategory =
+  | 'food'
+  | 'transport'
+  | 'entertainment'
+  | 'shopping'
+  | 'bills'
+  | 'travel'
+  | 'health'
+  | 'other';
 
-export type BillingStatus = 'pending' | 'paid' | 'overdue' | 'waived' | 'cancelled';
-
-export type SubscriptionStatus = 'active' | 'paused' | 'cancelled';
-
-export type PaymentMethod = 'UPI' | 'Bank Transfer' | 'Card' | 'Manual';
-
-export type ReminderChannel = 'WhatsApp' | 'Email' | 'In-app';
-
-export type ReminderStatus = 'scheduled' | 'sent' | 'acknowledged' | 'failed';
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+  role: UserRole;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface Group {
   id: string;
   name: string;
   description: string;
   currency: 'INR';
-  adminMemberId: string;
+  ownerId: string; // Super Admin user ID
   createdAt: string;
+  updatedAt: string;
 }
 
-export interface Member {
+export interface GroupMember {
   id: string;
   groupId: string;
+  userId: string;
   name: string;
   email: string;
-  phone: string;
-  role: UserRole;
+  avatar?: string;
+  role: GroupRole;
+  status: MemberStatus;
   upiHandle?: string;
-  status: 'active' | 'invited' | 'inactive';
   joinedAt: string;
 }
 
-export interface MemberAllocation {
+export interface ExpenseShare {
   memberId: string;
   amount: number;
-}
-
-export interface Subscription {
-  id: string;
-  groupId: string;
-  name: string;
-  provider: string;
-  planName: string;
-  monthlyCost: number;
-  billingDay: number; // day of month
-  nextBillingDate: string;
-  status: SubscriptionStatus;
-  splitMode: 'equal' | 'custom';
-  allocations: MemberAllocation[];
-  notes?: string;
-}
-
-export interface BillingCycle {
-  id: string;
-  groupId: string;
-  subscriptionId: string;
-  label: string; // e.g., "December 2026"
-  periodStart: string;
-  periodEnd: string;
-  dueDate: string;
-  totalExpected: number;
-  status: 'open' | 'closed' | 'draft';
-}
-
-export interface BillingItem {
-  id: string;
-  cycleId: string;
-  groupId: string;
-  subscriptionId: string;
-  memberId: string;
-  amount: number;
-  dueDate: string;
-  status: BillingStatus;
+  paid: boolean;
   paidAt?: string;
-  notes?: string;
 }
 
-export interface Payment {
+export interface Expense {
   id: string;
   groupId: string;
-  billingItemId: string;
-  subscriptionId: string;
-  memberId: string;
+  title: string;
   amount: number;
-  method: PaymentMethod;
-  reference: string;
-  paidAt: string;
-  status: 'completed' | 'refunded' | 'failed';
-  isSimulated?: boolean;
+  category: ExpenseCategory;
+  date: string; // ISO date string
+  paidBy: string; // memberId
+  participants: string[]; // memberIds
+  splitMethod: SplitMethod;
+  shares: ExpenseShare[];
+  description?: string;
+  createdBy: string; // userId
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface ReminderRule {
+export interface Settlement {
   id: string;
   groupId: string;
-  name: string;
-  triggerOffsetDays: number; // e.g. -3 before due, 0 on due, +2 after due
-  channel: ReminderChannel;
-  enabled: boolean;
-  tone: 'friendly' | 'neutral' | 'firm';
-}
-
-export interface ReminderLog {
-  id: string;
-  groupId: string;
-  memberId: string;
-  billingItemId: string;
-  channel: ReminderChannel;
-  sentAt: string;
-  status: ReminderStatus;
-  messagePreview: string;
+  fromMemberId: string;
+  toMemberId: string;
+  amount: number;
+  expenseId?: string;
+  status: SettlementStatus;
+  notes?: string;
+  createdAt: string;
+  completedAt?: string;
 }
 
 export interface ActivityEvent {
   id: string;
   groupId: string;
   actorName: string;
+  actorId: string;
   action: string;
   target: string;
   timestamp: string;
-  category: 'billing' | 'payment' | 'member' | 'reminder' | 'subscription' | 'settings';
+  category: 'expense' | 'settlement' | 'member' | 'group' | 'settings';
 }
 
 export interface MemberNotification {
@@ -128,15 +101,21 @@ export interface MemberNotification {
   body: string;
   createdAt: string;
   read: boolean;
-  type: 'due' | 'payment' | 'info' | 'waived';
+  type: 'expense' | 'settlement' | 'info' | 'reminder';
 }
 
-export interface GroupSettings {
-  groupId: string;
-  defaultDueDayOffset: number;
-  gracePeriodDays: number;
-  autoGenerateCycles: boolean;
-  allowPartialWaivers: boolean;
-  defaultPaymentMethod: PaymentMethod;
-  upiCollectId: string;
+export interface GroupSummary {
+  group: Group;
+  memberCount: number;
+  totalExpenses: number;
+  myBalance: number; // positive = owed to me, negative = I owe
+  recentExpenses: Expense[];
+}
+
+export interface MemberDashboardData {
+  totalOwed: number; // total others owe me
+  totalOwe: number; // total I owe others
+  groups: GroupSummary[];
+  recentExpenses: Expense[];
+  pendingSettlements: Settlement[];
 }

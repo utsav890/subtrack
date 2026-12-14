@@ -1,16 +1,31 @@
 import type {
-  BillingItem,
-  BillingStatus,
-  GroupSettings,
-  Member,
-  Payment,
-  PaymentMethod,
-  ReminderChannel,
-  Subscription,
+  Expense,
+  ExpenseCategory,
+  ExpenseShare,
+  Group,
+  GroupMember,
+  MemberNotification,
+  Settlement,
+  SplitMethod,
+  User,
+  ActivityEvent,
 } from '../types/domain';
 import { initialMockDatabase, type MockDatabase } from '../data/mockData';
 
-const clone = <T,>(data: T): T => JSON.parse(JSON.stringify(data));
+const clone = <T>(data: T): T => JSON.parse(JSON.stringify(data));
+
+const generateId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+const nowISO = () => new Date().toISOString();
+
+const calculateEqualShares = (amount: number, participantCount: number): number[] => {
+  const base = Math.floor((amount * 100) / participantCount) / 100;
+  const remainder = Math.round((amount - base * participantCount) * 100) / 100;
+  const shares = Array(participantCount).fill(base);
+  for (let i = 0; i < Math.round(remainder * 100); i++) {
+    shares[i] = Math.round((shares[i] + 0.01) * 100) / 100;
+  }
+  return shares;
+};
 
 export const mockService = {
   async loadInitialData(): Promise<MockDatabase> {
@@ -18,277 +33,606 @@ export const mockService = {
     return clone(initialMockDatabase);
   },
 
-  createMember(
+  // User operations
+  getUser(db: MockDatabase, userId: string): User | undefined {
+    return db.users.find((u) => u.id === userId);
+  },
+
+  getUserByEmail(db: MockDatabase, email: string): User | undefined {
+    return db.users.find((u) => u.email === email);
+  },
+
+  // Group operations
+  getGroupsForUser(db: MockDatabase, userId: string): Group[] {
+    const memberGroups = db.groupMembers
+      .filter((m) => m.userId === userId && m.status === 'active')
+      .map((m) => m.groupId);
+    return db.groups.filter((g) => memberGroups.includes(g.id));
+  },
+
+  getAllGroups(db: MockDatabase): Group[] {
+    return [...db.groups].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  getGroup(db: MockDatabase, groupId: string): Group | undefined {
+    return db.groups.find((g) => g.id === groupId);
+  },
+
+  createGroup(
     db: MockDatabase,
-    input: {
-      groupId: string;
-      name: string;
-      email: string;
-      phone: string;
-      upiHandle?: string;
-    }
+    input: { name: string; description: string; ownerId: string }
   ): MockDatabase {
     const next = clone(db);
-    const id = `mem_${Date.now()}`;
-    const newMember: Member = {
-      id,
+    const group: Group = {
+      id: generateId('grp'),
+      name: input.name.trim(),
+      description: input.description.trim(),
+      currency: 'INR',
+      ownerId: input.ownerId,
+      createdAt: nowISO(),
+      updatedAt: nowISO(),
+    };
+    next.groups.push(group);
+
+    // Add owner as admin member
+    const owner = next.users.find((u) => u.id === input.ownerId);
+    if (owner) {
+      const member: GroupMember = {
+        id: generateId('mem'),
+        groupId: group.id,
+        userId: owner.id,
+        name: owner.name,
+        email: owner.email,
+        avatar: owner.avatar,
+        role: 'admin',
+        status: 'active',
+        upiHandle: owner.id === 'usr_super_admin' ? 'utsav@okicici' : undefined,
+        joinedAt: nowISO(),
+      };
+      next.groupMembers.push(member);
+    }
+
+    next.activities.unshift({
+      id: generateId('act'),
+      groupId: group.id,
+      actorName: owner?.name || 'Unknown',
+      actorId: input.ownerId,
+      action: 'created group',
+      target: group.name,
+      timestamp: nowISO(),
+      category: 'group',
+    });
+
+    return next;
+  },
+
+  updateGroup(db: MockDatabase, groupId: string, updates: Partial<Group>): MockDatabase {
+    const next = clone(db);
+    const idx = next.groups.findIndex((g) => g.id === groupId);
+    if (idx >= 0) {
+      next.groups[idx] = { ...next.groups[idx], ...updates, updatedAt: nowISO() };
+      next.activities.unshift({
+        id: generateId('act'),
+        groupId,
+        actorName: 'System',
+        actorId: 'system',
+        action: 'updated group',
+        target: next.groups[idx].name,
+        timestamp: nowISO(),
+        category: 'group',
+      });
+    }
+    return next;
+  },
+
+  deleteGroup(db: MockDatabase, groupId: string): MockDatabase {
+    const next = clone(db);
+    next.groups = next.groups.filter((g) => g.id !== groupId);
+    next.groupMembers = next.groupMembers.filter((m) => m.groupId !== groupId);
+    next.expenses = next.expenses.filter((e) => e.groupId !== groupId);
+    next.settlements = next.settlements.filter((s) => s.groupId !== groupId);
+    next.activities = next.activities.filter((a) => a.groupId !== groupId);
+    next.notifications = next.notifications.filter((n) =>
+      !next.groupMembers.some((m) => m.id === n.memberId && m.groupId === groupId)
+    );
+    return next;
+  },
+
+  // Group Member operations
+  getGroupMembers(db: MockDatabase, groupId: string): GroupMember[] {
+    return db.groupMembers.filter((m) => m.groupId === groupId && m.status === 'active');
+  },
+
+  getMember(db: MockDatabase, memberId: string): GroupMember | undefined {
+    return db.groupMembers.find((m) => m.id === memberId);
+  },
+
+  getMemberByUserId(db: MockDatabase, groupId: string, userId: string): GroupMember | undefined {
+    return db.groupMembers.find((m) => m.groupId === groupId && m.userId === userId);
+  },
+
+  addMember(
+    db: MockDatabase,
+    input: { groupId: string; userId: string; name: string; email: string; upiHandle?: string }
+  ): MockDatabase {
+    const next = clone(db);
+    const existing = next.groupMembers.find(
+      (m) => m.groupId === input.groupId && m.userId === input.userId
+    );
+    if (existing) {
+      if (existing.status !== 'active') {
+        existing.status = 'active';
+        existing.joinedAt = nowISO();
+      }
+      return next;
+    }
+
+    const member: GroupMember = {
+      id: generateId('mem'),
       groupId: input.groupId,
+      userId: input.userId,
       name: input.name.trim(),
       email: input.email.trim(),
-      phone: input.phone.trim(),
+      avatar: undefined,
       role: 'member',
-      upiHandle: input.upiHandle?.trim() || undefined,
       status: 'active',
-      joinedAt: new Date().toISOString(),
+      upiHandle: input.upiHandle?.trim(),
+      joinedAt: nowISO(),
     };
-    next.members.push(newMember);
+    next.groupMembers.push(member);
+
+    const group = next.groups.find((g) => g.id === input.groupId);
     next.activities.unshift({
-      id: `act_${Date.now()}`,
+      id: generateId('act'),
       groupId: input.groupId,
-      actorName: 'Sacha',
+      actorName: 'Admin',
+      actorId: 'admin',
       action: 'added member',
-      target: newMember.name,
-      timestamp: new Date().toISOString(),
+      target: `${member.name} to ${group?.name || 'group'}`,
+      timestamp: nowISO(),
       category: 'member',
     });
+
     return next;
   },
 
-  createSubscription(
-    db: MockDatabase,
-    input: {
-      groupId: string;
-      name: string;
-      provider: string;
-      planName: string;
-      monthlyCost: number;
-      billingDay: number;
-      splitMode?: 'equal' | 'custom';
-      allocations: { memberId: string; amount: number }[];
-    }
-  ): MockDatabase {
+  removeMember(db: MockDatabase, memberId: string): MockDatabase {
     const next = clone(db);
-    const id = `sub_${Date.now()}`;
-    const nextDue = new Date();
-    nextDue.setDate(input.billingDay);
-    if (nextDue.getTime() < Date.now()) {
-      nextDue.setMonth(nextDue.getMonth() + 1);
-    }
+    const member = next.groupMembers.find((m) => m.id === memberId);
+    if (!member) return next;
 
-    const sub: Subscription = {
-      id,
-      groupId: input.groupId,
-      name: input.name.trim(),
-      provider: input.provider.trim() || input.name.trim(),
-      planName: input.planName.trim() || 'Shared Plan',
-      monthlyCost: input.monthlyCost,
-      billingDay: input.billingDay,
-      nextBillingDate: nextDue.toISOString().slice(0, 10),
-      status: 'active',
-      splitMode: input.splitMode || 'custom',
-      allocations: input.allocations,
-    };
-    next.subscriptions.push(sub);
+    next.groupMembers = next.groupMembers.filter((m) => m.id !== memberId);
+
+    const group = next.groups.find((g) => g.id === member.groupId);
     next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: input.groupId,
-      actorName: 'Sacha',
-      action: 'created subscription',
-      target: `${sub.name} (₹${sub.monthlyCost}/mo)`,
-      timestamp: new Date().toISOString(),
-      category: 'subscription',
-    });
-    return next;
-  },
-
-  generateBillingCycle(
-    db: MockDatabase,
-    input: {
-      groupId: string;
-      subscriptionId: string;
-      label: string;
-      dueDate: string;
-    }
-  ): MockDatabase {
-    const next = clone(db);
-    const sub = next.subscriptions.find((s) => s.id === input.subscriptionId);
-    if (!sub) return next;
-
-    const cycleId = `cyc_${Date.now()}`;
-    next.billingCycles.unshift({
-      id: cycleId,
-      groupId: input.groupId,
-      subscriptionId: sub.id,
-      label: input.label.trim(),
-      periodStart: input.dueDate.slice(0, 7) + '-01',
-      periodEnd: input.dueDate,
-      dueDate: input.dueDate,
-      totalExpected: sub.monthlyCost,
-      status: 'open',
-    });
-
-    sub.allocations.forEach((alloc) => {
-      const item: BillingItem = {
-        id: `bi_${Date.now()}_${alloc.memberId}`,
-        cycleId,
-        groupId: input.groupId,
-        subscriptionId: sub.id,
-        memberId: alloc.memberId,
-        amount: alloc.amount,
-        dueDate: input.dueDate,
-        status: alloc.memberId === 'mem_sacha' ? 'paid' : 'pending',
-        paidAt: alloc.memberId === 'mem_sacha' ? new Date().toISOString() : undefined,
-      };
-      next.billingItems.unshift(item);
-    });
-
-    next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: input.groupId,
-      actorName: 'Sacha',
-      action: 'generated billing cycle',
-      target: `${input.label} (₹${sub.monthlyCost})`,
-      timestamp: new Date().toISOString(),
-      category: 'billing',
-    });
-    return next;
-  },
-
-  sendReminder(
-    db: MockDatabase,
-    input: {
-      groupId: string;
-      billingItemId: string;
-      channel: ReminderChannel;
-      message: string;
-    }
-  ): MockDatabase {
-    const next = clone(db);
-    const item = next.billingItems.find((b) => b.id === input.billingItemId);
-    const member = item ? next.members.find((m) => m.id === item.memberId) : undefined;
-    if (!item || !member) return next;
-
-    next.reminderLogs.unshift({
-      id: `remlog_${Date.now()}`,
-      groupId: input.groupId,
-      memberId: member.id,
-      billingItemId: item.id,
-      channel: input.channel,
-      sentAt: new Date().toISOString(),
-      status: 'sent',
-      messagePreview: input.message,
-    });
-
-    next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: input.groupId,
-      actorName: 'Sacha',
-      action: `sent ${input.channel} reminder to`,
-      target: `${member.name} (₹${item.amount})`,
-      timestamp: new Date().toISOString(),
-      category: 'reminder',
+      id: generateId('act'),
+      groupId: member.groupId,
+      actorName: 'Admin',
+      actorId: 'admin',
+      action: 'removed member',
+      target: `${member.name} from ${group?.name || 'group'}`,
+      timestamp: nowISO(),
+      category: 'member',
     });
 
     return next;
   },
 
-  updateBillingItemStatus(
-    db: MockDatabase,
-    billingItemId: string,
-    status: BillingStatus
-  ): MockDatabase {
+  updateMemberRole(db: MockDatabase, memberId: string, role: 'admin' | 'member'): MockDatabase {
     const next = clone(db);
-    const item = next.billingItems.find((b) => b.id === billingItemId);
-    if (!item) return next;
-    item.status = status;
-    if (status === 'paid' && !item.paidAt) {
-      item.paidAt = new Date().toISOString();
-    }
-    const member = next.members.find((m) => m.id === item.memberId);
-    next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: item.groupId,
-      actorName: 'Sacha',
-      action: `marked ${member?.name || 'member'} billing as ${status}`,
-      target: `₹${item.amount}`,
-      timestamp: new Date().toISOString(),
-      category: 'billing',
-    });
-    return next;
-  },
-
-  simulateMemberPayment(
-    db: MockDatabase,
-    input: {
-      billingItemId: string;
-      method: PaymentMethod;
-    }
-  ): MockDatabase {
-    const next = clone(db);
-    const item = next.billingItems.find((b) => b.id === input.billingItemId);
-    if (!item) return next;
-    const member = next.members.find((m) => m.id === item.memberId);
-    const sub = next.subscriptions.find((s) => s.id === item.subscriptionId);
-
-    const now = new Date().toISOString();
-    item.status = 'paid';
-    item.paidAt = now;
-
-    const payment: Payment = {
-      id: `pay_${Date.now()}`,
-      groupId: item.groupId,
-      billingItemId: item.id,
-      subscriptionId: item.subscriptionId,
-      memberId: item.memberId,
-      amount: item.amount,
-      method: input.method,
-      reference: `SIM-${Math.floor(100000 + Math.random() * 900000)}`,
-      paidAt: now,
-      status: 'completed',
-      isSimulated: true,
-    };
-    next.payments.unshift(payment);
-
-    next.notifications.unshift({
-      id: `notif_${Date.now()}`,
-      memberId: item.memberId,
-      title: 'Simulated payment recorded',
-      body: `Demo checkout recorded ₹${item.amount} for ${sub?.name || 'subscription'} via ${input.method}.`,
-      createdAt: now,
-      read: false,
-      type: 'payment',
-    });
-
-    next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: item.groupId,
-      actorName: member?.name || 'Member',
-      action: 'completed simulated payment of',
-      target: `₹${item.amount} for ${sub?.name || 'subscription'}`,
-      timestamp: now,
-      category: 'payment',
-    });
-
-    return next;
-  },
-
-  updateGroupSettings(db: MockDatabase, settings: GroupSettings): MockDatabase {
-    const next = clone(db);
-    const idx = next.settings.findIndex((s) => s.groupId === settings.groupId);
+    const idx = next.groupMembers.findIndex((m) => m.id === memberId);
     if (idx >= 0) {
-      next.settings[idx] = settings;
-    } else {
-      next.settings.push(settings);
+      next.groupMembers[idx].role = role;
+      const group = next.groups.find((g) => g.id === next.groupMembers[idx].groupId);
+      next.activities.unshift({
+        id: generateId('act'),
+        groupId: next.groupMembers[idx].groupId,
+        actorName: 'Admin',
+        actorId: 'admin',
+        action: 'changed role',
+        target: `${next.groupMembers[idx].name} to ${role} in ${group?.name || 'group'}`,
+        timestamp: nowISO(),
+        category: 'member',
+      });
     }
+    return next;
+  },
+
+  // Expense operations
+  getGroupExpenses(db: MockDatabase, groupId: string): Expense[] {
+    return db.expenses
+      .filter((e) => e.groupId === groupId)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  },
+
+  getExpense(db: MockDatabase, expenseId: string): Expense | undefined {
+    return db.expenses.find((e) => e.id === expenseId);
+  },
+
+  getRecentExpenses(db: MockDatabase, groupId: string, limit = 5): Expense[] {
+    return this.getGroupExpenses(db, groupId).slice(0, limit);
+  },
+
+  createExpense(
+    db: MockDatabase,
+    input: {
+      groupId: string;
+      title: string;
+      amount: number;
+      category: ExpenseCategory;
+      date: string;
+      paidBy: string; // memberId
+      participants: string[]; // memberIds
+      splitMethod: SplitMethod;
+      customShares?: Record<string, number>; // memberId -> amount
+      description?: string;
+      createdBy: string; // userId
+    }
+  ): MockDatabase {
+    const next = clone(db);
+    const group = next.groups.find((g) => g.id === input.groupId);
+    const creator = next.users.find((u) => u.id === input.createdBy);
+
+    let shares: ExpenseShare[];
+
+    if (input.splitMethod === 'equal') {
+      const amounts = calculateEqualShares(input.amount, input.participants.length);
+      shares = input.participants.map((memberId, i) => ({
+        memberId,
+        amount: amounts[i],
+        paid: memberId === input.paidBy,
+        paidAt: memberId === input.paidBy ? nowISO() : undefined,
+      }));
+    } else {
+      shares = input.participants.map((memberId) => ({
+        memberId,
+        amount: input.customShares?.[memberId] ?? 0,
+        paid: memberId === input.paidBy,
+        paidAt: memberId === input.paidBy ? nowISO() : undefined,
+      }));
+    }
+
+    const expense: Expense = {
+      id: generateId('exp'),
+      groupId: input.groupId,
+      title: input.title.trim(),
+      amount: input.amount,
+      category: input.category,
+      date: input.date,
+      paidBy: input.paidBy,
+      participants: input.participants,
+      splitMethod: input.splitMethod,
+      shares,
+      description: input.description?.trim(),
+      createdBy: input.createdBy,
+      createdAt: nowISO(),
+      updatedAt: nowISO(),
+    };
+    next.expenses.unshift(expense);
+
+    // Create settlements for unpaid shares
+    shares
+      .filter((s) => !s.paid)
+      .forEach((share) => {
+        const settlement: Settlement = {
+          id: generateId('set'),
+          groupId: input.groupId,
+          fromMemberId: share.memberId,
+          toMemberId: input.paidBy,
+          amount: share.amount,
+          expenseId: expense.id,
+          status: 'pending',
+          notes: `For "${expense.title}"`,
+          createdAt: nowISO(),
+        };
+        next.settlements.unshift(settlement);
+
+        // Add notification
+        const fromMember = next.groupMembers.find((m) => m.id === share.memberId);
+        const toMember = next.groupMembers.find((m) => m.id === input.paidBy);
+        if (fromMember && toMember) {
+          next.notifications.unshift({
+            id: generateId('notif'),
+            memberId: share.memberId,
+            title: `You owe ₹${share.amount} to ${toMember.name}`,
+            body: `For "${expense.title}" in ${group?.name || 'group'}`,
+            createdAt: nowISO(),
+            read: false,
+            type: 'settlement',
+          });
+        }
+      });
+
     next.activities.unshift({
-      id: `act_${Date.now()}`,
-      groupId: settings.groupId,
-      actorName: 'Sacha',
-      action: 'updated group settings',
-      target: `Grace period ${settings.gracePeriodDays}d`,
-      timestamp: new Date().toISOString(),
-      category: 'settings',
+      id: generateId('act'),
+      groupId: input.groupId,
+      actorName: creator?.name || 'Unknown',
+      actorId: input.createdBy,
+      action: 'added expense',
+      target: `${expense.title} (₹${expense.amount})`,
+      timestamp: nowISO(),
+      category: 'expense',
     });
+
+    return next;
+  },
+
+  updateExpense(
+    db: MockDatabase,
+    expenseId: string,
+    updates: Partial<Expense>
+  ): MockDatabase {
+    const next = clone(db);
+    const idx = next.expenses.findIndex((e) => e.id === expenseId);
+    if (idx < 0) return next;
+
+    const oldExpense = next.expenses[idx];
+    next.expenses[idx] = { ...oldExpense, ...updates, updatedAt: nowISO() };
+
+    next.activities.unshift({
+      id: generateId('act'),
+      groupId: oldExpense.groupId,
+      actorName: 'Member',
+      actorId: 'member',
+      action: 'updated expense',
+      target: oldExpense.title,
+      timestamp: nowISO(),
+      category: 'expense',
+    });
+
+    return next;
+  },
+
+  deleteExpense(db: MockDatabase, expenseId: string): MockDatabase {
+    const next = clone(db);
+    const expense = next.expenses.find((e) => e.id === expenseId);
+    if (!expense) return next;
+
+    next.expenses = next.expenses.filter((e) => e.id !== expenseId);
+    next.settlements = next.settlements.filter((s) => s.expenseId !== expenseId);
+
+    next.activities.unshift({
+      id: generateId('act'),
+      groupId: expense.groupId,
+      actorName: 'Member',
+      actorId: 'member',
+      action: 'deleted expense',
+      target: expense.title,
+      timestamp: nowISO(),
+      category: 'expense',
+    });
+
+    return next;
+  },
+
+  // Settlement operations
+  getGroupSettlements(db: MockDatabase, groupId: string): Settlement[] {
+    return db.settlements
+      .filter((s) => s.groupId === groupId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  getMemberSettlements(db: MockDatabase, memberId: string): Settlement[] {
+    return db.settlements
+      .filter((s) => s.fromMemberId === memberId || s.toMemberId === memberId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  recordPayment(
+    db: MockDatabase,
+    input: {
+      settlementId: string;
+      amount: number;
+      notes?: string;
+      paidBy: string; // memberId making the payment
+    }
+  ): MockDatabase {
+    const next = clone(db);
+    const settlement = next.settlements.find((s) => s.id === input.settlementId);
+    if (!settlement) return next;
+
+    const fromMember = next.groupMembers.find((m) => m.id === settlement.fromMemberId);
+    const toMember = next.groupMembers.find((m) => m.id === settlement.toMemberId);
+    const expense = next.expenses.find((e) => e.id === settlement.expenseId);
+
+    // Update settlement
+    settlement.amount = Math.max(0, settlement.amount - input.amount);
+    if (settlement.amount <= 0) {
+      settlement.status = 'completed';
+      settlement.completedAt = nowISO();
+    } else {
+      settlement.status = 'partial';
+    }
+    if (input.notes) settlement.notes = input.notes;
+
+    // Update expense share
+    if (expense) {
+      const share = expense.shares.find((s) => s.memberId === settlement.fromMemberId);
+      if (share) {
+        share.paid = true;
+        share.paidAt = nowISO();
+      }
+      // Check if all shares paid
+      const allPaid = expense.shares.every((s) => s.paid);
+      if (allPaid) {
+        // All settled
+      }
+    }
+
+    // Add notification to recipient
+    if (toMember) {
+      next.notifications.unshift({
+        id: generateId('notif'),
+        memberId: toMember.id,
+        title: `${fromMember?.name || 'Someone'} paid ₹${input.amount}`,
+        body: `For "${expense?.title || 'expense'}"`,
+        createdAt: nowISO(),
+        read: false,
+        type: 'settlement',
+      });
+    }
+
+    next.activities.unshift({
+      id: generateId('act'),
+      groupId: settlement.groupId,
+      actorName: fromMember?.name || 'Member',
+      actorId: fromMember?.userId || 'unknown',
+      action: 'paid',
+      target: `₹${input.amount} to ${toMember?.name || 'member'}`,
+      timestamp: nowISO(),
+      category: 'settlement',
+    });
+
+    return next;
+  },
+
+  recordFullPayment(db: MockDatabase, settlementId: string, paidBy: string): MockDatabase {
+    const settlement = db.settlements.find((s) => s.id === settlementId);
+    if (!settlement) return db;
+    return this.recordPayment(db, { settlementId, amount: settlement.amount, paidBy });
+  },
+
+  // Activity & Notifications
+  getGroupActivities(db: MockDatabase, groupId: string, limit = 20): ActivityEvent[] {
+    return db.activities
+      .filter((a) => a.groupId === groupId)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit);
+  },
+
+  getMemberNotifications(db: MockDatabase, memberId: string): MemberNotification[] {
+    return db.notifications
+      .filter((n) => n.memberId === memberId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  markNotificationRead(db: MockDatabase, notificationId: string): MockDatabase {
+    const next = clone(db);
+    const notif = next.notifications.find((n) => n.id === notificationId);
+    if (notif) notif.read = true;
+    return next;
+  },
+
+  // Dashboard calculations
+  getMemberBalance(db: MockDatabase, memberId: string, groupId: string): number {
+    const settlements = db.settlements.filter(
+      (s) => s.groupId === groupId && (s.fromMemberId === memberId || s.toMemberId === memberId)
+    );
+    let balance = 0;
+    settlements.forEach((s) => {
+      if (s.toMemberId === memberId) balance += s.amount; // owed to me
+      if (s.fromMemberId === memberId) balance -= s.amount; // I owe
+    });
+    return balance;
+  },
+
+  getGroupSummary(db: MockDatabase, groupId: string, currentUserId: string): {
+    group: Group;
+    memberCount: number;
+    totalExpenses: number;
+    myBalance: number;
+    recentExpenses: Expense[];
+  } | null {
+    const group = db.groups.find((g) => g.id === groupId);
+    if (!group) return null;
+
+    const members = this.getGroupMembers(db, groupId);
+    const expenses = this.getGroupExpenses(db, groupId);
+    const currentMember = members.find((m) => m.userId === currentUserId);
+    if (!currentMember) return null;
+
+    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const myBalance = this.getMemberBalance(db, currentMember.id, groupId);
+    const recentExpenses = expenses.slice(0, 5);
+
+    return { group, memberCount: members.length, totalExpenses, myBalance, recentExpenses };
+  },
+
+  getDashboardData(db: MockDatabase, userId: string): {
+    totalOwed: number;
+    totalOwe: number;
+    groups: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }[];
+    recentExpenses: Expense[];
+    pendingSettlements: Settlement[];
+  } {
+    const userGroups = this.getGroupsForUser(db, userId);
+    let totalOwed = 0;
+    let totalOwe = 0;
+    const groupSummaries: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }[] = [];
+    const allPendingSettlements: Settlement[] = [];
+
+    userGroups.forEach((group) => {
+      const members = this.getGroupMembers(db, group.id);
+      const currentMember = members.find((m) => m.userId === userId);
+      if (!currentMember) return;
+
+      const expenses = this.getGroupExpenses(db, group.id);
+      const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+      const myBalance = this.getMemberBalance(db, currentMember.id, group.id);
+      const recentExpenses = expenses.slice(0, 3);
+
+      if (myBalance > 0) totalOwed += myBalance;
+      else totalOwe += Math.abs(myBalance);
+
+      const pending = this.getGroupSettlements(db, group.id).filter(
+        (s) => s.fromMemberId === currentMember.id && s.status !== 'completed'
+      );
+      allPendingSettlements.push(...pending);
+
+      groupSummaries.push({ group, memberCount: members.length, totalExpenses, myBalance, recentExpenses });
+    });
+
+    // Get recent expenses across all groups
+    const allExpenses = userGroups.flatMap((g) => this.getGroupExpenses(db, g.id));
+    const recentExpenses = allExpenses
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+
+    return { totalOwed, totalOwe, groups: groupSummaries, recentExpenses, pendingSettlements: allPendingSettlements.slice(0, 5) };
+  },
+
+  // Admin operations
+  getAllUsers(db: MockDatabase): User[] {
+    return [...db.users].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  getAllExpenses(db: MockDatabase): Expense[] {
+    return [...db.expenses].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  getAllSettlements(db: MockDatabase): Settlement[] {
+    return [...db.settlements].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  suspendUser(db: MockDatabase, userId: string): MockDatabase {
+    const next = clone(db);
+    const user = next.users.find((u) => u.id === userId);
+    if (user && user.role !== 'super_admin') {
+      // Deactivate all memberships
+      next.groupMembers
+        .filter((m) => m.userId === userId)
+        .forEach((m) => { m.status = 'inactive'; });
+      next.activities.unshift({
+        id: generateId('act'),
+        groupId: 'system',
+        actorName: 'Super Admin',
+        actorId: 'super_admin',
+        action: 'suspended user',
+        target: user.name,
+        timestamp: nowISO(),
+        category: 'member',
+      });
+    }
+    return next;
+  },
+
+  activateUser(db: MockDatabase, userId: string): MockDatabase {
+    const next = clone(db);
+    next.groupMembers
+      .filter((m) => m.userId === userId)
+      .forEach((m) => { m.status = 'active'; });
     return next;
   },
 };
+
+export type { MockDatabase };

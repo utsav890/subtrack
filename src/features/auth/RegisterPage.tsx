@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { ApiError } from '../../services/apiClient';
 import { AuthLayout } from './AuthLayout';
 import { Input } from '../../components/ui/FormControls';
 import { Button } from '../../components/ui/Button';
@@ -38,9 +37,9 @@ export const RegisterPage: React.FC = () => {
       navigate(from || '/member/home', { replace: true });
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof Error
           ? err.message
-          : 'Unable to create account. Check that the backend server is running.'
+          : 'Unable to create account. Please try again.'
       );
     } finally {
       setSubmitting(false);
@@ -50,11 +49,11 @@ export const RegisterPage: React.FC = () => {
   return (
     <AuthLayout
       title="Create account"
-      subtitle="Start managing shared plans with your group."
+      subtitle="Join SubTrack to split expenses with friends."
       footer={
         <span>
           Already have an account?{' '}
-          <Link to="/login" state={{ from }} className="font-medium text-[#253D32] hover:underline">
+          <Link to="/login" state={{ from }} className="font-medium text-primary hover:underline">
             Sign in
           </Link>
         </span>
@@ -66,7 +65,7 @@ export const RegisterPage: React.FC = () => {
         <Input
           label="Display name"
           required
-          placeholder="e.g. Priya"
+          placeholder="e.g. Rahul"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
         />
@@ -75,7 +74,7 @@ export const RegisterPage: React.FC = () => {
           type="email"
           autoComplete="email"
           required
-          placeholder="priya@example.com"
+          placeholder="rahul@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />

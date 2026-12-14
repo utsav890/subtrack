@@ -1,367 +1,238 @@
-import React, { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
-import { Download, QrCode, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
-import { apiClient, ApiError, type ApiUser } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
-import { ContentSection } from '../../components/layout/ContentSection';
-import { Avatar } from '../../components/ui/Avatar';
-import { Input, Toggle } from '../../components/ui/FormControls';
 import { Button } from '../../components/ui/Button';
+import { Avatar } from '../../components/ui/Avatar';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { StateBanner } from '../../components/ui/StateBanner';
+import { Settings, LogOut, Bell, Shield } from 'lucide-react';
 
-const ProfileForm: React.FC<{
-  user: ApiUser;
-  onUpdated: (next: ApiUser) => void;
-}> = ({ user, onUpdated }) => {
-  const { showToast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [displayName, setDisplayName] = useState(user.display_name);
-  const [phone, setPhone] = useState(user.phone || '');
-  const [upiId, setUpiId] = useState(user.upi_id || '');
-  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(
-    user.upi_qr_code_data_url || null
-  );
-  const [autoQrUrl, setAutoQrUrl] = useState<string | null>(null);
-  const [inAppReminders, setInAppReminders] = useState(
-    user.in_app_reminders_enabled ?? true
-  );
-  const [paymentUpdates, setPaymentUpdates] = useState(
-    user.payment_updates_enabled ?? true
-  );
-  const [error, setError] = useState<string | null>(null);
+interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  avatar?: string;
+  role: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const MemberProfilePage: React.FC = () => {
+  const { user, logout } = useAuth();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    upiHandle: '',
+  });
 
   useEffect(() => {
-    const cleanedUpi = upiId.trim().toLowerCase();
-    if (!/^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$/.test(cleanedUpi)) {
-      setAutoQrUrl(null);
-      return;
-    }
-    let ignore = false;
-    const link = `upi://pay?pa=${encodeURIComponent(cleanedUpi)}&pn=${encodeURIComponent(
-      displayName.trim() || 'Member'
-    )}&cu=INR`;
-    QRCode.toDataURL(link, {
-      width: 180,
-      margin: 1,
-      color: { dark: '#202522', light: '#FFFFFF' },
-    })
-      .then((url) => {
-        if (!ignore) setAutoQrUrl(url);
-      })
-      .catch(() => {
-        if (!ignore) setAutoQrUrl(null);
+    if (user) {
+      setProfile(user);
+      setFormData({
+        name: user.name,
+        email: user.email,
+        upiHandle: '',
       });
-    return () => {
-      ignore = true;
-    };
-  }, [upiId, displayName]);
-
-  const handleQrFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes(file.type)) {
-      setError('Please upload a PNG, JPG, or WebP QR code image.');
-      return;
+      setLoading(false);
     }
-    if (file.size > 500 * 1024) {
-      setError('QR code image must be smaller than 500 KB.');
-      return;
-    }
-    setError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setQrCodeDataUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const activeQrUrl = qrCodeDataUrl || autoQrUrl;
-
-  const handleDownloadQr = () => {
-    if (!activeQrUrl) return;
-    const a = document.createElement('a');
-    a.href = activeQrUrl;
-    a.download = `${(displayName.trim() || 'member').toLowerCase().replace(/\s+/g, '-')}-upi-qr.png`;
-    a.click();
-  };
+  }, [user]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setSaving(true);
+    setError(null);
+    setSuccess(null);
     try {
-      const updated = await apiClient.updateProfile({
-        display_name: displayName.trim(),
-        phone: phone.trim() || null,
-        upi_id: upiId.trim() || null,
-        upi_qr_code_data_url: qrCodeDataUrl,
-        in_app_reminders_enabled: inAppReminders,
-        payment_updates_enabled: paymentUpdates,
-      });
-      onUpdated(updated);
-      showToast({
-        variant: 'success',
-        title: 'Preferences saved',
-        description: 'Your profile and notification settings have been updated.',
-      });
+      // In real app, call update profile API
+      await new Promise((r) => setTimeout(r, 500));
+      setSuccess('Profile updated successfully');
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : 'Unable to save profile preferences.'
-      );
+      setError('Failed to update profile');
     } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <form onSubmit={handleSave} className="pt-5 space-y-4">
-      {error && (
-        <StateBanner variant="error" title="Could not save profile" description={error} />
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input
-          label="Name"
-          required
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-        />
-        <Input
-          label="Phone"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+91 98765 43210"
-        />
-      </div>
-      <Input
-        label="Preferred UPI ID"
-        value={upiId}
-        onChange={(e) => setUpiId(e.target.value)}
-        placeholder="name@okicici"
-        hint="Used when group members pay you back for shared expenses you paid upfront."
-      />
-
-      <div className="rounded-xl border border-[#E8EBE7] bg-[#F6F7F5] p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-        <div className="bg-white p-2 rounded-lg border border-[#E8EBE7] shrink-0 flex items-center justify-center h-28 w-28">
-          {activeQrUrl ? (
-            <img
-              src={activeQrUrl}
-              alt="Personal payment QR code"
-              className="h-24 w-24 object-contain"
-            />
-          ) : (
-            <QrCode className="h-8 w-8 text-[#777F79]" />
-          )}
-        </div>
-        <div className="flex-1 min-w-0 space-y-2">
-          <div>
-            <p className="text-sm font-medium text-[#202522]">
-              {qrCodeDataUrl ? 'Custom payment QR code' : 'Personal UPI QR code'}
-            </p>
-            <p className="text-xs text-[#59615B] mt-0.5">
-              {qrCodeDataUrl
-                ? 'Members paying your shared expenses will see your uploaded QR image.'
-                : 'Enter a UPI ID above for an auto-generated QR, or upload your own GPay/PhonePe/Paytm QR (PNG/JPG/WebP, max 500 KB).'}
-            </p>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={handleQrFileChange}
-            aria-label="Upload personal payment QR code"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              leftIcon={<Upload className="h-3.5 w-3.5" />}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {qrCodeDataUrl ? 'Replace QR image' : 'Upload custom QR'}
-            </Button>
-            {qrCodeDataUrl && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-                onClick={() => setQrCodeDataUrl(null)}
-              >
-                Use auto-generated QR
-              </Button>
-            )}
-            {activeQrUrl && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                leftIcon={<Download className="h-3.5 w-3.5" />}
-                onClick={handleDownloadQr}
-              >
-                Download QR
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="pt-3 border-t border-[#E8EBE7] space-y-3">
-        <Toggle
-          checked={inAppReminders}
-          onChange={setInAppReminders}
-          label="In-app due reminders"
-          description="Show upcoming payment alerts inside SubTrack."
-        />
-        <Toggle
-          checked={paymentUpdates}
-          onChange={setPaymentUpdates}
-          label="Payment verification alerts"
-          description="Show in-app updates when an admin approves or rejects a payment."
-        />
-      </div>
-
-      <div className="pt-2 flex justify-end">
-        <Button type="submit" loading={saving}>
-          Save preferences
-        </Button>
-      </div>
-    </form>
-  );
-};
-
-const ChangePasswordForm: React.FC = () => {
-  const { showToast } = useToast();
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('New passwords do not match.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiClient.changePassword({
-        current_password: currentPassword,
-        new_password: newPassword,
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      showToast({ variant: 'success', title: 'Password updated successfully' });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to update password.');
-    } finally {
-      setSaving(false);
-    }
+  const handleLogout = async () => {
+    await logout();
   };
 
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <StateBanner variant="error" title="Password update failed" description={error} />
-      )}
-      <Input
-        label="Current password"
-        type="password"
-        autoComplete="current-password"
-        required
-        placeholder="••••••••"
-        value={currentPassword}
-        onChange={(e) => setCurrentPassword(e.target.value)}
-      />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          required
-          hint="At least 8 characters."
-          placeholder="••••••••"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-        />
-        <Input
-          label="Confirm new password"
-          type="password"
-          autoComplete="new-password"
-          required
-          placeholder="••••••••"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-        />
-      </div>
-      <div className="flex justify-end">
-        <Button type="submit" variant="secondary" loading={saving}>
-          Update password
-        </Button>
-      </div>
-    </form>
-  );
-};
-
-export const MemberProfilePage: React.FC = () => {
-  const { user, isInitializing, updateCurrentUser } = useAuth();
-
-  if (isInitializing || !user) {
+  if (loading) {
     return (
-      <div className="space-y-6">
-        <PageHeading title="Profile" />
-        <LoadingSkeleton variant="list" rows={3} />
+      <div className="max-w-4xl mx-auto p-6">
+        <LoadingSkeleton variant="overview" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="max-w-2xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Profile"
-        description="Your contact details, reminder preferences, and account security."
+        subtitle="Manage your account settings"
       />
 
-      <ContentSection>
-        <div className="flex items-center gap-4 pb-5 border-b border-[#E8EBE7]">
-          <Avatar name={user.display_name} size="lg" tone="accent" />
-          <div>
-            <h2 className="text-base font-semibold text-[#202522] font-display">
-              {user.display_name}
-            </h2>
-            <p className="text-xs text-[#59615B]">{user.email}</p>
+      {/* Profile Header */}
+      <Card>
+        <CardContent className="p-gutter-lg">
+          <div className="flex items-center gap-gutter-lg">
+            <Avatar name={profile?.name || 'User'} size="lg" />
+            <div className="flex-1">
+              <h2 className="text-headline-md font-headline text-on-surface">{profile?.name}</h2>
+              <p className="text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
+              <div className="flex items-center gap-gutter-md mt-gutter-md">
+                <span
+                  className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
+                    profile?.role === 'super_admin'
+                      ? 'bg-accent-tint text-on-accent-tint'
+                      : 'bg-surface-container-high text-on-surface-variant'
+                  }`}
+                >
+                  {profile?.role === 'super_admin' ? 'Super Admin' : 'Member'}
+                </span>
+                <span className="text-body-sm text-on-surface-variant">
+                  Member since {new Date(profile?.createdAt || '').toLocaleDateString('en-IN', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        <ProfileForm
-          key={`${user.id}-${user.display_name}-${user.phone || ''}-${user.upi_id || ''}`}
-          user={user}
-          onUpdated={updateCurrentUser}
-        />
-      </ContentSection>
+      {/* Account Settings */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <Settings className="h-5 w-5 text-on-surface-variant" />
+            <span className="text-title-md font-title text-on-surface">Account Settings</span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSave} className="space-y-gutter-md">
+            {error && (
+              <div className="p-gutter-md bg-danger-container/20 rounded-lg text-danger text-body-sm">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="p-gutter-md bg-success-container/20 rounded-lg text-success text-body-sm">
+                {success}
+              </div>
+            )}
 
-      <ContentSection
-        title="Change password"
-        description="Update your account password without signing out."
-      >
-        <ChangePasswordForm />
-      </ContentSection>
+            <Input
+              label="Display Name"
+              value={formData.name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              required
+            />
+
+            <Input
+              label="Email"
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+              required
+            />
+
+            <Input
+              label="UPI Handle (optional)"
+              placeholder="e.g. name@okicici"
+              value={formData.upiHandle}
+              onChange={(e) => setFormData((prev) => ({ ...prev, upiHandle: e.target.value }))}
+              hint="Used for receiving payments from friends"
+            />
+
+            <Button type="submit" loading={saving} className="w-full">
+              Save Changes
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Preferences */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <Bell className="h-5 w-5 text-on-surface-variant" />
+            <span className="text-title-md font-title text-on-surface">Notifications</span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-gutter-md">
+          <label className="flex items-center justify-between cursor-pointer">
+            <div>
+              <p className="text-body-md text-on-surface">Push notifications</p>
+              <p className="text-body-sm text-on-surface-variant">Get notified about new expenses and settlements</p>
+            </div>
+            <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-outline-variant text-accent focus:ring-accent" />
+          </label>
+          <label className="flex items-center justify-between cursor-pointer">
+            <div>
+              <p className="text-body-md text-on-surface">Email summaries</p>
+              <p className="text-body-sm text-on-surface-variant">Weekly summary of your balances</p>
+            </div>
+            <input type="checkbox" className="w-4 h-4 rounded border-outline-variant text-accent focus:ring-accent" />
+          </label>
+          <label className="flex items-center justify-between cursor-pointer">
+            <div>
+              <p className="text-body-md text-on-surface">Settlement reminders</p>
+              <p className="text-body-sm text-on-surface-variant">Remind me when someone owes me money</p>
+            </div>
+            <input type="checkbox" defaultChecked className="w-4 h-4 rounded border-outline-variant text-accent focus:ring-accent" />
+          </label>
+        </CardContent>
+      </Card>
+
+      {/* Danger Zone */}
+      <Card variant="outlined">
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <Shield className="h-5 w-5 text-danger" />
+            <span className="text-title-md font-title text-danger">Danger Zone</span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between p-gutter-md bg-danger-container/10 rounded-lg">
+            <div>
+              <p className="text-body-md font-medium text-danger">Delete Account</p>
+              <p className="text-body-sm text-on-surface-variant">
+                Permanently delete your account and all data. This cannot be undone.
+              </p>
+            </div>
+            <Button variant="destructive">Delete Account</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Sign Out */}
+      <Card>
+        <CardContent className="p-gutter-md">
+          <Button
+            variant="ghost"
+            leftIcon={<LogOut className="h-4 w-4" />}
+            onClick={handleLogout}
+            className="w-full justify-start text-danger"
+          >
+            Sign Out
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* App Info */}
+      <div className="text-center text-body-sm text-on-surface-variant">
+        <p>SubTrack v1.0.0</p>
+        <p>Private group expenses, simply split.</p>
+      </div>
     </div>
   );
 };

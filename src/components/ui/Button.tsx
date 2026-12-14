@@ -10,6 +10,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   loading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  icon?: React.ReactNode; // Alias for leftIcon
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
@@ -41,6 +42,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       leftIcon,
       rightIcon,
+      icon,
       children,
       className = '',
       type = 'button',
@@ -49,6 +51,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const isDisabled = disabled || loading;
+    const effectiveLeftIcon = icon || leftIcon;
 
     return (
       <button
@@ -68,7 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {loading ? (
           <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
         ) : (
-          leftIcon && <span className="shrink-0 inline-flex">{leftIcon}</span>
+          effectiveLeftIcon && <span className="shrink-0 inline-flex">{effectiveLeftIcon}</span>
         )}
         {size !== 'icon' && children && (
           <span className="inline-flex items-center justify-center gap-1.5">{children}</span>
