@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, Pencil, PlusCircle, ReceiptText, Search, Trash2, Users } from 'lucide-react';
+import { PlusCircle, ReceiptText } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   apiClient,
@@ -14,9 +15,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { ContentSection } from '../../components/layout/ContentSection';
 import { Button } from '../../components/ui/Button';
 import { Checkbox } from '../../components/ui/FormControls';
-import { SubscriptionIdentity } from '../../components/ui/SubscriptionIdentity';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { Avatar } from '../../components/ui/Avatar';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -100,24 +99,6 @@ export const AdminSubscriptionsPage: React.FC = () => {
     }
   };
 
-  const handleRestore = async (sub: ApiSubscription) => {
-    if (!selectedGroup) return;
-    try {
-      await apiClient.restoreSubscription(selectedGroup.id, sub.id);
-      showToast({
-        variant: 'success',
-        title: `${sub.name} restored`,
-      });
-      await loadData();
-    } catch (err) {
-      showToast({
-        variant: 'error',
-        title: 'Restore failed',
-        description: err instanceof ApiError ? err.message : 'Could not restore subscription.',
-      });
-    }
-  };
-
   const handleDeleteConfirm = async () => {
     if (!selectedGroup || !deleteTarget) return;
     setMutating(true);
@@ -181,7 +162,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageHeading
         title="Subscriptions & Expenses"
         description={
@@ -192,7 +173,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
         actions={
           canManage &&
           selectedGroup && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-gutter-sm">
               <Button
                 variant="secondary"
                 leftIcon={<ReceiptText className="h-4 w-4" />}
@@ -202,7 +183,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
                   setFormOpen(true);
                 }}
               >
-                + Add Expense
+                <span className="text-label-lg font-label">+ Add Expense</span>
               </Button>
               <Button
                 leftIcon={<PlusCircle className="h-4 w-4" />}
@@ -212,7 +193,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
                   setFormOpen(true);
                 }}
               >
-                Create subscription
+                <span className="text-label-lg font-label">Create subscription</span>
               </Button>
             </div>
           )
@@ -238,17 +219,22 @@ export const AdminSubscriptionsPage: React.FC = () => {
       )}
 
       {selectedGroup && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-sm flex-1">
             <div className="relative w-full sm:w-56">
-              <Search className="h-4 w-4 text-[#59615B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <span
+                className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              >
+                search
+              </span>
               <input
                 type="text"
                 aria-label="Search plans and expenses"
                 placeholder="Search title or provider..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-9 rounded-lg border border-[#E8EBE7] bg-white pl-9 pr-3 text-sm text-[#202522] outline-none focus:border-[#253D32]"
+                className="w-full h-9 rounded-md border border-outline-variant bg-surface-container-lowest pl-9 pr-gutter-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
             </div>
             <select
@@ -257,7 +243,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
               onChange={(e) =>
                 setCategoryFilter(e.target.value as 'all' | BackendExpenseCategory)
               }
-              className="h-9 rounded-lg border border-[#E8EBE7] bg-white px-2.5 text-sm text-[#202522] outline-none focus:border-[#253D32]"
+              className="h-9 rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-body-sm text-on-surface outline-none focus:border-primary"
             >
               <option value="all">All categories</option>
               <option value="streaming">Streaming</option>
@@ -277,7 +263,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
                   setIncludeArchived(true);
                 }
               }}
-              className="h-9 rounded-lg border border-[#E8EBE7] bg-white px-2.5 text-sm text-[#202522] outline-none focus:border-[#253D32]"
+              className="h-9 rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-body-sm text-on-surface outline-none focus:border-primary"
             >
               <option value="all">All types & statuses</option>
               <option value="recurring">Recurring</option>
@@ -290,7 +276,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
           <Checkbox
             checked={includeArchived}
             onChange={setIncludeArchived}
-            label="Show archived subscriptions"
+            label="Show archived"
           />
         </div>
       )}
@@ -318,144 +304,71 @@ export const AdminSubscriptionsPage: React.FC = () => {
                   setFormOpen(true);
                 }}
               >
-                Create subscription
+                <span className="text-label-lg font-label">Create subscription</span>
               </Button>
             ) : undefined
           }
         />
       ) : (
-        <div className="space-y-4">
-          {filteredSubs.map((sub) => {
-            const frequencyLabel =
-              sub.expense_type === 'one_time' || sub.billing_frequency === 'one_time'
-                ? 'One-time'
-                : sub.billing_frequency === 'custom'
-                ? `Every ${sub.custom_interval_days} days`
-                : sub.billing_frequency === 'annual'
-                ? 'Annual'
-                : 'Monthly';
+        <ContentSection noPadding>
+          <div className="divide-y divide-outline-variant">
+            {filteredSubs.map((sub) => {
+              const frequencyLabel =
+                sub.expense_type === 'one_time' || sub.billing_frequency === 'one_time'
+                  ? 'One-time'
+                  : sub.billing_frequency === 'custom'
+                  ? `Every ${sub.custom_interval_days} days`
+                  : sub.billing_frequency === 'annual'
+                  ? 'Annual'
+                  : 'Monthly';
 
-            return (
-              <ContentSection
-                key={sub.id}
-                title={sub.name}
-                description={`${frequencyLabel} · Next renewal ${formatShortDate(
-                  sub.next_renewal_date
-                )}`}
-                actions={
-                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
-                    <StatusBadge status={sub.status} />
-                    <span className="text-base font-semibold text-[#202522] money font-display">
-                      {formatINR(Number(sub.price_amount))}
-                    </span>
-                  </div>
-                }
-                noPadding
-              >
-                <div className="p-4 border-b border-[#E8EBE7] bg-[#F6F7F5]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1" title={sub.description || undefined}>
-                    <SubscriptionIdentity
-                      name={sub.provider}
-                      provider={sub.provider}
-                      subtitle={sub.description || `${sub.currency} shared plan`}
-                      size="sm"
-                    />
-                  </div>
-
-                  {canManage && (
-                    <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
-                      {sub.status !== 'archived' ? (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Pencil className="h-3.5 w-3.5" />}
-                            onClick={() => {
-                              setEditingSub(sub);
-                              setFormOpen(true);
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Users className="h-3.5 w-3.5" />}
-                            onClick={() => setAssignSubId(sub.id)}
-                          >
-                            Assignments
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            leftIcon={<Archive className="h-3.5 w-3.5 text-[#59615B]" />}
-                            onClick={() => setArchiveTarget(sub)}
-                          >
-                            Archive
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Delete ${sub.name}`}
-                            title="Delete subscription"
-                            onClick={() => setDeleteTarget(sub)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-[#D75C54]" />
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<ArchiveRestore className="h-3.5 w-3.5" />}
-                            onClick={() => handleRestore(sub)}
-                          >
-                            Restore
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Delete ${sub.name}`}
-                            title="Delete subscription"
-                            onClick={() => setDeleteTarget(sub)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-[#D75C54]" />
-                          </Button>
-                        </>
-                      )}
+              return (
+                <Link
+                  key={sub.id}
+                  to="/admin/subscriptions"
+                  className="grid grid-cols-12 gap-gutter-md items-center px-gutter-lg py-gutter-md hover:bg-surface-container-low transition-colors duration-state-change"
+                >
+                  <div className="col-span-4 flex items-center gap-gutter-md min-w-0">
+                    <div className="w-10 h-10 rounded bg-surface-container flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-[20px] text-on-surface" aria-hidden="true">
+                        {sub.category === 'streaming' ? 'play_circle' :
+                         sub.category === 'utilities' ? 'bolt' :
+                         sub.category === 'rent' ? 'home' :
+                         sub.category === 'food_groceries' ? 'restaurant' :
+                         sub.category === 'travel' ? 'flight' : 'design_services'}
+                      </span>
                     </div>
-                  )}
-                </div>
-
-                <div className="divide-y divide-[#E8EBE7]">
-                  {sub.assignments.length === 0 ? (
-                    <p className="px-4 py-3 text-xs text-[#59615B]">
-                      No members assigned to this subscription.
+                    <div className="min-w-0">
+                      <p className="text-title-md font-title text-on-surface">{sub.name}</p>
+                      <p className="text-body-sm font-body text-on-surface-variant">
+                        {sub.provider} · {frequencyLabel}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-body-md font-body text-on-surface tabular-nums money">
+                      {formatINR(Number(sub.price_amount))}
                     </p>
-                  ) : (
-                    sub.assignments.map((a) => (
-                      <div
-                        key={a.id}
-                        className="px-4 py-2.5 flex items-center justify-between text-sm"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={a.member_display_name || a.member_email} size="sm" />
-                          <span className="font-medium text-[#202522]">
-                            {a.member_display_name}
-                          </span>
-                        </div>
-                        <span className="font-semibold text-[#202522] money">
-                          {formatINR(Number(a.contribution_amount))}
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </ContentSection>
-            );
-          })}
-        </div>
+                    <p className="text-body-sm font-body text-on-surface-variant">{frequencyLabel}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-body-md font-body text-on-surface tabular-nums">
+                      {formatShortDate(sub.next_renewal_date)}
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-title-md font-title text-on-surface tabular-nums money">
+                      {formatINR(Number(sub.assignments.reduce((sum, a) => sum + Number(a.contribution_amount), 0)))}
+                    </p>
+                  </div>
+                  <div className="col-span-2 text-right">
+                    <StatusBadge status={sub.status} />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </ContentSection>
       )}
 
       {selectedGroup && (

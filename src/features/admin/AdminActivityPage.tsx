@@ -266,7 +266,7 @@ export const AdminActivityPage: React.FC = () => {
               />
             ) : (
               <>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" tabIndex={0}>
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b border-[#E8EBE7] text-xs font-medium text-[#59615B]">

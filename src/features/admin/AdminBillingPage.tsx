@@ -198,11 +198,11 @@ export const AdminBillingPage: React.FC = () => {
               {formatINR(Number(summary.pending))}
             </p>
           </div>
-          <div className="rounded-xl border border-[#E8EBE7] bg-white p-4">
-            <p className="text-xs text-[#59615B]">Overdue</p>
+          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-lg">
+            <p className="text-label-md font-label text-on-surface-variant">Overdue</p>
             <p
               className={`text-xl font-semibold mt-1 money font-display ${
-                Number(summary.overdue) > 0 ? 'text-[#D75C54]' : 'text-[#202522]'
+                Number(summary.overdue) > 0 ? 'text-text-danger' : 'text-on-surface'
               }`}
             >
               {formatINR(Number(summary.overdue))}

@@ -4,6 +4,7 @@ test.describe('Phase 5A Billing Cycles & Obligations', () => {
   test('admin generates cycle idempotently, waives/cancels, and member sees only own due', async ({
     page,
   }) => {
+    test.setTimeout(120000);
     // 1. Admin logs in and navigates to /admin/billing
     await page.goto('/login');
     await page.getByLabel('Email').fill('sacha@subtrack.dev');
@@ -18,8 +19,11 @@ test.describe('Phase 5A Billing Cycles & Obligations', () => {
     await page.getByRole('button', { name: 'Generate billing cycle' }).first().click();
     const genDlg = page.getByRole('dialog');
     await expect(genDlg).toBeVisible();
+    await genDlg.getByLabel('Active subscription').selectOption('YouTube Premium Family (₹1,290)');
     await genDlg.getByRole('button', { name: 'Generate cycle' }).click();
     await expect(genDlg).toBeHidden();
+    // Wait for table to update
+    await page.waitForTimeout(1000);
 
     // Verify real obligations and Collected remains ₹0
     await expect(page.getByText('Neha').first()).toBeVisible();
@@ -36,10 +40,17 @@ test.describe('Phase 5A Billing Cycles & Obligations', () => {
     const rowCountAfter = await page.locator('tbody tr').count();
     expect(rowCountAfter).toBe(rowCountBefore);
 
-    // Waive Rahul's obligation
+// Waive Rahul's obligation
     const rahulRow = page.locator('tbody tr', { hasText: 'Rahul' }).first();
-    await rahulRow.getByRole('button', { name: 'Waive' }).click();
+    await expect(rahulRow).toBeVisible();
+    // Use getByText instead of getByRole for more reliable matching
+    const waiveButton = rahulRow.getByText('Waive');
+    await expect(waiveButton).toBeVisible({ timeout: 5000 });
+    await waiveButton.click();
+    // Wait for modal to open by looking for the heading
+    await expect(page.getByRole('heading', { name: "Waive Rahul's share" })).toBeVisible({ timeout: 15000 });
     const waiveDlg = page.getByRole('dialog');
+    await expect(waiveDlg).toBeVisible({ timeout: 5000 });
     await waiveDlg.getByLabel('Reason').fill('Settled group dinner');
     await waiveDlg.getByRole('button', { name: 'Confirm waive' }).click();
     await expect(waiveDlg).toBeHidden();

@@ -1,16 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  UserPlus,
-  PlusCircle,
-  CalendarPlus,
-  BellRing,
-  CheckCircle2,
-  FileSpreadsheet,
-  Lock,
-  CalendarClock,
-} from 'lucide-react';
-import {
   BarChart,
   Bar,
   XAxis,
@@ -94,19 +84,19 @@ export const AdminOverviewPage: React.FC = () => {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageHeading
         title="Overview"
         description="Real-time group billing, verified manual-UPI collections, and recent activity."
         actions={
           canManage ? (
             <Button
-              variant="secondary"
+              variant="tertiary"
               size="sm"
               onClick={() => navigate('/admin/reports')}
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">table_chart</span>}
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Reports & CSV
+              <span className="text-label-lg font-label">Reports & CSV</span>
             </Button>
           ) : undefined
         }
@@ -140,22 +130,38 @@ export const AdminOverviewPage: React.FC = () => {
       {selectedGroup && canManage && (
         <>
           {/* Quick Actions */}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => navigate('/admin/members')}>
-              <UserPlus className="h-3.5 w-3.5" />
-              Manage members
+          <div className="flex flex-wrap gap-gutter-sm">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/admin/members')}
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">group_add</span>}
+            >
+              <span className="text-label-lg font-label">Manage members</span>
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/admin/subscriptions')}>
-              <PlusCircle className="h-3.5 w-3.5" />
-              Manage subscriptions
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/admin/subscriptions')}
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">autorenew</span>}
+            >
+              <span className="text-label-lg font-label">Manage subscriptions</span>
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setGenCycleOpen(true)}>
-              <CalendarPlus className="h-3.5 w-3.5" />
-              Generate billing cycle
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setGenCycleOpen(true)}
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>}
+            >
+              <span className="text-label-lg font-label">Generate billing cycle</span>
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => navigate('/admin/reminders')}>
-              <BellRing className="h-3.5 w-3.5" />
-              Send reminder
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/admin/reminders')}
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications</span>}
+            >
+              <span className="text-label-lg font-label">Send reminder</span>
             </Button>
           </div>
 
@@ -163,69 +169,69 @@ export const AdminOverviewPage: React.FC = () => {
             <LoadingSkeleton variant="cards" rows={4} />
           ) : overview ? (
             <>
-              {/* Financial Summary */}
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <div className="rounded-lg border border-[#E8EBE7] bg-white p-4">
-                  <p className="text-xs font-medium text-[#59615B]">Expected</p>
-                  <p className="mt-1 font-manrope text-xl font-semibold tabular-nums text-[#202522]">
+              {/* Financial Summary Grid */}
+              <section aria-label="Financial summary" className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+                <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg">
+                  <p className="text-label-md font-label text-on-surface-variant">Expected</p>
+                  <p className="text-display-lg font-display text-on-surface tabular-nums money mt-gutter-xs">
                     {formatINR(expected)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#59615B]">Active billing obligations</p>
-                </div>
-                <div className="rounded-lg border border-[#E8EBE7] bg-white p-4">
-                  <p className="text-xs font-medium text-[#59615B]">Collected</p>
-                  <p className="mt-1 font-manrope text-xl font-semibold tabular-nums text-[#26845B]">
+                  <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">Active billing obligations</p>
+                </article>
+                <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg">
+                  <p className="text-label-md font-label text-on-surface-variant">Collected</p>
+                  <p className="text-display-lg font-display text-on-success-container tabular-nums money mt-gutter-xs">
                     {formatINR(collected)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#59615B]">Admin-confirmed UPI</p>
-                </div>
-                <div className="rounded-lg border border-[#E8EBE7] bg-white p-4">
-                  <p className="text-xs font-medium text-[#59615B]">Pending</p>
-                  <p className="mt-1 font-manrope text-xl font-semibold tabular-nums text-[#9A6700]">
+                  <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">Admin-confirmed UPI</p>
+                </article>
+                <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg">
+                  <p className="text-label-md font-label text-on-surface-variant">Pending</p>
+                  <p className="text-display-lg font-display text-on-warning-container tabular-nums money mt-gutter-xs">
                     {formatINR(pending)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#59615B]">
+                  <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">
                     {overview.pending_obligations.length} open{' '}
                     {overview.pending_obligations.length === 1 ? 'obligation' : 'obligations'}
                   </p>
-                </div>
-                <div className="rounded-lg border border-[#E8EBE7] bg-white p-4">
-                  <p className="text-xs font-medium text-[#59615B]">Overdue</p>
+                </article>
+                <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg">
+                  <p className="text-label-md font-label text-on-surface-variant">Overdue</p>
                   <p
-                    className={`mt-1 font-manrope text-xl font-semibold tabular-nums ${
-                      overdue > 0 ? 'text-[#D75C54]' : 'text-[#202522]'
+                    className={`text-display-lg font-display tabular-nums money mt-gutter-xs ${
+                      overdue > 0 ? 'text-on-danger-container' : 'text-on-surface'
                     }`}
                   >
                     {formatINR(overdue)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#59615B]">Past due date</p>
-                </div>
-              </div>
+                  <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">Past due date</p>
+                </article>
+              </section>
 
               {/* Collection Progress */}
               <ContentSection
                 title="Collection progress"
                 description={`${completionPct}% of expected billing collected across ${selectedGroup.name}.`}
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-[#59615B]">
-                    <span className="tabular-nums">
+                <div className="space-y-gutter-sm">
+                  <div className="flex items-center justify-between text-body-sm font-body text-on-surface-variant">
+                    <span className="tabular-nums money">
                       {formatINR(collected)} of {formatINR(expected)} collected
                     </span>
-                    <span className="font-medium tabular-nums text-[#202522]">
+                    <span className="text-label-lg font-label text-on-surface tabular-nums money">
                       {completionPct}%
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#F6F7F5]">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container-high">
                     <div
-                      className="h-full rounded-full bg-[#26845B] transition-all"
+                      className="h-full rounded-full bg-success transition-all"
                       style={{ width: `${Math.min(100, Math.max(0, completionPct))}%` }}
                     />
                   </div>
                 </div>
               </ContentSection>
 
-              {/* Monthly Collection Chart (only when data exists) */}
+              {/* Monthly Collection Chart */}
               {chartData.length > 0 && (
                 <ContentSection
                   title="Monthly collection breakdown"
@@ -236,12 +242,12 @@ export const AdminOverviewPage: React.FC = () => {
                       <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                         <XAxis
                           dataKey="month"
-                          tick={{ fontSize: 12, fill: '#59615B' }}
-                          axisLine={{ stroke: '#E8EBE7' }}
+                          tick={{ fontSize: 12, fill: 'var(--color-on-surface-variant)' }}
+                          axisLine={{ stroke: 'var(--color-outline-variant)' }}
                           tickLine={false}
                         />
                         <YAxis
-                          tick={{ fontSize: 12, fill: '#59615B' }}
+                          tick={{ fontSize: 12, fill: 'var(--color-on-surface-variant)' }}
                           axisLine={false}
                           tickLine={false}
                           width={52}
@@ -249,20 +255,20 @@ export const AdminOverviewPage: React.FC = () => {
                         <RechartsTooltip
                           formatter={(value) => formatINR(Number(value ?? 0))}
                           contentStyle={{
-                            borderRadius: '8px',
-                            border: '1px solid #E8EBE7',
+                            borderRadius: 'var(--radius-md)',
+                            border: '1px solid var(--color-outline-variant)',
                             fontSize: '12px',
                           }}
                         />
-                        <Bar dataKey="Collected" fill="#26845B" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Pending" fill="#D69B35" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Collected" fill="var(--color-success)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="Pending" fill="var(--color-warning)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
                 </ContentSection>
               )}
 
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-gutter-lg lg:grid-cols-2">
                 {/* Pending Members */}
                 <ContentSection
                   title="Pending & overdue members"
@@ -273,37 +279,37 @@ export const AdminOverviewPage: React.FC = () => {
                       size="sm"
                       onClick={() => navigate('/admin/billing')}
                     >
-                      View ledger
+                      <span className="text-label-lg font-label">View ledger</span>
                     </Button>
                   }
                 >
                   {overview.pending_obligations.length === 0 ? (
                     <EmptyState
-                      icon={<CheckCircle2 className="h-5 w-5" />}
+                      icon={<span className="material-symbols-outlined text-[24px] text-on-success-container" aria-hidden="true">check_circle</span>}
                       title="All caught up"
                       description="No pending or overdue obligations in this group."
                     />
                   ) : (
-                    <div className="divide-y divide-[#E8EBE7]">
+                    <div className="divide-y divide-outline-variant">
                       {overview.pending_obligations.map((ob) => (
                         <div
                           key={ob.id}
-                          className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          className="flex items-center justify-between gap-gutter-md py-gutter-md first:pt-0 last:pb-0"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex items-center gap-gutter-md min-w-0">
                             <Avatar name={ob.member_display_name} size="sm" />
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-[#202522]">
+                              <p className="text-body-md font-body text-on-surface truncate">
                                 {ob.member_display_name}
                               </p>
-                              <p className="truncate text-xs text-[#59615B]">
+                              <p className="text-body-sm font-body text-on-surface-variant truncate">
                                 {ob.subscription_name_snapshot} · Due {formatMonthDay(ob.due_date)}
                               </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-gutter-sm shrink-0">
                             <StatusBadge status={ob.status} />
-                            <span className="text-sm font-semibold tabular-nums text-[#202522]">
+                            <span className="text-body-md font-body text-on-surface tabular-nums money">
                               {formatINR(Number(ob.amount))}
                             </span>
                           </div>
@@ -320,27 +326,27 @@ export const AdminOverviewPage: React.FC = () => {
                 >
                   {overview.upcoming_due_dates.length === 0 ? (
                     <EmptyState
-                      icon={<CalendarClock className="h-5 w-5" />}
+                      icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">event</span>}
                       title="No upcoming deadlines"
                       description="Generate a billing cycle to create upcoming due dates."
                     />
                   ) : (
-                    <div className="divide-y divide-[#E8EBE7]">
+                    <div className="divide-y divide-outline-variant">
                       {overview.upcoming_due_dates.map((item) => (
                         <div
                           key={item.due_date}
-                          className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          className="flex items-center justify-between gap-gutter-md py-gutter-md first:pt-0 last:pb-0"
                         >
                           <div>
-                            <p className="text-sm font-medium text-[#202522]">
+                            <p className="text-body-md font-body text-on-surface">
                               {formatShortDate(item.due_date)}
                             </p>
-                            <p className="text-xs text-[#59615B]">
+                            <p className="text-body-sm font-body text-on-surface-variant">
                               {item.obligation_count}{' '}
                               {item.obligation_count === 1 ? 'obligation' : 'obligations'} due
                             </p>
                           </div>
-                          <span className="text-sm font-semibold tabular-nums text-[#202522]">
+                          <span className="text-body-md font-body text-on-surface tabular-nums money">
                             {formatINR(Number(item.total_amount))}
                           </span>
                         </div>
@@ -350,7 +356,7 @@ export const AdminOverviewPage: React.FC = () => {
                 </ContentSection>
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid gap-gutter-lg lg:grid-cols-2">
                 {/* Recent Approved Payments */}
                 <ContentSection
                   title="Recent approved payments"
@@ -361,7 +367,7 @@ export const AdminOverviewPage: React.FC = () => {
                       size="sm"
                       onClick={() => navigate('/admin/payments')}
                     >
-                      Review queue
+                      <span className="text-label-lg font-label">Review queue</span>
                     </Button>
                   }
                 >
@@ -371,24 +377,24 @@ export const AdminOverviewPage: React.FC = () => {
                       description="Approved manual-UPI submissions will appear here."
                     />
                   ) : (
-                    <div className="divide-y divide-[#E8EBE7]">
+                    <div className="divide-y divide-outline-variant">
                       {overview.recent_approved_payments.map((pay) => (
                         <div
                           key={pay.id}
-                          className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          className="flex items-center justify-between gap-gutter-md py-gutter-md first:pt-0 last:pb-0"
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-[#202522]">
+                            <p className="text-body-md font-body text-on-surface truncate">
                               {pay.member_display_name}
                             </p>
-                            <p className="truncate text-xs text-[#59615B]">
+                            <p className="text-body-sm font-body text-on-surface-variant truncate">
                               {pay.subscription_name_snapshot} ·{' '}
                               {pay.reviewed_at ? formatRelativeTime(pay.reviewed_at) : ''}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-gutter-sm shrink-0">
                             <StatusBadge status="paid" />
-                            <span className="text-sm font-semibold tabular-nums text-[#26845B]">
+                            <span className="text-body-md font-body text-on-success-container tabular-nums money">
                               {formatINR(Number(pay.amount))}
                             </span>
                           </div>
@@ -408,33 +414,33 @@ export const AdminOverviewPage: React.FC = () => {
                       size="sm"
                       onClick={() => navigate('/admin/activity')}
                     >
-                      Full audit log
+                      <span className="text-label-lg font-label">Full audit log</span>
                     </Button>
                   }
                 >
                   {overview.recent_activity.length === 0 ? (
                     <EmptyState
-                      icon={<Lock className="h-5 w-5" />}
+                      icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">history</span>}
                       title="No activity recorded yet"
                       description="Actions taken in this group will appear in the audit log."
                     />
                   ) : (
-                    <div className="divide-y divide-[#E8EBE7]">
+                    <div className="divide-y divide-outline-variant">
                       {overview.recent_activity.map((ev) => (
                         <div
                           key={ev.id}
-                          className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          className="flex items-start justify-between gap-gutter-md py-gutter-md first:pt-0 last:pb-0"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm font-medium text-[#202522]">
+                            <p className="text-body-md font-body text-on-surface">
                               {formatActionLabel(ev.action)}
                             </p>
-                            <p className="text-xs text-[#59615B]">
+                            <p className="text-body-sm font-body text-on-surface-variant">
                               {formatActorLabel(ev.action, ev.actor_name)} ·{' '}
                               {formatTargetLabel(ev.target_type)}
                             </p>
                           </div>
-                          <span className="shrink-0 text-xs text-[#59615B]">
+                          <span className="shrink-0 text-body-sm font-body text-on-surface-variant">
                             {formatRelativeTime(ev.created_at)}
                           </span>
                         </div>

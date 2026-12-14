@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ArrowRight, Bell, Clock, PlusCircle } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -9,20 +8,18 @@ import {
   type ApiBillingObligation,
   type ApiGroupMember,
   type ApiNetBalanceTransfer,
-  type ApiNotification,
   type ApiPaymentSubmission,
   type ApiSubscription,
 } from '../../services/apiClient';
-import { ContentSection } from '../../components/layout/ContentSection';
 import { Button } from '../../components/ui/Button';
-import { SubscriptionIdentity } from '../../components/ui/SubscriptionIdentity';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
-import { formatINR, formatMonthDay, formatRelativeTime, formatShortDate } from '../../utils/format';
+import { ContentSection } from '../../components/layout/ContentSection';
+import { formatINR, formatMonthDay, formatRelativeTime } from '../../utils/format';
 import { ManualUpiPaymentModal } from './modals/ManualUpiPaymentModal';
 import { SubscriptionFormModal } from '../admin/modals/SubscriptionFormModal';
 
@@ -40,7 +37,6 @@ export const MemberHomePage: React.FC = () => {
   const [obligations, setObligations] = useState<ApiBillingObligation[]>([]);
   const [subscriptions, setSubscriptions] = useState<ApiSubscription[]>([]);
   const [submissions, setSubmissions] = useState<ApiPaymentSubmission[]>([]);
-  const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [netTransfers, setNetTransfers] = useState<ApiNetBalanceTransfer[]>([]);
   const [groupMembers, setGroupMembers] = useState<ApiGroupMember[]>([]);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
@@ -55,7 +51,6 @@ export const MemberHomePage: React.FC = () => {
       setObligations([]);
       setSubscriptions([]);
       setSubmissions([]);
-      setNotifications([]);
       setNetTransfers([]);
       setGroupMembers([]);
       return;
@@ -63,18 +58,16 @@ export const MemberHomePage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [obs, subs, subsPay, notifs, netBal, members] = await Promise.all([
+      const [obs, subs, subsPay, netBal, members] = await Promise.all([
         apiClient.listMyBillingObligations(selectedGroup.id),
         apiClient.listMySubscriptions(selectedGroup.id),
         apiClient.listMyPaymentSubmissions(selectedGroup.id),
-        apiClient.listMyNotifications(selectedGroup.id),
         apiClient.getNetBalances(selectedGroup.id),
         apiClient.listGroupMembers(selectedGroup.id),
       ]);
       setObligations(obs);
       setSubscriptions(subs);
       setSubmissions(subsPay);
-      setNotifications(notifs.notifications.slice(0, 3));
       setNetTransfers(netBal.transfers);
       setGroupMembers(members);
     } catch (err) {
@@ -112,6 +105,20 @@ export const MemberHomePage: React.FC = () => {
   const nextDueSubmission = nextDue ? latestSubmissionByObligation.get(nextDue.id) : undefined;
   const nextDuePendingVerification = nextDueSubmission?.status === 'pending_verification';
 
+  const totalYouOwe = useMemo(
+    () => netTransfers
+      .filter((t) => t.from_user_id === user?.id)
+      .reduce((sum, t) => sum + Number(t.amount), 0),
+    [netTransfers, user?.id]
+  );
+
+  const totalOwedToYou = useMemo(
+    () => netTransfers
+      .filter((t) => t.to_user_id === user?.id)
+      .reduce((sum, t) => sum + Number(t.amount), 0),
+    [netTransfers, user?.id]
+  );
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -121,27 +128,40 @@ export const MemberHomePage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-section">
+      {/* Page Header */}
+      <header className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#202522] font-display">
-            Hi, {user?.display_name || 'there'}
-          </h1>
-          <p className="text-sm text-[#59615B] mt-0.5">
-            Here is your shared subscription and expense summary for {selectedGroup?.name || 'your group'}.
+          <p className="text-label-md font-label text-on-surface-variant mb-gutter-xs">
+            December 2026 overview
           </p>
+          <h1 className="text-headline-lg font-headline text-on-surface">
+            Good morning, {user?.display_name || 'there'}
+          </h1>
         </div>
-        {selectedGroup && !isViewer && selectedGroup.allow_member_expenses && (
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          {selectedGroup && !isViewer && selectedGroup.allow_member_expenses && (
+            <Button
+              variant="tertiary"
+              size="md"
+              leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">autorenew</span>}
+              onClick={() => setAddExpenseOpen(true)}
+            >
+              <span className="text-label-lg font-label">Add subscription</span>
+            </Button>
+          )}
           <Button
-            size="sm"
-            leftIcon={<PlusCircle className="h-4 w-4" />}
+            variant="primary"
+            size="md"
+            leftIcon={<span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>}
             onClick={() => setAddExpenseOpen(true)}
           >
-            + Add Expense
+            <span className="text-label-lg font-label">Create expense</span>
           </Button>
-        )}
-      </div>
+        </div>
+      </header>
 
+      {/* Empty state - no group selected */}
       {!selectedGroup && (
         <StateBanner
           variant="info"
@@ -173,95 +193,127 @@ export const MemberHomePage: React.FC = () => {
         />
       )}
 
-      {/* Who owes whom Net Balances + Add Expense */}
-      {!isViewer && selectedGroup && (
-        <ContentSection
-          title="Who owes whom"
-          description="Simplified net balances across recurring plans and one-time expenses."
-          actions={
-            selectedGroup.allow_member_expenses && (
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<PlusCircle className="h-4 w-4" />}
-                onClick={() => setAddExpenseOpen(true)}
-              >
-                + Add Expense
-              </Button>
-            )
-          }
-        >
-          {netTransfers.length === 0 ? (
-            <p className="text-xs text-[#59615B]">
-              All balances are settled across {selectedGroup.name}.
+      {/* Financial Summary Grid */}
+      <section aria-label="Financial summary" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+        <article className="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header className="flex items-center justify-between gap-gutter-sm">
+            <h2 className="text-label-md font-label text-on-surface-variant">Your monthly commitments</h2>
+            <span className="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">calendar_month</span>
+          </header>
+          <div>
+            <p className="text-display-lg font-display text-on-surface tabular-nums money">
+              {formatINR(outstandingBalance || 0)}
             </p>
-          ) : (
-            <div className="divide-y divide-[#E8EBE7]">
-              {netTransfers.map((t, idx) => (
-                <div
-                  key={`${t.from_user_id}-${t.to_user_id}-${idx}`}
-                  className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-sm"
-                >
-                  <span className="text-[#202522]">
-                    <span className="font-medium">{t.from_name}</span> owes{' '}
-                    <span className="font-medium">{t.to_name}</span>
-                  </span>
-                  <span className="font-semibold tabular-nums text-[#202522]">
-                    {formatINR(Number(t.amount))}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </ContentSection>
-      )}
+            <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">
+              Your share across {subscriptions.length} active plans
+            </p>
+          </div>
+        </article>
 
-      {/* Real Outstanding Balance & Manual UPI Action */}
-      {!isViewer && (
-        <section className="rounded-xl border border-[#E8EBE7] bg-[#F6F7F5] p-5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <article className="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header className="flex items-center justify-between gap-gutter-sm">
+            <h2 className="text-label-md font-label text-on-surface-variant">Pending payments you owe</h2>
+            <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container">
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+              <span className="text-label-md font-label">{openObligations.length} due</span>
+            </span>
+          </header>
+          <div className="flex items-end justify-between gap-gutter-sm">
             <div>
-              <p className="text-xs font-medium text-[#59615B] uppercase tracking-wider">
-                Outstanding balance
+              <p className="text-display-lg font-display text-on-surface tabular-nums money">
+                {formatINR(totalYouOwe)}
               </p>
-              <div className="flex items-baseline gap-3 mt-1.5 flex-wrap">
-                <span className="text-3xl sm:text-4xl font-semibold text-[#202522] money font-display">
-                  {formatINR(outstandingBalance)}
-                </span>
-                {nextDue && (
-                  <span
-                    className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${
-                      nextDue.status === 'overdue'
-                        ? 'text-[#D75C54] bg-[#FBECEB] border-[#F2C7C4]'
-                        : 'text-[#A87518] bg-[#FDF6E7] border-[#F3DFB4]'
-                    }`}
-                  >
-                    {nextDue.status === 'overdue' ? 'Overdue · ' : 'Due '}
-                    {formatMonthDay(nextDue.due_date)}
+              <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">
+                To {netTransfers.filter(t => t.from_user_id === user?.id).map(t => t.to_name).join(' & ') || '—'}
+              </p>
+            </div>
+            {outstandingBalance > 0 && !nextDuePendingVerification && (
+              <Button variant="secondary" size="md" className="shrink-0">
+                <span className="text-label-lg font-label">Settle now</span>
+              </Button>
+            )}
+          </div>
+        </article>
+
+        <article className="h-full bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-md">
+          <header className="flex items-center justify-between gap-gutter-sm">
+            <h2 className="text-label-md font-label text-on-surface-variant">Owed to you</h2>
+            <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_downward</span>
+              <span className="text-label-md font-label">{netTransfers.filter(t => t.to_user_id === user?.id).length} friends</span>
+            </span>
+          </header>
+          <div className="flex items-end justify-between gap-gutter-sm">
+            <div>
+              <p className="text-display-lg font-display text-on-surface tabular-nums money">
+                {formatINR(totalOwedToYou)}
+              </p>
+              <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">
+                {netTransfers.filter(t => t.to_user_id === user?.id).length > 0
+                  ? `₹${netTransfers.filter(t => t.to_user_id === user?.id).reduce((sum, t) => sum + Number(t.amount), 0)} overdue from {netTransfers.filter(t => t.to_user_id === user?.id).map(t => t.from_name).join(', ')}`
+                  : 'No overdue amounts'}
+              </p>
+            </div>
+            <Button variant="tertiary" size="md" className="shrink-0">
+              <span className="text-label-lg font-label">Remind</span>
+            </Button>
+          </div>
+        </article>
+      </section>
+
+      {/* Next Due Obligation with Rejection Reason */}
+      {!isViewer && (
+        <section className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-lg">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-gutter-md">
+            <div>
+              <p className="text-label-md font-label text-on-surface-variant uppercase tracking-wider">
+                Next payment due
+              </p>
+              <div className="flex items-baseline gap-gutter-md mt-gutter-sm flex-wrap">
+                {nextDue ? (
+                  <div>
+                    <span className="text-3xl sm:text-4xl font-semibold text-on-surface money font-display">
+                      {formatINR(Number(nextDue.amount))}
+                    </span>
+                    <span
+                      className={`text-label-lg font-label px-gutter-md py-gutter-xs rounded-full border ${
+                        nextDue.status === 'overdue'
+                          ? 'text-text-danger bg-danger-container border-danger'
+                          : 'text-text-warning bg-warning-container border-warning'
+                      }`}
+                    >
+                      {nextDue.status === 'overdue' ? 'Overdue · ' : 'Due '}
+                      {formatMonthDay(nextDue.due_date)}
+                    </span>
+                  </div>
+                ) : null}
+                {!nextDue && (
+                  <span className="text-3xl sm:text-4xl font-semibold text-on-success-container money font-display">
+                    {formatINR(0)}
                   </span>
                 )}
               </div>
-              <p className="text-sm text-[#59615B] mt-2">
-                {outstandingBalance > 0
-                  ? nextDuePendingVerification
-                    ? 'Payment pending verification by your group organizer.'
-                    : `${openObligations.length} open ${
-                        openObligations.length === 1 ? 'obligation' : 'obligations'
-                      } ready to pay via UPI.`
-                  : 'You’re all caught up. Nothing to pay right now.'}
-              </p>
-              {nextDueSubmission?.status === 'rejected' && nextDueSubmission.rejection_reason && (
-                <p className="text-xs text-[#D75C54] mt-1.5">
+              {nextDue ? (
+                <p className="text-body-sm font-body text-on-surface-variant mt-gutter-sm">
+                  {nextDue.subscription_name_snapshot} · {nextDue.status_reason || 'Pending payment'}
+                </p>
+              ) : (
+                <p className="text-body-sm font-body text-on-success-container mt-gutter-sm">
+                  You're all caught up. Nothing to pay right now.
+                </p>
+              )}
+              {nextDue && nextDueSubmission?.status === 'rejected' && nextDueSubmission.rejection_reason && (
+                <p className="text-body-sm font-body text-text-danger mt-gutter-sm">
                   Previous submission rejected: {nextDueSubmission.rejection_reason}
                 </p>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-gutter-sm shrink-0">
               {nextDue ? (
                 nextDuePendingVerification ? (
-                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[#A87518] bg-[#FDF6E7] border border-[#F3DFB4] px-3.5 py-2 rounded-lg">
-                    <Clock className="h-4 w-4" />
+                  <div className="inline-flex items-center gap-gutter-sm text-label-lg font-label text-text-warning bg-warning-container border border-warning px-gutter-lg py-gutter-md rounded-xl">
+                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
                     <span>Payment pending verification</span>
                   </div>
                 ) : (
@@ -270,13 +322,13 @@ export const MemberHomePage: React.FC = () => {
                     onClick={() => setPayingObligation(nextDue)}
                     className="w-full sm:w-auto"
                   >
-                    Pay via UPI
+                    <span className="text-label-lg font-label">Pay via UPI</span>
                   </Button>
                 )
               ) : (
-                <div className="inline-flex items-center gap-2 text-sm font-medium text-[#1C6444] bg-[#E6F1E9] border border-[#C8E2D0] px-4 py-2 rounded-lg">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>All caught up</span>
+                <div className="inline-flex items-center gap-gutter-sm text-label-lg font-label text-on-success-container bg-success-container border border-success px-gutter-lg py-gutter-md rounded-xl">
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+                  <span>You're all caught up. Nothing to pay right now.</span>
                 </div>
               )}
             </div>
@@ -284,212 +336,226 @@ export const MemberHomePage: React.FC = () => {
         </section>
       )}
 
-      {/* Real Subscriptions & Real Billing Obligations */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ContentSection
-          title="My subscriptions"
-          actions={
-            <Link
-              to="/member/subscriptions"
-              className="text-xs font-medium text-[#253D32] hover:underline inline-flex items-center gap-1"
-            >
-              View all <ArrowRight className="h-3 w-3" />
+      {/* Two-Column Workspace: Upcoming Renewals & Outstanding Splits */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        {/* Upcoming Renewals (7 cols) */}
+        <section className="lg:col-span-7 flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between">
+            <h2 className="text-title-lg font-title text-on-surface">Upcoming renewals</h2>
+            <Link to="/member/subscriptions" className="text-label-lg font-label text-on-surface-variant hover:text-on-surface">
+              View all {subscriptions.length}
             </Link>
-          }
-          noPadding
-        >
+          </div>
+
           {subscriptions.length === 0 ? (
-            <div className="p-5">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md">
               <EmptyState
-                title="No assigned subscriptions"
-                description="Plans assigned to you in this group will appear here."
+                title="No subscriptions yet"
+                description="Plans assigned to you will appear here."
               />
             </div>
           ) : (
-            <div className="divide-y divide-[#E8EBE7]">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md divide-y divide-outline-variant">
               {subscriptions.map((sub) => {
                 const share = Number(sub.assignments[0]?.contribution_amount ?? 0);
+                const mySubmission = latestSubmissionByObligation.get(
+                  obligations.find(o => o.subscription_name_snapshot === sub.name && o.subscription_id === sub.id)?.id || ''
+                );
+                const isPaid = mySubmission?.status === 'approved';
+
                 return (
-                  <div
+                  <Link
                     key={sub.id}
-                    className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
+                    to="/member/subscriptions"
+                    className="flex items-center justify-between gap-gutter-md p-gutter-md hover:bg-surface-container-low transition-colors duration-state-change"
                   >
-                    <SubscriptionIdentity
-                      name={sub.name}
-                      provider={sub.provider}
-                      subtitle={`Next renewal ${formatMonthDay(sub.next_renewal_date)}`}
-                    />
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-semibold text-[#202522] money">
-                        {formatINR(share)}
-                      </p>
-                      <StatusBadge status={sub.status} showIcon={false} className="mt-1" />
+                    <div className="flex items-center gap-gutter-md min-w-0">
+                      <div className="w-10 h-10 rounded bg-surface-container flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-[20px] text-on-surface" aria-hidden="true">
+                          {sub.category === 'streaming' ? 'play_circle' :
+                           sub.category === 'utilities' ? 'bolt' :
+                           sub.category === 'rent' ? 'home' :
+                           sub.category === 'food_groceries' ? 'restaurant' :
+                           sub.category === 'travel' ? 'flight' : 'subscriptions'}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-title-md font-title text-on-surface">{sub.name}</p>
+                        <p className="text-body-sm font-body text-on-surface-variant tabular-nums">
+                          Renews {formatMonthDay(sub.next_renewal_date)} · {sub.assignments.length} of {sub.assignments.length} paid
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                    <div className="flex items-center gap-gutter-md shrink-0">
+                      <StatusBadge
+                        status={isPaid ? 'paid' : sub.status === 'active' ? 'pending' : 'pending'}
+                      />
+                      <div className="text-right w-20">
+                        <p className="text-title-md font-title text-on-surface tabular-nums money">
+                          {formatINR(share)}
+                        </p>
+                        <p className="text-label-md font-label text-on-surface-variant tabular-nums">
+                          of {formatINR(Number(sub.price_amount))}
+                        </p>
+                      </div>
+                    </div>
+                  </Link>
                 );
               })}
             </div>
           )}
-        </ContentSection>
+        </section>
 
+        {/* Outstanding Expense Splits (5 cols) */}
+        <section className="lg:col-span-5 flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between">
+            <h2 className="text-title-lg font-title text-on-surface">Outstanding splits</h2>
+            <Link to="/member/splits" className="text-label-lg font-label text-on-surface-variant hover:text-on-surface">
+              All splits
+            </Link>
+          </div>
+
+          {netTransfers.length === 0 ? (
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md">
+              <EmptyState
+                title="No outstanding splits"
+                description="All balances are settled."
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-gutter-sm">
+              {netTransfers.map((t, idx) => (
+                <article
+                  key={`${t.from_user_id}-${t.to_user_id}-${idx}`}
+                  className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md"
+                >
+                  <header className="flex items-start justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      <img
+                        src={`https://ui-avatars.com/api/?name=${encodeURIComponent(t.to_name)}&background=253D32&color=fff&size=36`}
+                        alt={t.to_name}
+                        className="w-9 h-9 rounded-full object-cover border border-outline-variant shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-title-md font-title text-on-surface">
+                          {t.from_user_id === user?.id ? 'You paid' : `${t.from_name} paid`}
+                        </h3>
+                        <p className="text-body-sm font-body text-on-surface-variant">
+                          {formatINR(Number(t.amount))} · Split
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-title-md font-title text-on-surface tabular-nums shrink-0">
+                      {formatINR(Number(t.amount))}
+                    </span>
+                  </header>
+                  <footer className="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
+                    <span className="text-label-md font-label text-on-warning-container bg-warning-container px-gutter-sm py-gutter-xs rounded-sm">
+                      {t.from_user_id === user?.id ? 'You owe' : 'Owes you'}
+                    </span>
+                    <Button variant="secondary" size="md">
+                      <span className="text-label-lg font-label">
+                        {t.from_user_id === user?.id ? `Pay ${formatINR(Number(t.amount))}` : `Remind ${t.from_name}`}
+                      </span>
+                    </Button>
+                  </footer>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Billing Obligations */}
+      {!isViewer && openObligations.length > 0 && (
         <ContentSection
           title="Billing obligations"
           description="Your generated shares"
           noPadding
         >
-          {obligations.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                icon={<CheckCircle2 className="h-5 w-5 text-[#26845B]" />}
-                title="You’re all caught up"
-                description="Nothing to pay right now."
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-[#E8EBE7]">
-              {obligations.map((ob) => {
-                const sub = latestSubmissionByObligation.get(ob.id);
-                const isOpen = ob.status === 'pending' || ob.status === 'overdue';
-                const isPendingReview = isOpen && sub?.status === 'pending_verification';
+          <div className="divide-y divide-outline-variant">
+            {openObligations.map((ob) => {
+              const sub = latestSubmissionByObligation.get(ob.id);
+              const isPendingReview = sub?.status === 'pending_verification';
 
-                return (
-                  <div
-                    key={ob.id}
-                    className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-[#202522]">
-                        {ob.subscription_name_snapshot}
-                      </p>
-                      <p className="text-xs text-[#59615B]">
-                        Due {formatMonthDay(ob.due_date)}
-                        {ob.status_reason ? ` · ${ob.status_reason}` : ''}
-                        {sub?.receipt_number ? ` · Receipt ${sub.receipt_number}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between sm:justify-end gap-2.5">
-                      <StatusBadge
-                        status={isPendingReview ? 'pending_verification' : ob.status}
-                      />
-                      <span className="text-sm font-semibold text-[#202522] money">
-                        {formatINR(Number(ob.amount))}
-                      </span>
-                      {isOpen && !isPendingReview && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setPayingObligation(ob)}
-                        >
-                          Pay via UPI
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </ContentSection>
-      </div>
-
-      {/* Real Payment Submissions & Demo Notifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ContentSection
-          title="Recent payment submissions"
-          actions={
-            <Link
-              to="/member/payments"
-              className="text-xs font-medium text-[#253D32] hover:underline inline-flex items-center gap-1"
-            >
-              All payments <ArrowRight className="h-3 w-3" />
-            </Link>
-          }
-          noPadding
-        >
-          {submissions.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                title="No payment submissions yet"
-                description="Your manual UPI submissions and receipts will appear here."
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-[#E8EBE7]">
-              {submissions.slice(0, 3).map((s) => (
+              return (
                 <div
-                  key={s.id}
-                  className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3"
+                  key={ob.id}
+                  className="px-gutter-lg py-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#202522] truncate">
-                      {s.subscription_name_snapshot}
+                  <div>
+                    <p className="text-body-md font-body text-on-surface">
+                      {ob.subscription_name_snapshot}
                     </p>
-                    <p className="text-xs text-[#59615B] truncate">
-                      {s.receipt_number
-                        ? `Receipt ${s.receipt_number}`
-                        : s.rejection_reason
-                        ? `Rejected: ${s.rejection_reason}`
-                        : s.upi_reference
-                        ? `UTR ${s.upi_reference}`
-                        : formatShortDate(s.submitted_at)}
+                    <p className="text-body-sm font-body text-on-surface-variant">
+                      Due {formatMonthDay(ob.due_date)}
+                      {ob.status_reason ? ` · ${ob.status_reason}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <StatusBadge status={s.status} />
-                    <span className="text-sm font-semibold text-[#202522] money">
-                      {formatINR(Number(s.amount))}
+                  <div className="flex items-center justify-between sm:justify-end gap-gutter-sm">
+                    <StatusBadge
+                      status={isPendingReview ? 'pending_verification' : ob.status}
+                    />
+                    <span className="text-body-md font-body text-on-surface tabular-nums money">
+                      {formatINR(Number(ob.amount))}
                     </span>
+                    {!isPendingReview && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setPayingObligation(ob)}
+                      >
+                        <span className="text-label-lg font-label">Pay via UPI</span>
+                      </Button>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
         </ContentSection>
+      )}
 
-        <ContentSection
-          title="Notifications"
-          description="In-app reminders"
-          actions={
-            <Link
-              to="/member/notifications"
-              className="text-xs font-medium text-[#253D32] hover:underline inline-flex items-center gap-1"
-            >
-              All alerts <ArrowRight className="h-3 w-3" />
-            </Link>
-          }
-          noPadding
-        >
-          {notifications.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                icon={<Bell className="h-5 w-5" />}
-                title="No notifications"
-                description="In-app reminders will appear here."
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-[#E8EBE7]">
-              {notifications.map((n) => (
-                <div key={n.id} className="px-4 sm:px-5 py-3.5 flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#202522] flex items-center gap-2">
-                      {n.read_at === null && (
-                        <span className="h-2 w-2 rounded-full bg-[#253D32] shrink-0" />
-                      )}
-                      <span className="truncate">{n.title}</span>
-                    </p>
-                    <p className="text-xs text-[#59615B] mt-0.5">{n.body}</p>
-                  </div>
-                  <span className="text-xs text-[#59615B] whitespace-nowrap shrink-0">
-                    {formatRelativeTime(n.created_at)}
-                  </span>
+      {/* Recent Activity */}
+      <section className="flex flex-col gap-gutter-md">
+        <div className="flex items-center justify-between">
+          <h2 className="text-title-lg font-title text-on-surface">Recent activity</h2>
+          <Link to="/member/payments" className="text-label-lg font-label text-on-surface-variant hover:text-on-surface">
+            All transactions
+          </Link>
+        </div>
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-md divide-y divide-outline-variant">
+          {submissions.slice(0, 5).map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div className="flex items-center gap-gutter-md min-w-0">
+                <img
+                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(s.member_display_name)}&background=253D32&color=fff&size=36`}
+                  alt={s.member_display_name}
+                  className="w-9 h-9 rounded-full object-cover border border-outline-variant shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-body-md font-body text-on-surface">
+                    {s.member_display_name} paid for <span className="font-medium">{s.subscription_name_snapshot}</span>
+                  </p>
+                  <p className="text-body-sm font-body text-on-surface-variant tabular-nums">
+                    {formatRelativeTime(s.submitted_at)} · UPI Ref {s.upi_reference || '—'}
+                  </p>
                 </div>
-              ))}
+              </div>
+              <span className="text-title-md font-title text-on-success-container tabular-nums shrink-0">
+                +{formatINR(Number(s.amount))}
+              </span>
+            </div>
+          ))}
+          {submissions.length === 0 && (
+            <div className="px-gutter-lg py-gutter-md text-center text-on-surface-variant">
+              No recent activity yet.
             </div>
           )}
-        </ContentSection>
-      </div>
+        </div>
+      </section>
 
+      {/* Modals */}
       {selectedGroup && (
         <>
           <ManualUpiPaymentModal

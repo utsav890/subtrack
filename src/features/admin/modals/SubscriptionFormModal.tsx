@@ -79,11 +79,14 @@ const SubscriptionFormBody: React.FC<{
   const [customDays, setCustomDays] = useState(
     editing?.custom_interval_days ? String(editing.custom_interval_days) : '30'
   );
+  const defaultNextRenewal = React.useMemo(() => {
+    const now = new Date();
+    return defaultExpenseType === 'one_time'
+      ? now.toISOString().slice(0, 10)
+      : new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10);
+  }, [defaultExpenseType]);
   const [nextRenewalDate, setNextRenewalDate] = useState(
-    editing?.next_renewal_date ||
-      (defaultExpenseType === 'one_time'
-        ? new Date().toISOString().slice(0, 10)
-        : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10))
+    editing?.next_renewal_date || defaultNextRenewal
   );
   const [status, setStatus] = useState<'active' | 'paused'>(
     editing?.status === 'paused' ? 'paused' : 'active'

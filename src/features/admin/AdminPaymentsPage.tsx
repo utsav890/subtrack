@@ -367,7 +367,7 @@ export const AdminPaymentsPage: React.FC = () => {
                         </p>
                       )}
                       {s.rejection_reason && (
-                        <p className="text-xs text-[#D75C54] mt-1">
+                        <p className="text-xs text-[#B42318] mt-1">
                           Rejected: {s.rejection_reason}
                         </p>
                       )}

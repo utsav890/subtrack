@@ -221,6 +221,7 @@ export interface CheckboxProps {
   disabled?: boolean;
   error?: string;
   id?: string;
+  ariaLabel?: string;
 }
 
 export const Checkbox: React.FC<CheckboxProps> = ({
@@ -231,6 +232,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
   disabled = false,
   error,
   id,
+  ariaLabel,
 }) => {
   const generatedId = useId();
   const checkboxId = id || generatedId;
@@ -249,6 +251,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
           type="button"
           role="checkbox"
           aria-checked={checked}
+          aria-label={ariaLabel}
           disabled={disabled}
           onClick={() => !disabled && onChange(!checked)}
           className={[

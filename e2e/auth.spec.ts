@@ -18,7 +18,7 @@ test.describe('Phase 3A Authentication, Route Protection & Invitations', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/member\/home$/);
-    await expect(page.getByRole('heading', { level: 1, name: /Hi, Neha/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Good morning, Neha/ })).toBeVisible();
 
     // Sign out returns to /login
     await page.getByRole('button', { name: 'Sign out' }).click();

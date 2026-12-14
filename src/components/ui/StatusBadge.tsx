@@ -1,13 +1,4 @@
 import React from 'react';
-import {
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  MinusCircle,
-  XCircle,
-  PauseCircle,
-  Send,
-} from 'lucide-react';
 import type {
   BillingStatus,
   Payment,
@@ -33,119 +24,119 @@ export type BadgeStatus =
 interface StatusConfig {
   label: string;
   classes: string;
-  icon?: React.ReactNode;
+  icon: string;
 }
 
 const statusMap: Record<BadgeStatus, StatusConfig> = {
   paid: {
     label: 'Paid',
-    classes: 'bg-[#E6F1E9] text-[#1C6444] border-[#C8E2D0]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'check_circle',
   },
   completed: {
     label: 'Completed',
-    classes: 'bg-[#E6F1E9] text-[#1C6444] border-[#C8E2D0]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'check_circle',
   },
   active: {
     label: 'Active',
-    classes: 'bg-[#E6F1E9] text-[#1C6444] border-[#C8E2D0]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'check_circle',
   },
   acknowledged: {
     label: 'Acknowledged',
-    classes: 'bg-[#E6F1E9] text-[#1C6444] border-[#C8E2D0]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'check_circle',
   },
   pending: {
     label: 'Pending',
-    classes: 'bg-[#FDF6E7] text-[#85580A] border-[#F3DFB4]',
-    icon: <Clock className="h-3 w-3" />,
+    classes: 'bg-warning-container text-on-warning-container border-transparent',
+    icon: 'schedule',
   },
   scheduled: {
     label: 'Scheduled',
-    classes: 'bg-[#FDF6E7] text-[#85580A] border-[#F3DFB4]',
-    icon: <Clock className="h-3 w-3" />,
+    classes: 'bg-warning-container text-on-warning-container border-transparent',
+    icon: 'schedule',
   },
   invited: {
     label: 'Invited',
-    classes: 'bg-[#FDF6E7] text-[#85580A] border-[#F3DFB4]',
-    icon: <Clock className="h-3 w-3" />,
+    classes: 'bg-warning-container text-on-warning-container border-transparent',
+    icon: 'schedule',
   },
   open: {
     label: 'Open',
-    classes: 'bg-[#FDF6E7] text-[#85580A] border-[#F3DFB4]',
-    icon: <Clock className="h-3 w-3" />,
+    classes: 'bg-warning-container text-on-warning-container border-transparent',
+    icon: 'schedule',
   },
   overdue: {
     label: 'Overdue',
-    classes: 'bg-[#FBECEB] text-[#D75C54] border-[#F2C7C4]',
-    icon: <AlertCircle className="h-3 w-3" />,
+    classes: 'bg-danger-container text-on-danger-container border-transparent',
+    icon: 'error',
   },
   failed: {
     label: 'Failed',
-    classes: 'bg-[#FBECEB] text-[#D75C54] border-[#F2C7C4]',
-    icon: <AlertCircle className="h-3 w-3" />,
+    classes: 'bg-danger-container text-on-danger-container border-transparent',
+    icon: 'error',
   },
   waived: {
     label: 'Waived',
-    classes: 'bg-[#F6F7F5] text-[#4C554F] border-[#E8EBE7]',
-    icon: <MinusCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-text-on-surface-container-high border-transparent',
+    icon: 'remove_circle',
   },
   paused: {
     label: 'Paused',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <PauseCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'pause_circle',
   },
   sent: {
     label: 'Sent',
-    classes: 'bg-[#E6F1E9] text-[#253D32] border-[#C8E2D0]',
-    icon: <Send className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'send',
   },
   cancelled: {
     label: 'Cancelled',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7] line-through decoration-[#59615B]/60',
-    icon: <XCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-text-on-surface-container-high border-transparent line-through',
+    icon: 'cancel',
   },
   refunded: {
     label: 'Refunded',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <MinusCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'undo',
   },
   inactive: {
     label: 'Inactive',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <MinusCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'radio_button_unchecked',
   },
   closed: {
     label: 'Closed',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'check_circle',
   },
   draft: {
     label: 'Draft',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <Clock className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'edit',
   },
   archived: {
     label: 'Archived',
-    classes: 'bg-[#F6F7F5] text-[#59615B] border-[#E8EBE7]',
-    icon: <MinusCircle className="h-3 w-3" />,
+    classes: 'bg-surface-container-high text-on-surface-variant border-transparent',
+    icon: 'archive',
   },
   pending_verification: {
-    label: 'Payment pending verification',
-    classes: 'bg-[#FDF6E7] text-[#85580A] border-[#F3DFB4]',
-    icon: <Clock className="h-3 w-3" />,
+    label: 'Awaiting verification',
+    classes: 'bg-warning-container text-on-warning-container border-transparent',
+    icon: 'schedule',
   },
   approved: {
     label: 'Approved',
-    classes: 'bg-[#E6F1E9] text-[#1C6444] border-[#C8E2D0]',
-    icon: <CheckCircle2 className="h-3 w-3" />,
+    classes: 'bg-success-container text-on-success-container border-transparent',
+    icon: 'check_circle',
   },
   rejected: {
     label: 'Rejected',
-    classes: 'bg-[#FBECEB] text-[#D75C54] border-[#F2C7C4]',
-    icon: <AlertCircle className="h-3 w-3" />,
+    classes: 'bg-danger-container text-on-danger-container border-transparent',
+    icon: 'error',
   },
 };
 
@@ -165,12 +156,16 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   return (
     <span
       className={[
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap',
+        'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md whitespace-nowrap',
         cfg.classes,
         className,
       ].join(' ')}
     >
-      {showIcon && cfg.icon && <span className="shrink-0">{cfg.icon}</span>}
+      {showIcon && (
+        <span className="material-symbols-outlined text-[14px] shrink-0" aria-hidden="true">
+          {cfg.icon}
+        </span>
+      )}
       <span>{cfg.label}</span>
     </span>
   );

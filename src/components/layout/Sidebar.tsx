@@ -1,46 +1,33 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import {
-  LayoutDashboard,
-  Users,
-  Layers,
-  Receipt,
-  CreditCard,
-  Bell,
-  Activity,
-  FileSpreadsheet,
-  Settings,
-  Home,
-  User,
-  X,
-} from 'lucide-react';
 import type { UserRole } from '../../types/domain';
 
 export interface NavItem {
   to: string;
   label: string;
-  icon: React.ReactNode;
+  icon: string;
 }
 
 export const adminNavItems: NavItem[] = [
-  { to: '/admin/overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
-  { to: '/admin/members', label: 'Members', icon: <Users className="h-4 w-4" /> },
-  { to: '/admin/subscriptions', label: 'Subscriptions', icon: <Layers className="h-4 w-4" /> },
-  { to: '/admin/billing', label: 'Billing', icon: <Receipt className="h-4 w-4" /> },
-  { to: '/admin/payments', label: 'Payments', icon: <CreditCard className="h-4 w-4" /> },
-  { to: '/admin/reminders', label: 'Reminders', icon: <Bell className="h-4 w-4" /> },
-  { to: '/admin/activity', label: 'Activity', icon: <Activity className="h-4 w-4" /> },
-  { to: '/admin/reports', label: 'Reports', icon: <FileSpreadsheet className="h-4 w-4" /> },
-  { to: '/admin/settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+  { to: '/admin/overview', label: 'Overview', icon: 'dashboard' },
+  { to: '/admin/members', label: 'Members', icon: 'groups' },
+  { to: '/admin/subscriptions', label: 'Subscriptions', icon: 'autorenew' },
+  { to: '/admin/billing', label: 'Billing', icon: 'receipt_long' },
+  { to: '/admin/payments', label: 'Payments', icon: 'payments' },
+  { to: '/admin/reminders', label: 'Reminders', icon: 'notifications' },
+  { to: '/admin/activity', label: 'Activity', icon: 'history' },
+  { to: '/admin/reports', label: 'Reports', icon: 'table_chart' },
+  { to: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export const memberNavItems: NavItem[] = [
-  { to: '/member/home', label: 'Home', icon: <Home className="h-4 w-4" /> },
-  { to: '/member/subscriptions', label: 'Subscriptions', icon: <Layers className="h-4 w-4" /> },
-  { to: '/member/payments', label: 'Payments', icon: <CreditCard className="h-4 w-4" /> },
-  { to: '/member/notifications', label: 'Alerts', icon: <Bell className="h-4 w-4" /> },
-  { to: '/member/profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
+  { to: '/member/home', label: 'Home', icon: 'home' },
+  { to: '/member/subscriptions', label: 'Plans', icon: 'autorenew' },
+  { to: '/member/splits', label: 'Splits', icon: 'call_split' },
+  { to: '/member/payments', label: 'Payments', icon: 'payments' },
+  { to: '/member/notifications', label: 'Notifications', icon: 'notifications' },
+  { to: '/member/profile', label: 'Profile', icon: 'person' },
 ];
 
 interface SidebarProps {
@@ -65,42 +52,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
       className={[
         'flex flex-col h-full border-r',
         isAdmin
-          ? 'bg-[#253D32] text-white border-[#1C3027]'
-          : 'bg-[#F6F7F5] text-[#202522] border-[#E8EBE7]',
+          ? 'bg-surface-container-lowest border-outline-variant'
+          : 'bg-surface-container-lowest border-outline-variant',
       ].join(' ')}
     >
       <div
         className={[
-          'h-14 px-4 flex items-center justify-between border-b',
-          isAdmin ? 'border-white/10' : 'border-[#E8EBE7]',
+          'h-14 px-gutter-sm flex items-center justify-between border-b border-outline-variant',
         ].join(' ')}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-gutter-sm min-w-0">
           <div
             className={[
-              'h-7 w-7 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0 font-display',
-              isAdmin ? 'bg-white text-[#253D32]' : 'bg-[#253D32] text-white',
+              'w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0',
             ].join(' ')}
           >
-            ST
+            <span className="w-3 h-3 rounded-sm bg-accent block" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
               <span
                 className={[
-                  'text-sm font-semibold font-display block leading-none',
-                  isAdmin ? 'text-white' : 'text-[#202522]',
+                  'text-title-md font-title block leading-none text-on-surface',
                 ].join(' ')}
               >
                 SubTrack
               </span>
               <span
                 className={[
-                  'text-[11px] block mt-0.5 truncate',
-                  isAdmin ? 'text-[#C6DDD0]' : 'text-[#59615B]',
+                  'text-label-md font-label block mt-0.5 truncate text-on-surface-variant',
                 ].join(' ')}
               >
-                {isAdmin ? 'Admin console' : 'Member view'}
+                {isAdmin ? 'Admin console' : 'Shared expenses. Sorted.'}
               </span>
             </div>
           )}
@@ -111,18 +94,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             aria-label="Close navigation"
             className={[
-              'p-1.5 rounded-lg lg:hidden cursor-pointer',
-              isAdmin
-                ? 'text-white/80 hover:text-white hover:bg-white/10'
-                : 'text-[#59615B] hover:text-[#202522] hover:bg-white',
+              'p-gutter-xs rounded-md lg:hidden cursor-pointer text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change',
             ].join(' ')}
           >
-            <X className="h-4 w-4" />
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
           </button>
         )}
       </div>
 
-      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto" aria-label="Primary">
+      <nav className="flex-1 px-gutter-sm py-gutter-md space-y-gutter-xs overflow-y-auto" aria-label="Primary">
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -130,24 +110,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             className={({ isActive }) =>
               [
-                'flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150',
-                collapsed ? 'justify-center px-2' : '',
-                isAdmin
-                  ? isActive
-                    ? 'bg-white/15 text-white'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
-                  : isActive
-                    ? 'bg-[#E6F1E9] text-[#253D32]'
-                    : 'text-[#59615B] hover:text-[#202522] hover:bg-white/70',
+                'flex items-center gap-gutter-sm px-gutter-sm h-10 rounded-md text-label-lg font-label transition-colors duration-state-change',
+                collapsed ? 'justify-center' : '',
+                isActive
+                  ? 'bg-accent text-on-accent'
+                  : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface',
               ].join(' ')
             }
             title={collapsed ? item.label : undefined}
           >
-            <span className="shrink-0">{item.icon}</span>
+            <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+              {item.icon}
+            </span>
             {!collapsed && <span className="truncate flex-1">{item.label}</span>}
             {!collapsed && item.to === '/member/notifications' && unreadNotificationsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#253D32] text-white text-[10px] font-semibold">
-                {unreadNotificationsCount}
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-gutter-xs rounded-full bg-accent text-on-accent tabular-nums">
+                <span className="text-label-md font-label">{unreadNotificationsCount}</span>
               </span>
             )}
           </NavLink>
@@ -157,14 +135,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {!collapsed && (
         <div
           className={[
-            'p-3 border-t',
-            isAdmin ? 'border-white/10' : 'border-[#E8EBE7]',
+            'p-gutter-md border-t border-outline-variant',
           ].join(' ')}
         >
           <p
             className={[
-              'text-[11px] leading-relaxed',
-              isAdmin ? 'text-[#C6DDD0]' : 'text-[#59615B]',
+              'text-label-sm font-label leading-relaxed text-on-surface-variant',
             ].join(' ')}
           >
             Shared subscriptions, without the awkward reminders.
@@ -179,18 +155,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop & Tablet persistent sidebar */}
       <aside
         className={[
-          'hidden md:block shrink-0 transition-all duration-150',
-          collapsed ? 'w-16' : 'w-56',
+          'hidden lg:flex shrink-0 transition-all duration-150 min-h-screen',
+          collapsed ? 'w-16' : 'w-60',
         ].join(' ')}
       >
-        <div className="sticky top-0 h-screen">{navContent}</div>
+        <div className="sticky top-0 h-screen flex flex-col">{navContent}</div>
       </aside>
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-[#202522]/30"
+            className="fixed inset-0 bg-primary/30"
             onClick={onCloseMobile}
             aria-hidden="true"
           />

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PlusCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   apiClient,
@@ -9,7 +10,6 @@ import {
 } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { ContentSection } from '../../components/layout/ContentSection';
-import { SubscriptionIdentity } from '../../components/ui/SubscriptionIdentity';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -17,15 +17,6 @@ import { StateBanner } from '../../components/ui/StateBanner';
 import { Button } from '../../components/ui/Button';
 import { SubscriptionFormModal } from '../admin/modals/SubscriptionFormModal';
 import { formatINR, formatShortDate } from '../../utils/format';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  streaming: 'Streaming',
-  utilities: 'Utilities',
-  rent: 'Rent',
-  food_groceries: 'Food & Groceries',
-  travel: 'Travel',
-  other: 'Other',
-};
 
 export const MemberSubscriptionsPage: React.FC = () => {
   const { selectedGroup, groups } = useAuth();
@@ -76,7 +67,7 @@ export const MemberSubscriptionsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-section">
       <PageHeading
         title="My Subscriptions"
         description={
@@ -91,7 +82,7 @@ export const MemberSubscriptionsPage: React.FC = () => {
               leftIcon={<PlusCircle className="h-4 w-4" />}
               onClick={() => setAddExpenseOpen(true)}
             >
-              + Add Expense
+              <span className="text-label-lg font-label">+ Add Expense</span>
             </Button>
           )
         }
@@ -118,48 +109,62 @@ export const MemberSubscriptionsPage: React.FC = () => {
           description="You are not assigned to any active subscriptions in this group yet."
         />
       ) : (
-        <div className="space-y-4">
-          {subs.map((sub) => {
-            const myShare = Number(sub.assignments[0]?.contribution_amount ?? 0);
-            const cadence =
-              sub.billing_frequency === 'custom'
-                ? `every ${sub.custom_interval_days} days`
-                : sub.billing_frequency;
+        <ContentSection noPadding>
+          <div className="divide-y divide-outline-variant">
+            {subs.map((sub) => {
+              const myShare = Number(sub.assignments[0]?.contribution_amount ?? 0);
+              const cadence =
+                sub.billing_frequency === 'custom'
+                  ? `Every ${sub.custom_interval_days} days`
+                  : sub.billing_frequency;
 
-            return (
-              <ContentSection key={sub.id}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <SubscriptionIdentity
-                    name={sub.name}
-                    provider={sub.provider}
-                    subtitle={sub.description || `${sub.provider} · ${cadence}`}
-                  />
-                  <div className="flex items-center justify-between sm:justify-end gap-4">
-                    <StatusBadge status={sub.status} />
-                    <div className="text-right">
-                      <p className="text-xs text-[#59615B]">Your share</p>
-                      <p className="text-base font-semibold text-[#202522] money font-display">
-                        {formatINR(myShare)}
+              return (
+                <Link
+                  key={sub.id}
+                  to="/member/subscriptions"
+                  className="grid grid-cols-12 gap-gutter-md items-center px-gutter-lg py-gutter-md hover:bg-surface-container-low transition-colors duration-state-change"
+                >
+                  <div className="col-span-4 flex items-center gap-gutter-md min-w-0">
+                    <div className="w-10 h-10 rounded bg-surface-container flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-[20px] text-on-surface" aria-hidden="true">
+                        {sub.category === 'streaming' ? 'play_circle' :
+                         sub.category === 'utilities' ? 'bolt' :
+                         sub.category === 'rent' ? 'home' :
+                         sub.category === 'food_groceries' ? 'restaurant' :
+                         sub.category === 'travel' ? 'flight' : 'subscriptions'}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-title-md font-title text-on-surface">{sub.name}</p>
+                      <p className="text-body-sm font-body text-on-surface-variant">
+                        {sub.provider} · {cadence}
                       </p>
                     </div>
                   </div>
-                </div>
-                <div className="mt-4 pt-3 border-t border-[#E8EBE7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#59615B]">
-                  <span>
-                    {sub.expense_type === 'one_time' ? 'One-time expense' : 'Recurring plan'}
-                    {sub.category ? ` · ${CATEGORY_LABELS[sub.category] || sub.category}` : ''}
-                    {sub.paid_by_name ? ` · Paid by ${sub.paid_by_name}` : ''}
-                  </span>
-                  <span>
-                    Total cost: {formatINR(Number(sub.price_amount))} ·{' '}
-                    {sub.expense_type === 'one_time' ? 'Expense date' : 'Next renewal'}:{' '}
-                    {formatShortDate(sub.next_renewal_date)}
-                  </span>
-                </div>
-              </ContentSection>
-            );
-          })}
-        </div>
+                  <div className="col-span-2">
+                    <p className="text-body-md font-body text-on-surface tabular-nums money">
+                      {formatINR(Number(sub.price_amount))}
+                    </p>
+                    <p className="text-body-sm font-body text-on-surface-variant">{cadence}</p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-body-md font-body text-on-surface tabular-nums">
+                      {formatShortDate(sub.next_renewal_date)}
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-title-md font-title text-on-surface tabular-nums money">
+                      {formatINR(myShare)}
+                    </p>
+                  </div>
+                  <div className="col-span-2 text-right">
+                    <StatusBadge status={sub.status} showIcon={false} />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </ContentSection>
       )}
 
       {selectedGroup && (

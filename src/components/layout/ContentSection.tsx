@@ -19,24 +19,24 @@ export const ContentSection: React.FC<ContentSectionProps> = ({
 }) => {
   return (
     <section
-      className={`rounded-xl border border-[#E8EBE7] bg-white overflow-hidden ${className}`}
+      className={`rounded-md border border-outline-variant bg-surface-container-lowest overflow-hidden ${className}`}
     >
       {(title || actions) && (
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#E8EBE7] flex items-center justify-between gap-3">
+        <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-md">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-sm font-semibold text-[#202522] font-display truncate">
+              <h2 className="text-title-md font-title text-on-surface truncate">
                 {title}
               </h2>
             )}
             {description && (
-              <p className="text-xs text-[#59615B] mt-0.5 truncate">{description}</p>
+              <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs truncate">{description}</p>
             )}
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          {actions && <div className="flex items-center gap-gutter-sm shrink-0">{actions}</div>}
         </div>
       )}
-      <div className={noPadding ? '' : 'p-4 sm:p-5'}>{children}</div>
+      <div className={noPadding ? '' : 'p-gutter-lg'}>{children}</div>
     </section>
   );
 };

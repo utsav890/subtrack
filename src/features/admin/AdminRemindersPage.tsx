@@ -306,6 +306,7 @@ export const AdminRemindersPage: React.FC = () => {
                         onChange={(checked) =>
                           setSelectedIds((prev) => ({ ...prev, [ob.obligation_id]: checked }))
                         }
+                        ariaLabel={`Select ${ob.member_display_name} ${ob.subscription_name_snapshot} due ${formatMonthDay(ob.due_date)}`}
                       />
                       <div>
                         <p className="text-sm font-medium text-[#202522]">
@@ -315,7 +316,7 @@ export const AdminRemindersPage: React.FC = () => {
                           Due {formatMonthDay(ob.due_date)} ·{' '}
                           <span className="money">{formatINR(Number(ob.amount))}</span>
                           {ob.suppression_reason && (
-                            <span className="text-[#A87518] font-medium">
+                            <span className="text-[#7A5300] font-medium">
                               {' '}
                               · Suppressed: {ob.suppression_reason}
                             </span>

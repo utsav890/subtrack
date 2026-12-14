@@ -48,7 +48,8 @@ test.describe('Phase 6A Manual UPI Payment & Verification', () => {
     await page.getByRole('button', { name: 'Pay via UPI' }).first().click();
     const upiDlg = page.getByRole('dialog');
     await expect(upiDlg).toBeVisible();
-    await expect(upiDlg.getByText('sacha@okicici')).toBeVisible();
+    // UPI ID is displayed in the recipient section
+    await expect(upiDlg.getByText('sacha@okicici', { exact: true })).toBeVisible();
     await expect(upiDlg.locator('img[alt*="UPI QR code"]')).toBeVisible();
     await expect(upiDlg.locator('a[href^="upi://pay?pa=sacha@okicici"]')).toBeVisible();
 

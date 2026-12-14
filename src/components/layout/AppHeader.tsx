@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -91,32 +90,30 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur border-b border-[#E8EBE7] px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+    <header className="sticky top-0 z-30 h-16 bg-surface-container-lowest/95 backdrop-blur border-b border-outline-variant px-gutter-xl flex items-center justify-between">
+      <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
         <button
           type="button"
           onClick={onOpenMobileNav}
-          aria-label="Open navigation"
-          className="md:hidden shrink-0 p-2 -ml-2 rounded-lg text-[#59615B] hover:text-[#202522] hover:bg-[#F6F7F5] cursor-pointer"
+          className="lg:hidden shrink-0 p-gutter-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer"
         >
-          <Menu className="h-5 w-5" />
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">menu</span>
+          <span className="visually-hidden">Open navigation</span>
         </button>
 
         <button
           type="button"
           onClick={onToggleCollapse}
-          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden md:inline-flex shrink-0 p-1.5 rounded-lg text-[#59615B] hover:text-[#202522] hover:bg-[#F6F7F5] cursor-pointer"
+          className="hidden lg:inline-flex shrink-0 p-gutter-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer"
         >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
+          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
+            {sidebarCollapsed ? 'chevron_right' : 'chevron_left'}
+          </span>
+          <span className="visually-hidden">{sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}</span>
         </button>
 
-        {/* Real authenticated group selector */}
-        <div className="flex items-center gap-2 min-w-0">
+        {/* Group selector */}
+        <div className="flex items-center gap-gutter-sm min-w-0">
           {groups.length > 0 ? (
             <>
               <label htmlFor="header-group-select" className="sr-only">
@@ -133,7 +130,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   }
                   setRealGroupId(e.target.value);
                 }}
-                className="h-8 max-w-[150px] sm:max-w-[220px] truncate rounded-lg border border-[#E8EBE7] bg-[#F6F7F5] px-2.5 text-xs font-medium text-[#202522] outline-none focus:border-[#253D32] cursor-pointer"
+                className="h-9 max-w-[150px] sm:max-w-[220px] truncate rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm text-label-lg font-label text-on-surface outline-none focus:border-primary cursor-pointer"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -153,17 +150,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 setCreateGroupOpen(true);
               }}
             >
-              + Create group
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span className="text-label-lg font-label">Create group</span>
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Role View Switcher — visible only to group admins, backend RBAC remains authoritative */}
+      <div className="flex items-center gap-gutter-sm shrink-0">
+        {/* Role View Switcher — visible only to group admins */}
         {hasAdminRole && (
           <div
-            className="flex items-center gap-1 rounded-lg border border-[#E8EBE7] bg-[#F6F7F5] p-0.5"
+            className="flex items-center gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-xs"
             aria-label="Role view switcher"
             title="Switch between Admin console and Member personal view"
           >
@@ -171,10 +169,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               type="button"
               onClick={() => handleRoleSwitch('admin')}
               className={[
-                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                'px-gutter-md py-gutter-xs rounded-sm text-label-md font-label transition-colors cursor-pointer',
                 role === 'admin'
-                  ? 'bg-[#253D32] text-white'
-                  : 'text-[#59615B] hover:text-[#202522]',
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:text-on-surface',
               ].join(' ')}
             >
               Admin
@@ -183,10 +181,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               type="button"
               onClick={() => handleRoleSwitch('member')}
               className={[
-                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                'px-gutter-md py-gutter-xs rounded-sm text-label-md font-label transition-colors cursor-pointer',
                 role === 'member'
-                  ? 'bg-[#253D32] text-white'
-                  : 'text-[#59615B] hover:text-[#202522]',
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface-variant hover:text-on-surface',
               ].join(' ')}
             >
               Member
@@ -202,11 +200,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           title="In-app notifications"
           className="relative"
         >
-          <Bell className="h-4 w-4 text-[#59615B]" />
+          <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">notifications</span>
           {unreadNotificationsCount > 0 && (
             <span
               data-testid="header-unread-badge"
-              className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#253D32] text-white text-[10px] font-semibold flex items-center justify-center"
+              className="absolute -top-1 -right-1 min-w-[18px] h-5 px-gutter-xs rounded-full bg-accent text-on-accent text-label-sm font-label flex items-center justify-center"
             >
               {unreadNotificationsCount}
             </span>
@@ -220,13 +218,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           aria-label="Refresh data"
           title="Refresh data"
         >
-          <RefreshCw className={`h-4 w-4 text-[#59615B] ${loading ? 'animate-spin' : ''}`} />
+          <span className={`material-symbols-outlined text-[24px] text-on-surface-variant ${loading ? 'animate-spin' : ''}`} aria-hidden="true">refresh</span>
         </Button>
 
         {user && (
-          <div className="flex items-center gap-2 pl-1">
-            <Avatar name={user.display_name} size="sm" tone="accent" />
-            <span className="hidden sm:inline text-xs font-medium text-[#202522]">
+          <div className="flex items-center gap-gutter-sm pl-gutter-sm">
+            <Avatar name={user.display_name} size="sm" />
+            <span className="hidden sm:inline text-label-lg font-label text-on-surface">
               {user.display_name}
             </span>
           </div>
@@ -236,10 +234,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           variant="ghost"
           size="icon"
           onClick={handleLogout}
-          aria-label="Sign out"
           title="Sign out"
         >
-          <LogOut className="h-4 w-4 text-[#59615B]" />
+          <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">logout</span>
+          <span className="visually-hidden">Sign out</span>
         </Button>
       </div>
 

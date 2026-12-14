@@ -250,6 +250,8 @@ export const AdminMembersPage: React.FC = () => {
     );
   }
 
+  const now = Date.now();
+
   return (
     <div className="space-y-6">
       <PageHeading
@@ -477,7 +479,7 @@ export const AdminMembersPage: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-[#E8EBE7] text-sm">
                     {pendingInvites.map((inv) => {
-                      const expired = new Date(inv.expires_at).getTime() <= Date.now();
+                      const expired = new Date(inv.expires_at).getTime() <= now;
                       const sessionUrl = inviteUrlsById[inv.id];
                       return (
                         <tr key={inv.id} className="hover:bg-[#F6F7F5]/60">

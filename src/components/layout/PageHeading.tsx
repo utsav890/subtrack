@@ -12,16 +12,14 @@ export const PageHeading: React.FC<PageHeadingProps> = ({
   actions,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-[#E8EBE7]">
+    <header className="flex flex-wrap items-end justify-between gap-gutter-md pb-gutter-lg border-b border-outline-variant">
       <div>
-        <h1 className="text-xl sm:text-2xl font-semibold text-[#202522] tracking-tight font-display">
-          {title}
-        </h1>
+        <h1 className="text-headline-lg font-headline text-on-surface">{title}</h1>
         {description && (
-          <p className="text-sm text-[#59615B] mt-1">{description}</p>
+          <p className="text-body-md font-body text-on-surface-variant mt-gutter-xs">{description}</p>
         )}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
-    </div>
+      {actions && <div className="flex items-center gap-gutter-sm flex-wrap">{actions}</div>}
+    </header>
   );
 };

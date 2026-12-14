@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Copy, Check, ExternalLink } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { Input, Textarea } from '../../../components/ui/FormControls';
@@ -32,7 +31,7 @@ export const ManualUpiPaymentModal: React.FC<ManualUpiPaymentModalProps> = ({
   const { showToast } = useToast();
 
   const [instructions, setInstructions] = useState<ApiUpiInstructions | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [_qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -40,7 +39,7 @@ export const ManualUpiPaymentModal: React.FC<ManualUpiPaymentModalProps> = ({
   const [paymentNote, setPaymentNote] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'manual'>('upi');
 
   useEffect(() => {
     if (!open || !obligation) return;
@@ -121,12 +120,12 @@ export const ManualUpiPaymentModal: React.FC<ManualUpiPaymentModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="Pay via UPI"
+      title="Pay your share"
       description="Pay directly in your UPI app, then submit your reference for admin verification."
-      size="md"
+      size="lg"
     >
       {loading ? (
-        <div className="py-8 text-center text-xs text-[#59615B]">
+        <div className="py-8 text-center text-body-sm font-body text-on-surface-variant">
           Loading UPI instructions...
         </div>
       ) : loadError ? (
@@ -134,72 +133,187 @@ export const ManualUpiPaymentModal: React.FC<ManualUpiPaymentModalProps> = ({
           <StateBanner variant="error" title="UPI instructions unavailable" description={loadError} />
           <div className="flex justify-end">
             <Button variant="secondary" onClick={onClose}>
-              Close
+              <span className="text-label-lg font-label">Close</span>
             </Button>
           </div>
         </div>
       ) : instructions ? (
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="rounded-xl border border-[#E8EBE7] bg-[#F6F7F5] p-4 flex flex-col sm:flex-row items-center gap-4">
-            {qrDataUrl && (
-              <div className="bg-white p-2 rounded-lg border border-[#E8EBE7] shrink-0 text-center">
+        <form onSubmit={handleSubmit} className="space-y-section">
+          {/* Payment Summary Card */}
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <div className="flex items-start justify-between gap-gutter-md">
+              <div>
+                <p className="text-label-md font-label text-on-surface-variant">Amount due</p>
+                <h1 className="text-display-lg font-display text-on-surface tabular-nums money mt-gutter-xs">
+                  {formatINR(Number(instructions.amount))}
+                </h1>
+              </div>
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container shrink-0">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                <span className="text-label-md font-label">Awaiting verification</span>
+              </span>
+            </div>
+
+            <div className="pt-gutter-md border-t border-outline-variant grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="flex items-center gap-gutter-sm">
                 <img
-                  src={qrDataUrl}
-                  alt={`UPI QR code for ${instructions.payee_name}`}
-                  className="h-36 w-36 object-contain"
+                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(instructions.payee_name)}&background=253D32&color=fff&size=40`}
+                  alt={instructions.payee_name}
+                  className="w-10 h-10 rounded-full object-cover border border-outline-variant shrink-0"
                 />
-                {instructions.qr_code_data_url && (
-                  <p className="text-[10px] text-[#59615B] mt-1">Custom payment QR</p>
-                )}
-              </div>
-            )}
-            <div className="flex-1 w-full space-y-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#59615B]">Payee</span>
-                <span className="font-medium text-[#202522]">{instructions.payee_name}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#59615B]">UPI ID</span>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-[#202522]">{instructions.upi_id}</span>
-                  <button
-                    type="button"
-                    aria-label="Copy UPI ID"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(instructions.upi_id);
-                      setCopiedUpi(true);
-                      setTimeout(() => setCopiedUpi(false), 1500);
-                    }}
-                    className="text-[#253D32] hover:underline cursor-pointer"
-                  >
-                    {copiedUpi ? (
-                      <Check className="h-3.5 w-3.5" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Recipient</p>
+                  <p className="text-title-md font-title text-on-surface">{instructions.payee_name}</p>
+                  <p className="text-mono-sm font-mono text-on-surface-variant">{instructions.upi_id}</p>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#59615B]">Reference</span>
-                <span className="font-mono text-[#202522]">
-                  {instructions.obligation_reference}
-                </span>
+              <div>
+                <p className="text-label-md font-label text-on-surface-variant">Reference</p>
+                <p className="text-title-md font-title text-on-surface">{instructions.obligation_reference}</p>
+                <p className="text-mono-sm font-mono text-on-surface-variant">
+                  Split #{instructions.obligation_reference.split('-').pop() || '—'}
+                </p>
               </div>
-              <div className="pt-2 border-t border-[#E8EBE7] flex items-center justify-between">
-                <span className="text-sm font-medium text-[#202522]">Amount</span>
-                <span className="text-lg font-semibold text-[#202522] money font-display">
-                  {formatINR(Number(instructions.amount))}
-                </span>
-              </div>
-              <a
-                href={instructions.upi_deep_link}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#253D32] hover:underline pt-1"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open in UPI app
-              </a>
             </div>
+          </section>
+
+          {/* Payment Method & Instructions */}
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 className="text-title-md font-title text-on-surface">Choose payment method</h2>
+
+            <div className="grid grid-cols-1 gap-gutter-sm">
+              <label
+                className={`flex items-center justify-between gap-gutter-md p-gutter-md rounded-md border-2 cursor-pointer ${
+                  paymentMethod === 'upi'
+                    ? 'border-primary bg-surface-container-low'
+                    : 'border-outline-variant hover:bg-surface-container-low'
+                }`}
+              >
+                <div className="flex items-center gap-gutter-md">
+                  <input
+                    type="radio"
+                    name="method"
+                    checked={paymentMethod === 'upi'}
+                    onChange={() => setPaymentMethod('upi')}
+                    className="text-primary focus:ring-primary"
+                  />
+                  <div>
+                    <p className="text-title-md font-title text-on-surface">Pay via UPI App</p>
+                    <p className="text-body-sm font-body text-on-surface-variant">GPay, PhonePe, Paytm, or BHIM</p>
+                  </div>
+                </div>
+                <span className="px-gutter-sm py-gutter-xs rounded-sm bg-accent text-on-accent font-label text-label-md">Instant</span>
+              </label>
+
+              <label
+                className={`flex items-center justify-between gap-gutter-md p-gutter-md rounded-md cursor-pointer ${
+                  paymentMethod === 'manual'
+                    ? 'border-primary bg-surface-container-low'
+                    : 'border-outline-variant hover:bg-surface-container-low'
+                }`}
+              >
+                <div className="flex items-center gap-gutter-md">
+                  <input
+                    type="radio"
+                    name="method"
+                    checked={paymentMethod === 'manual'}
+                    onChange={() => setPaymentMethod('manual')}
+                    className="text-primary focus:ring-primary"
+                  />
+                  <div>
+                    <p className="text-title-md font-title text-on-surface">Record manual transfer</p>
+                    <p className="text-body-sm font-body text-on-surface-variant">Already paid via cash or bank transfer? Log UTR</p>
+                  </div>
+                </div>
+              </label>
+</div>
+
+              {/* QR Code Display */}
+              {paymentMethod === 'upi' && _qrDataUrl && (
+                <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg text-center">
+                  <p className="text-label-md font-label text-on-surface-variant mb-gutter-md">Scan to pay</p>
+                  <img
+                    src={_qrDataUrl}
+                    alt={`UPI QR code for ${instructions?.payee_name}`}
+                    className="w-48 h-48 mx-auto object-contain"
+                  />
+                  <p className="text-body-sm font-body text-on-surface-variant mt-gutter-sm">
+                    <a
+                      href={instructions?.upi_deep_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline font-mono text-mono-sm"
+                    >
+                      {instructions?.upi_deep_link}
+                    </a>
+                  </p>
+                </div>
+              )}
+
+              {/* Important UPI Verification Note */}
+            <div className="p-gutter-md rounded-md bg-surface-container border border-outline-variant flex items-start gap-gutter-sm">
+              <span className="material-symbols-outlined text-[20px] text-on-surface shrink-0 mt-0.5" aria-hidden="true">info</span>
+              <div>
+                <p className="text-title-md font-title text-on-surface">Opening your UPI app does not confirm payment</p>
+                <p className="text-body-sm font-body text-on-surface-variant mt-gutter-xs">
+                  After completing the {formatINR(Number(instructions.amount))} transfer in your UPI app, return here and enter your 12-digit UTR or tap "I've paid" so {instructions.payee_name} can verify receipt.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-gutter-sm pt-gutter-xs">
+              <Button
+                variant="primary"
+                size="lg"
+                className="flex-1 inline-flex items-center justify-center gap-gutter-sm h-11 px-gutter-md rounded"
+                disabled={submitting}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+                <span className="text-label-lg font-label">
+                  Open UPI app ({formatINR(Number(instructions.amount))})
+                </span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="lg"
+                type="submit"
+                className="inline-flex items-center justify-center h-11 px-gutter-lg rounded"
+                disabled={submitting}
+              >
+                <span className="text-label-lg font-label">I've paid</span>
+              </Button>
+            </div>
+          </section>
+
+          {/* Payment State Reference Strip */}
+          <section aria-label="Payment states" className="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+            <p className="text-label-md font-label text-on-surface-variant">Payment status lifecycle</p>
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-surface-container text-on-surface font-label text-label-md">1. Pending</span>
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-surface-container text-on-surface font-label text-label-md">2. Processing</span>
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-warning-container text-on-warning-container font-label text-label-md">3. Awaiting verification</span>
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-label text-label-md">4. Successful</span>
+              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-danger-container text-on-danger-container font-label text-label-md">5. Failed</span>
+            </div>
+          </section>
+
+          {/* UPI Reference & Note Inputs */}
+          <div className="space-y-gutter-md pt-gutter-md border-t border-outline-variant">
+            <Input
+              label="UPI Reference / UTR (optional)"
+              placeholder="e.g. 634510928312"
+              value={upiReference}
+              onChange={(e) => setUpiReference(e.target.value)}
+              hint="12-digit UTR or transaction ID from your UPI app helps your organizer verify faster."
+            />
+
+            <Textarea
+              label="Payment note (optional)"
+              rows={2}
+              placeholder="e.g. Paid via Google Pay"
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+            />
           </div>
 
           <StateBanner
@@ -212,28 +326,14 @@ export const ManualUpiPaymentModal: React.FC<ManualUpiPaymentModalProps> = ({
             <StateBanner variant="error" title="Submission failed" description={submitError} />
           )}
 
-          <Input
-            label="UPI Reference / UTR (optional)"
-            placeholder="e.g. 634510928312"
-            value={upiReference}
-            onChange={(e) => setUpiReference(e.target.value)}
-            hint="12-digit UTR or transaction ID from your UPI app helps your organizer verify faster."
-          />
-
-          <Textarea
-            label="Payment note (optional)"
-            rows={2}
-            placeholder="e.g. Paid via Google Pay"
-            value={paymentNote}
-            onChange={(e) => setPaymentNote(e.target.value)}
-          />
-
-          <div className="pt-1 flex justify-end gap-2">
+          <div className="pt-gutter-xs flex justify-end gap-gutter-sm">
             <Button variant="secondary" onClick={onClose} disabled={submitting}>
-              Cancel
+              <span className="text-label-lg font-label">Cancel</span>
             </Button>
             <Button type="submit" loading={submitting}>
-              I have paid · Submit for verification
+              <span className="text-label-lg font-label">
+                I have paid · Submit for verification
+              </span>
             </Button>
           </div>
         </form>

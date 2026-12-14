@@ -75,6 +75,9 @@ const MemberNotificationsPage = lazy(() =>
 const MemberProfilePage = lazy(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
 );
+const MemberSplitsPage = lazy(() =>
+  import('./features/member/MemberSplitsPage').then((m) => ({ default: m.MemberSplitsPage }))
+);
 
 const RouteRoleSync: React.FC = () => {
   const location = useLocation();
@@ -213,6 +216,7 @@ const AppRoutes: React.FC = () => {
                   {/* Member routes */}
                   <Route path="/member/home" element={<MemberHomePage />} />
                   <Route path="/member/subscriptions" element={<MemberSubscriptionsPage />} />
+                  <Route path="/member/splits" element={<MemberSplitsPage />} />
                   <Route path="/member/payments" element={<MemberPaymentsPage />} />
                   <Route path="/member/notifications" element={<MemberNotificationsPage />} />
                   <Route path="/member/profile" element={<MemberProfilePage />} />

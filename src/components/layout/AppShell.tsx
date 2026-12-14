@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { AppHeader } from './AppHeader';
-import { Sidebar, memberNavItems } from './Sidebar';
+import { Sidebar } from './Sidebar';
 import { StateBanner } from '../ui/StateBanner';
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -11,7 +11,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex bg-[#FFFFFF] text-[#202522]">
+    <div className="min-h-screen flex bg-surface text-on-surface">
       <Sidebar
         role={role}
         collapsed={sidebarCollapsed}
@@ -28,12 +28,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         <main
           className={[
-            'flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7',
-            role === 'member' ? 'pb-24 md:pb-8' : 'pb-8',
+            'flex-1 w-full max-w-5xl mx-auto px-gutter-xl py-gutter-xl',
           ].join(' ')}
         >
           {error && (
-            <div className="mb-5">
+            <div className="mb-gutter-lg">
               <StateBanner
                 variant="error"
                 title="Something went wrong"
@@ -52,26 +51,89 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Mobile bottom navigation for Member experience */}
       {role === 'member' && (
-        <nav
-          aria-label="Member mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E8EBE7] px-2 py-1.5 flex items-center justify-around"
-        >
-          {memberNavItems.map((item) => (
+        <>
+          <div className="fixed bottom-20 right-4 z-30 lg:hidden">
+            <button
+              type="button"
+              className="w-14 h-14 rounded-full bg-accent text-on-accent border border-outline-variant shadow-sm flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-[24px]" aria-hidden="true">add</span>
+              <span className="visually-hidden">Create subscription or split</span>
+            </button>
+          </div>
+
+          <nav
+            aria-label="Member mobile navigation"
+            className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-16 grid grid-cols-5 items-center lg:hidden"
+          >
             <NavLink
-              key={item.to}
-              to={item.to}
+              to="/member/home"
               className={({ isActive }) =>
                 [
-                  'flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-lg text-[11px] font-medium min-w-[56px] transition-colors',
-                  isActive ? 'text-[#253D32] bg-[#E6F1E9]/70' : 'text-[#59615B]',
+                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
                 ].join(' ')
               }
             >
-              {item.icon}
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                    {isActive ? 'home' : 'home_outline'}
+                  </span>
+                  <span>Home</span>
+                </>
+              )}
             </NavLink>
-          ))}
-        </nav>
+            <NavLink
+              to="/member/subscriptions"
+              className={({ isActive }) =>
+                [
+                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
+                ].join(' ')
+              }
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">autorenew</span>
+              <span>Plans</span>
+            </NavLink>
+            <NavLink
+              to="/member/splits"
+              className={({ isActive }) =>
+                [
+                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
+                ].join(' ')
+              }
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">call_split</span>
+              <span>Splits</span>
+            </NavLink>
+            <NavLink
+              to="/member/payments"
+              className={({ isActive }) =>
+                [
+                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
+                ].join(' ')
+              }
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+              <span>Activity</span>
+            </NavLink>
+            <NavLink
+              to="/member/profile"
+              className={({ isActive }) =>
+                [
+                  'flex flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
+                ].join(' ')
+              }
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">person</span>
+              <span>Profile</span>
+            </NavLink>
+          </nav>
+        </>
       )}
     </div>
   );
