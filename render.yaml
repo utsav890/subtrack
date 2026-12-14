@@ -1,39 +1,31 @@
 services:
   - type: web
     name: subtrack-api
-    runtime: python
+    runtime: node
     plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm start
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      - key: ENVIRONMENT
+      - key: NODE_ENV
         value: production
-      - key: DEPLOYMENT_PROFILE
-        value: free_demo
-      - key: ENABLE_SCHEDULED_REMINDERS
-        value: "false"
+      - key: PORT
+        value: "3001"
+      - key: FRONTEND_URL
+        sync: false
       - key: DATABASE_URL
         sync: false
-      - key: REDIS_URL
+      - key: SUPABASE_URL
         sync: false
-      - key: JWT_SECRET_KEY
+      - key: SUPABASE_ANON_KEY
         sync: false
-      - key: CORS_ORIGINS
+      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: JWT_ALGORITHM
-        value: HS256
-      - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: "15"
-      - key: REFRESH_TOKEN_EXPIRE_DAYS
-        value: "7"
-      - key: INVITATION_EXPIRE_HOURS
-        value: "72"
-      - key: PASSWORD_RESET_EXPIRE_MINUTES
-        value: "30"
-      - key: AUTH_RATE_LIMIT_MAX_REQUESTS
-        value: "20"
-      - key: AUTH_RATE_LIMIT_WINDOW_SECONDS
-        value: "60"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: subtrack-files
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d

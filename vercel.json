@@ -18,7 +18,39 @@
       "destination": "https://subtrack-api-w248.onrender.com/groups/:path*"
     },
     {
-      "source": "/invitations/accept",
+      "source": "/expenses",
+      "destination": "https://subtrack-api-w248.onrender.com/expenses"
+    },
+    {
+      "source": "/expenses/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/expenses/:path*"
+    },
+    {
+      "source": "/settlements",
+      "destination": "https://subtrack-api-w248.onrender.com/settlements"
+    },
+    {
+      "source": "/settlements/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/settlements/:path*"
+    },
+    {
+      "source": "/users",
+      "destination": "https://subtrack-api-w248.onrender.com/users"
+    },
+    {
+      "source": "/users/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/users/:path*"
+    },
+    {
+      "source": "/notifications",
+      "destination": "https://subtrack-api-w248.onrender.com/notifications"
+    },
+    {
+      "source": "/notifications/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/notifications/:path*"
+    },
+    {
+      "source": "/admin/:path*",
       "has": [
         {
           "type": "header",
@@ -26,7 +58,7 @@
           "value": "XMLHttpRequest"
         }
       ],
-      "destination": "https://subtrack-api-w248.onrender.com/invitations/accept"
+      "destination": "https://subtrack-api-w248.onrender.com/admin/:path*"
     },
     {
       "source": "/(.*)",

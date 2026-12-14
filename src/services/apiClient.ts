@@ -10,7 +10,7 @@ import type {
   User,
 } from '../types/domain';
 
-const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:3001';
+const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? 'http://localhost:3001' : '');
 
 function createApiError(message: string, statusCode: number = 500, code?: string): Error & { statusCode: number; code?: string } {
   const error = new Error(message) as Error & { statusCode: number; code?: string };
@@ -25,6 +25,7 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
   
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
