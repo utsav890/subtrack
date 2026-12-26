@@ -27,6 +27,12 @@ export default defineConfig({
     {
       command: 'npx vite --port 5173 --strictPort',
       url: 'http://localhost:5173',
+      env: {
+        VITE_API_BASE: '',
+        VITE_API_BASE_URL: '',
+        VITE_API_PROXY_TARGET: 'http://localhost:8000',
+        VITE_USE_MOCK: 'false',
+      },
       reuseExistingServer: true,
       timeout: 30_000,
     },

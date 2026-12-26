@@ -1,6 +1,34 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 3A Authentication, Route Protection & Invitations', () => {
+  test('normalizes production uppercase admin roles before routing', async ({ page }) => {
+    await page.route('**/auth/refresh', (route) =>
+      route.fulfill({ status: 401, json: { detail: 'No active session' } })
+    );
+    await page.route('**/auth/login', (route) =>
+      route.fulfill({
+        status: 200,
+        json: {
+          user: {
+            id: 'admin-user',
+            email: 'admin@example.com',
+            name: 'Admin User',
+            role: 'SUPER_ADMIN',
+          },
+          groups: [],
+        },
+      })
+    );
+    await page.route('**/groups', (route) => route.fulfill({ status: 200, json: { groups: [] } }));
+
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('admin@example.com');
+    await page.getByLabel('Password').fill('password123');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  });
+
   test('unauthenticated users are redirected to /login from protected routes', async ({ page }) => {
     await page.goto('/admin/overview');
     await expect(page).toHaveURL(/\/login$/);

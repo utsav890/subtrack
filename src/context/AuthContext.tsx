@@ -42,13 +42,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const refreshed = await refreshSessionViaCookie();
         if (!refreshed || ignore) return;
-        const myGroups = isSuperAdmin
-          ? await apiClient.listGroups()
-          : await apiClient.listGroups().then((g: ApiGroup[]) =>
-              g.filter((gr: ApiGroup) =>
-                gr.ownerId === refreshed.user.id || false // Will be filtered by membership in real app
-              )
-            );
+        const myGroups = await apiClient.listGroups();
         if (ignore) return;
         setUser(refreshed.user);
         setGroups(myGroups);
@@ -83,7 +77,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiClient.login({ email, password });
-    tokenStorage.setAccess(res.access_token);
+    if (res.access_token) tokenStorage.setAccess(res.access_token);
+    else tokenStorage.clear();
     setUser(res.user);
     const myGroups = res.user.role === 'super_admin'
       ? await apiClient.listGroups()
@@ -100,7 +95,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         password,
         display_name: displayName,
       });
-      tokenStorage.setAccess(res.access_token);
+      if (res.access_token) tokenStorage.setAccess(res.access_token);
+      else tokenStorage.clear();
       setUser(res.user);
       const myGroups = res.user.role === 'super_admin'
         ? await apiClient.listGroups()

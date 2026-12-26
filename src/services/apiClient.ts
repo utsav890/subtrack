@@ -26,6 +26,29 @@ function createApiError(message: string, statusCode: number = 500, code?: string
   return error;
 }
 
+function normalizeUser(user: User): User {
+  switch (String(user.role).toUpperCase()) {
+    case 'SUPER_ADMIN':
+      return { ...user, role: 'super_admin' };
+    case 'ADMIN':
+      return { ...user, role: 'admin' };
+    case 'MEMBER':
+      return { ...user, role: 'member' };
+    default:
+      throw new Error(`Unsupported user role: ${String(user.role)}`);
+  }
+}
+
+async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
+  const result = await fetchApi<T[] | Record<string, T[]>>(endpoint);
+  if (Array.isArray(result)) return result;
+  const items = result[key];
+  if (!Array.isArray(items)) {
+    throw new Error(`Invalid list response from ${endpoint}`);
+  }
+  return items;
+}
+
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('access_token');
   
@@ -43,8 +66,8 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: 'Request failed' }));
-    throw createApiError(error.message || 'Request failed', response.status);
+    const error = await response.json().catch(() => ({}));
+    throw createApiError(error.message || error.detail || error.error || 'Request failed', response.status);
   }
 
   if (response.status === 204) {
@@ -57,17 +80,19 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
 const realApiClient = {
   // Auth
   async login(credentials: { email: string; password: string }) {
-    return fetchApi<{ user: User; groups: Group[]; access_token: string }>('/auth/login', {
+    const result = await fetchApi<{ user: User; groups: Group[]; access_token?: string }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
     });
+    return { ...result, user: normalizeUser(result.user) };
   },
 
   async register(data: { email: string; password: string; display_name: string }) {
-    return fetchApi<{ user: User; groups: Group[]; access_token: string }>('/auth/register', {
+    const result = await fetchApi<{ user: User; groups: Group[]; access_token?: string }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    return { ...result, user: normalizeUser(result.user) };
   },
 
   async logout() {
@@ -75,17 +100,18 @@ const realApiClient = {
   },
 
   async refreshSession() {
-    return fetchApi<{ user: User; groups: Group[] }>('/auth/refresh', { method: 'POST' });
+    const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
+    return { ...result, user: normalizeUser(result.user) };
   },
 
   async getMe() {
-    return fetchApi<{ user: User; groups: Group[] }>('/auth/me');
+    const result = await fetchApi<{ user: User; groups: Group[] }>('/auth/me');
+    return { ...result, user: normalizeUser(result.user) };
   },
 
   // Groups
   async listGroups() {
-    const { groups } = await fetchApi<{ groups: Group[] }>('/groups');
-    return groups;
+    return fetchApiList<Group>('/groups', 'groups');
   },
 
   async getGroup(groupId: string) {
@@ -118,8 +144,7 @@ const realApiClient = {
 
   // Group Members
   async listGroupMembers(groupId: string) {
-    const { members } = await fetchApi<{ members: GroupMember[] }>(`/groups/${groupId}/members`);
-    return members;
+    return fetchApiList<GroupMember>(`/groups/${groupId}/members`, 'members');
   },
 
   async addGroupMember(groupId: string, data: { userId: string; name: string; email: string; upiHandle?: string }) {
@@ -150,8 +175,7 @@ const realApiClient = {
 
   // Expenses
   async listGroupExpenses(groupId: string) {
-    const { expenses } = await fetchApi<{ expenses: Expense[] }>(`/expenses?groupId=${groupId}`);
-    return expenses;
+    return fetchApiList<Expense>(`/expenses?groupId=${groupId}`, 'expenses');
   },
 
   async getExpense(expenseId: string) {
@@ -189,8 +213,7 @@ const realApiClient = {
 
   // Settlements
   async listGroupSettlements(groupId: string) {
-    const { settlements } = await fetchApi<{ settlements: Settlement[] }>(`/settlements?groupId=${groupId}`);
-    return settlements;
+    return fetchApiList<Settlement>(`/settlements?groupId=${groupId}`, 'settlements');
   },
 
   async listMemberSettlements(memberId: string) {
@@ -274,18 +297,15 @@ const realApiClient = {
 
   // Admin
   async adminListUsers() {
-    const { users } = await fetchApi<{ users: User[] }>('/admin/users');
-    return users;
+    return (await fetchApiList<User>('/admin/users', 'users')).map(normalizeUser);
   },
 
   async adminListAllExpenses() {
-    const { expenses } = await fetchApi<{ expenses: Expense[] }>('/admin/expenses');
-    return expenses;
+    return fetchApiList<Expense>('/admin/expenses', 'expenses');
   },
 
   async adminListAllSettlements() {
-    const { settlements } = await fetchApi<{ settlements: Settlement[] }>('/admin/settlements');
-    return settlements;
+    return fetchApiList<Settlement>('/admin/settlements', 'settlements');
   },
 
   async adminSuspendUser(userId: string) {
@@ -301,8 +321,7 @@ const realApiClient = {
   },
 
   async adminListGroups() {
-    const { groups } = await fetchApi<{ groups: Group[] }>('/admin/groups');
-    return groups;
+    return fetchApiList<Group>('/admin/groups', 'groups');
   },
 
   async adminCreateGroup(data: { name: string; description: string; ownerId: string; memberIds?: string[] }) {
@@ -350,7 +369,8 @@ export const tokenStorage = {
 
 export async function refreshSessionViaCookie() {
   try {
-    return await fetchApi<{ user: User; groups: Group[] }>('/auth/refresh', { method: 'POST' });
+    const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
+    return { ...result, user: normalizeUser(result.user) };
   } catch {
     return null;
   }
