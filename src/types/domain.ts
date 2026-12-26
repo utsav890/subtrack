@@ -4,6 +4,7 @@ export type GroupRole = 'admin' | 'member';
 export type MemberStatus = 'active' | 'invited' | 'inactive';
 export type SplitMethod = 'equal' | 'custom';
 export type SettlementStatus = 'pending' | 'partial' | 'completed';
+export type PaymentMethod = 'upi' | 'cash' | 'bank_transfer';
 export type ExpenseCategory =
   | 'food'
   | 'transport'
@@ -83,6 +84,34 @@ export interface Settlement {
   notes?: string;
   createdAt: string;
   completedAt?: string;
+  remainingAmount?: number;
+  totalPaid?: number;
+  pendingAmount?: number;
+  group?: { id: string; name: string };
+  expense?: { id: string; title: string; amount?: number } | null;
+  fromMember?: SettlementMember;
+  toMember?: SettlementMember;
+  payments?: SettlementPayment[];
+}
+
+export interface SettlementMember {
+  id: string;
+  userId: string;
+  name: string;
+  email?: string;
+  upiHandle?: string | null;
+}
+
+export interface SettlementPayment {
+  id: string;
+  amount: number;
+  method: PaymentMethod | string;
+  status: 'reported' | 'awaiting_confirmation' | 'confirmed' | 'rejected' | string;
+  reference?: string | null;
+  notes?: string | null;
+  screenshotUrl?: string | null;
+  paidAt: string;
+  member?: { id: string; name: string };
 }
 
 export interface ActivityEvent {

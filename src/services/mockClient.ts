@@ -3,11 +3,12 @@ import type {
   ExpenseCategory,
   Group,
   GroupMember,
+  PaymentMethod,
   SplitMethod,
   User,
   MemberDashboardData,
 } from '../types/domain';
-import { initialMockDatabase, type MockDatabase } from '../data/mockData';
+import { initialMockDatabase, type MockDatabase, type MockPayment } from '../data/mockData';
 import { mockService } from './mockService';
 
 const clone = <T>(data: T): T => JSON.parse(JSON.stringify(data));
@@ -257,7 +258,20 @@ export const mockApiClient = {
 
   // Settlements
   async listGroupSettlements(groupId: string) {
-    return mockService.getGroupSettlements(db, groupId);
+    return mockService.getGroupSettlements(db, groupId).map((settlement) => {
+      const fromMember = db.groupMembers.find((member) => member.id === settlement.fromMemberId);
+      const toMember = db.groupMembers.find((member) => member.id === settlement.toMemberId);
+      const group = db.groups.find((item) => item.id === groupId);
+      const expense = db.expenses.find((item) => item.id === settlement.expenseId);
+      return {
+        ...settlement,
+        fromMember,
+        toMember,
+        group: group ? { id: group.id, name: group.name } : undefined,
+        expense: expense ? { id: expense.id, title: expense.title, amount: expense.amount } : null,
+        payments: db.payments.filter((payment) => payment.settlementId === settlement.id),
+      };
+    });
   },
 
   async listMemberSettlements(memberId: string) {
@@ -270,23 +284,144 @@ export const mockApiClient = {
     return s;
   },
 
-  async reportPayment(_groupId: string, _data: { settlementId: string; amount: number; reference?: string; notes?: string; screenshot?: File }) {
-    await new Promise((r) => setTimeout(r, 300));
-    return { success: true };
+  async reportPayment(groupId: string, data: { settlementId: string; amount: number; method: PaymentMethod; reference?: string; notes?: string; screenshot?: File }) {
+    requireUser();
+    const member = memberOfGroup(groupId);
+    const settlement = db.settlements.find((item) => item.id === data.settlementId && item.groupId === groupId);
+    if (!member || !settlement || settlement.fromMemberId !== member.id) {
+      throw mockApiError('You can only report payments for settlements you owe', 403);
+    }
+    const reservedAmount = db.payments
+      .filter((payment) => payment.settlementId === settlement.id && (payment.status === 'confirmed' || payment.status === 'awaiting_confirmation'))
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const remaining = settlement.amount - reservedAmount;
+    if (data.amount <= 0 || data.amount > remaining) throw new Error('Payment amount exceeds the remaining settlement balance');
+
+    const next = clone(db);
+    const payment: MockPayment = {
+      id: `payment_${Date.now()}`,
+      settlementId: settlement.id,
+      memberId: member.id,
+      amount: data.amount,
+      method: data.method,
+      status: 'awaiting_confirmation',
+      reference: data.reference,
+      paidAt: new Date().toISOString(),
+    };
+    next.payments.push(payment);
+    next.settlements.find((item) => item.id === settlement.id)!.status = db.payments.some(
+      (item) => item.settlementId === settlement.id && item.status === 'confirmed',
+    ) ? 'partial' : 'pending';
+    db = next;
+    return { payment };
   },
 
   async confirmPayment(paymentId: string) {
-    const u = requireUser();
-    const membership = db.groupMembers.find(
-      (m: GroupMember) => m.userId === u.id && m.status === 'active'
-    );
-    if (!membership) throw new Error('Not a member');
-    const next = mockService.recordFullPayment(db, paymentId, membership.id);
+    const user = requireUser();
+    const payment = db.payments.find((item) => item.id === paymentId);
+    if (!payment || payment.status !== 'awaiting_confirmation') throw new Error('Payment is not awaiting confirmation');
+    const settlement = db.settlements.find((item) => item.id === payment.settlementId);
+    const receiver = settlement && db.groupMembers.find((item) => item.id === settlement.toMemberId);
+    if (!settlement || receiver?.userId !== user.id) throw mockApiError('Only the receiver can confirm payments', 403);
+
+    const next = clone(db);
+    const updatedPayment = next.payments.find((item) => item.id === paymentId)!;
+    updatedPayment.status = 'confirmed';
+    const confirmedTotal = next.payments
+      .filter((item) => item.settlementId === settlement.id && item.status === 'confirmed')
+      .reduce((sum, item) => sum + item.amount, 0);
+    const updatedSettlement = next.settlements.find((item) => item.id === settlement.id)!;
+    updatedSettlement.status = confirmedTotal >= settlement.amount ? 'completed' : confirmedTotal > 0 ? 'partial' : 'pending';
+    if (updatedSettlement.status === 'completed') updatedSettlement.completedAt = new Date().toISOString();
+    const expense = next.expenses.find((item) => item.id === settlement.expenseId);
+    if (expense && confirmedTotal >= settlement.amount) {
+      const share = expense.shares.find((item) => item.memberId === settlement.fromMemberId);
+      if (share) {
+        share.paid = true;
+        share.paidAt = new Date().toISOString();
+      }
+    }
     db = next;
-    return { success: true };
+    return { payment: updatedPayment };
   },
 
-  async rejectPayment(_paymentId: string, _reason?: string) {
+  async rejectPayment(paymentId: string, reason?: string) {
+    const user = requireUser();
+    const payment = db.payments.find((item) => item.id === paymentId);
+    if (!payment || payment.status !== 'awaiting_confirmation') throw new Error('Payment is not awaiting confirmation');
+    const settlement = db.settlements.find((item) => item.id === payment.settlementId);
+    const receiver = settlement && db.groupMembers.find((item) => item.id === settlement.toMemberId);
+    if (!settlement || receiver?.userId !== user.id) throw mockApiError('Only the receiver can reject payments', 403);
+
+    const next = clone(db);
+    next.payments.find((item) => item.id === paymentId)!.status = 'rejected';
+    const confirmedTotal = next.payments
+      .filter((item) => item.settlementId === settlement.id && item.status === 'confirmed')
+      .reduce((sum, item) => sum + item.amount, 0);
+    const updatedSettlement = next.settlements.find((item) => item.id === settlement.id)!;
+    updatedSettlement.status = confirmedTotal >= settlement.amount ? 'completed' : confirmedTotal > 0 ? 'partial' : 'pending';
+    if (reason) next.payments.find((item) => item.id === paymentId)!.reference = reason;
+    db = next;
+    return { payment: next.payments.find((item) => item.id === paymentId) };
+  },
+
+  async getMyPaymentProfile() {
+    const user = requireUser();
+    const profile = db.paymentProfiles.find((item) => item.userId === user.id);
+    return {
+      profile: profile || {
+        userId: user.id,
+        upiHandle: db.groupMembers.find((member) => member.userId === user.id)?.upiHandle || null,
+        qrCodeUrl: null,
+      },
+    };
+  },
+
+  async updateMyPaymentProfile(upiHandle: string | null) {
+    const user = requireUser();
+    const next = clone(db);
+    let profile = next.paymentProfiles.find((item) => item.userId === user.id);
+    if (!profile) {
+      profile = { userId: user.id, upiHandle: null, qrCodeUrl: null };
+      next.paymentProfiles.push(profile);
+    }
+    profile.upiHandle = upiHandle;
+    db = next;
+    return { profile };
+  },
+
+  async getPaymentProfile(userId: string) {
+    const user = requireUser();
+    const sharesGroup = db.groupMembers.some((member) =>
+      member.userId === user.id
+      && member.status === 'active'
+      && db.groupMembers.some((candidate) => candidate.groupId === member.groupId && candidate.userId === userId && candidate.status === 'active'),
+    );
+    if (!sharesGroup) throw mockApiError('Not authorized to view this payment profile', 403);
+    const profile = db.paymentProfiles.find((item) => item.userId === userId);
+    const fallbackUpi = db.groupMembers.find((member) => member.userId === userId && member.status === 'active')?.upiHandle || null;
+    return { profile: profile || { upiHandle: fallbackUpi, qrCodeUrl: null } };
+  },
+
+  async uploadMyQrCode(file: File) {
+    const user = requireUser();
+    const next = clone(db);
+    let profile = next.paymentProfiles.find((item) => item.userId === user.id);
+    if (!profile) {
+      profile = { userId: user.id, upiHandle: null, qrCodeUrl: null };
+      next.paymentProfiles.push(profile);
+    }
+    profile.qrCodeUrl = URL.createObjectURL(file);
+    db = next;
+    return { qrCodeUrl: profile.qrCodeUrl };
+  },
+
+  async deleteMyQrCode() {
+    const user = requireUser();
+    const next = clone(db);
+    const profile = next.paymentProfiles.find((item) => item.userId === user.id);
+    if (profile) profile.qrCodeUrl = null;
+    db = next;
     return { success: true };
   },
 

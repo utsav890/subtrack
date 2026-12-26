@@ -53,7 +53,6 @@ export const ExpenseDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [settlingShareId, setSettlingShareId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!expenseId) return;
@@ -76,32 +75,6 @@ export const ExpenseDetailPage: React.FC = () => {
     };
     fetchData();
   }, [expenseId]);
-
-  const handleRecordPayment = async (memberId: string) => {
-    if (!expense) return;
-    const share = expense.shares.find((s) => s.memberId === memberId);
-    if (!share || share.paid) return;
-
-    // Find the settlement for this share
-    const settlements = await apiClient.listGroupSettlements(expense.groupId);
-    const settlement = settlements.find(
-      (s: any) => s.expenseId === expense.id && s.fromMemberId === memberId && s.status !== 'completed'
-    );
-
-    if (settlement) {
-      setSettlingShareId(memberId);
-      try {
-        await apiClient.confirmPayment(settlement.id);
-        // Refresh
-        const updatedExpense = await apiClient.getExpense(expenseId);
-        if (updatedExpense) setExpense(updatedExpense);
-      } catch (err) {
-        showToast({ variant: 'error', title: 'Failed to record payment' });
-      } finally {
-        setSettlingShareId(null);
-      }
-    }
-  };
 
   const handleDelete = async () => {
     if (!expenseId || !expense) return;
@@ -239,17 +212,9 @@ export const ExpenseDetailPage: React.FC = () => {
                           size="sm"
                           variant="primary"
                           leftIcon={<CreditCard className="h-4 w-4" />}
-                          onClick={() => handleRecordPayment(share.memberId)}
-                          disabled={settlingShareId === share.memberId}
+                          onClick={() => navigate('/member/settlements')}
                         >
-                          {settlingShareId === share.memberId ? (
-                            <>
-                              <Clock className="h-4 w-4 animate-spin" />
-                              Recording...
-                            </>
-                          ) : (
-                            'Mark Paid'
-                          )}
+                          Pay / Report
                         </Button>
                       ) : (
                         <span className="flex items-center gap-gutter-xs text-warning font-medium">

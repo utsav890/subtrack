@@ -7,7 +7,8 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { Settings, LogOut, Bell, Shield, Sun, Download } from 'lucide-react';
+import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2 } from 'lucide-react';
+import { apiClient } from '../../services/apiClient';
 import {
   getPwaInstallState,
   promptPwaInstall,
@@ -35,6 +36,12 @@ export const MemberProfilePage: React.FC = () => {
   const [themeError, setThemeError] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const [installMessage, setInstallMessage] = useState<string | null>(null);
+  const [paymentProfile, setPaymentProfile] = useState({ upiHandle: '', qrCodeUrl: '' });
+  const [loadingPaymentProfile, setLoadingPaymentProfile] = useState(true);
+  const [savingPaymentProfile, setSavingPaymentProfile] = useState(false);
+  const [uploadingQrCode, setUploadingQrCode] = useState(false);
+  const [paymentProfileError, setPaymentProfileError] = useState<string | null>(null);
+  const [paymentProfileSuccess, setPaymentProfileSuccess] = useState<string | null>(null);
   const installState = useSyncExternalStore(
     subscribeToPwaInstall,
     getPwaInstallState,
@@ -44,7 +51,6 @@ export const MemberProfilePage: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    upiHandle: '',
   });
 
   useEffect(() => {
@@ -53,11 +59,30 @@ export const MemberProfilePage: React.FC = () => {
       setFormData({
         name: user.name,
         email: user.email,
-        upiHandle: '',
       });
       setLoading(false);
     }
   }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    apiClient.getMyPaymentProfile()
+      .then(({ profile: payment }) => {
+        if (active) {
+          setPaymentProfile({
+            upiHandle: payment.upiHandle || '',
+            qrCodeUrl: payment.qrCodeUrl || '',
+          });
+        }
+      })
+      .catch((err) => {
+        if (active) setPaymentProfileError(err instanceof Error ? err.message : 'Failed to load payment details.');
+      })
+      .finally(() => {
+        if (active) setLoadingPaymentProfile(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,6 +97,55 @@ export const MemberProfilePage: React.FC = () => {
       setError('Failed to update profile');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSavePaymentProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPaymentProfile(true);
+    setPaymentProfileError(null);
+    setPaymentProfileSuccess(null);
+    try {
+      const { profile: savedProfile } = await apiClient.updateMyPaymentProfile(
+        paymentProfile.upiHandle.trim() || null,
+      );
+      setPaymentProfile((current) => ({ ...current, upiHandle: savedProfile.upiHandle || '' }));
+      setPaymentProfileSuccess('Payment details saved.');
+    } catch (err) {
+      setPaymentProfileError(err instanceof Error ? err.message : 'Failed to save payment details.');
+    } finally {
+      setSavingPaymentProfile(false);
+    }
+  };
+
+  const handleQrCodeUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingQrCode(true);
+    setPaymentProfileError(null);
+    setPaymentProfileSuccess(null);
+    try {
+      await apiClient.uploadMyQrCode(file);
+      const { profile: savedProfile } = await apiClient.getMyPaymentProfile();
+      setPaymentProfile((current) => ({ ...current, qrCodeUrl: savedProfile.qrCodeUrl || '' }));
+      setPaymentProfileSuccess('Payment QR code uploaded.');
+    } catch (err) {
+      setPaymentProfileError(err instanceof Error ? err.message : 'Failed to upload QR code.');
+    } finally {
+      setUploadingQrCode(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDeleteQrCode = async () => {
+    setPaymentProfileError(null);
+    setPaymentProfileSuccess(null);
+    try {
+      await apiClient.deleteMyQrCode();
+      setPaymentProfile((current) => ({ ...current, qrCodeUrl: '' }));
+      setPaymentProfileSuccess('Payment QR code removed.');
+    } catch (err) {
+      setPaymentProfileError(err instanceof Error ? err.message : 'Failed to remove QR code.');
     }
   };
 
@@ -187,18 +261,78 @@ export const MemberProfilePage: React.FC = () => {
               required
             />
 
-            <Input
-              label="UPI Handle (optional)"
-              placeholder="e.g. name@okicici"
-              value={formData.upiHandle}
-              onChange={(e) => setFormData((prev) => ({ ...prev, upiHandle: e.target.value }))}
-              hint="Used for receiving payments from friends"
-            />
-
             <Button type="submit" loading={saving} className="w-full">
               Save Changes
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <QrCode className="h-5 w-5 text-on-surface-variant" aria-hidden="true" />
+            <span className="text-title-md font-title text-on-surface">Payment Details</span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-gutter-md">
+          {paymentProfileError && (
+            <StateBanner variant="error" title="Payment details not saved" description={paymentProfileError} />
+          )}
+          {paymentProfileSuccess && (
+            <StateBanner variant="success" title={paymentProfileSuccess} />
+          )}
+          {loadingPaymentProfile ? (
+            <LoadingSkeleton variant="overview" />
+          ) : (
+            <>
+              <form onSubmit={handleSavePaymentProfile} className="space-y-gutter-md">
+                <Input
+                  label="UPI ID"
+                  placeholder="e.g. name@okicici"
+                  value={paymentProfile.upiHandle}
+                  onChange={(e) => setPaymentProfile((current) => ({ ...current, upiHandle: e.target.value }))}
+                  hint="Shown to group members who need to pay you."
+                  autoComplete="off"
+                />
+                <Button type="submit" loading={savingPaymentProfile} className="w-full sm:w-auto">
+                  Save Payment Details
+                </Button>
+              </form>
+
+              <div className="space-y-gutter-sm border-t border-outline-variant pt-gutter-md">
+                <p className="text-body-sm font-medium text-on-surface">UPI QR code</p>
+                <p className="text-body-sm text-on-surface-variant">
+                  Upload a PNG, JPG, or WebP QR code (maximum 5 MB).
+                </p>
+                {paymentProfile.qrCodeUrl && (
+                  <div className="flex flex-col items-start gap-gutter-sm">
+                    <img
+                      src={paymentProfile.qrCodeUrl}
+                      alt="Your payment QR code"
+                      className="h-48 w-48 rounded-lg border border-outline-variant bg-white object-contain p-gutter-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={handleDeleteQrCode}
+                      leftIcon={<Trash2 className="h-4 w-4" />}
+                    >
+                      Remove QR code
+                    </Button>
+                  </div>
+                )}
+                <Input
+                  label={paymentProfile.qrCodeUrl ? 'Replace QR code' : 'Upload QR code'}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleQrCodeUpload}
+                  disabled={uploadingQrCode}
+                  hint={uploadingQrCode ? 'Uploading…' : undefined}
+                />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

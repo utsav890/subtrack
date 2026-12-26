@@ -50,6 +50,12 @@ enum PaymentStatus {
   REJECTED
 }
 
+enum PaymentMethod {
+  UPI
+  CASH
+  BANK_TRANSFER
+}
+
 enum ExpenseCategory {
   FOOD
   TRANSPORT
@@ -241,6 +247,7 @@ model Payment {
   settlementId      String
   memberId          String        // Payer (GroupMember)
   amount            Decimal       @db.Decimal(12, 2)
+  method            PaymentMethod @default(UPI)
   status            PaymentStatus @default(REPORTED)
   reference         String?
   screenshotUrl     String?

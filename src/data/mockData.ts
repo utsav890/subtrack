@@ -5,6 +5,7 @@ import type {
   Group,
   GroupMember,
   MemberNotification,
+  PaymentMethod,
   Settlement,
   User,
 } from '../types/domain';
@@ -15,8 +16,27 @@ export interface MockDatabase {
   groupMembers: GroupMember[];
   expenses: Expense[];
   settlements: Settlement[];
+  payments: MockPayment[];
+  paymentProfiles: MockPaymentProfile[];
   activities: ActivityEvent[];
   notifications: MemberNotification[];
+}
+
+export interface MockPayment {
+  id: string;
+  settlementId: string;
+  memberId: string;
+  amount: number;
+  method: PaymentMethod;
+  status: 'awaiting_confirmation' | 'confirmed' | 'rejected';
+  reference?: string;
+  paidAt: string;
+}
+
+export interface MockPaymentProfile {
+  userId: string;
+  upiHandle: string | null;
+  qrCodeUrl: string | null;
 }
 
 const SUPER_ADMIN_ID = 'usr_super_admin';
@@ -597,6 +617,8 @@ export const initialMockDatabase: MockDatabase = {
       createdAt: '2026-11-20T14:10:00Z',
     },
   ],
+  payments: [],
+  paymentProfiles: [],
   activities: [
     {
       id: 'act_1',

@@ -5,7 +5,9 @@ import type {
   Group,
   GroupMember,
   MemberNotification,
+  PaymentMethod,
   Settlement,
+  SettlementPayment,
   SplitMethod,
   User,
 } from '../types/domain';
@@ -66,6 +68,31 @@ function normalizeGroupMember(member: ApiGroupMember): GroupMember {
   };
 }
 
+type ApiSettlementResponse = Omit<Settlement, 'status' | 'payments'> & {
+  status: string;
+  payments?: Array<Omit<SettlementPayment, 'status' | 'method'> & { status: string; method: string }>;
+};
+
+function normalizeSettlement(settlement: ApiSettlementResponse): Settlement {
+  return {
+    ...settlement,
+    amount: Number(settlement.amount),
+    status: settlement.status.toLowerCase() as Settlement['status'],
+    totalPaid: settlement.totalPaid === undefined ? undefined : Number(settlement.totalPaid),
+    pendingAmount: settlement.pendingAmount === undefined ? undefined : Number(settlement.pendingAmount),
+    remainingAmount: settlement.remainingAmount === undefined ? undefined : Number(settlement.remainingAmount),
+    expense: settlement.expense
+      ? { ...settlement.expense, amount: settlement.expense.amount === undefined ? undefined : Number(settlement.expense.amount) }
+      : settlement.expense,
+    payments: settlement.payments?.map((payment) => ({
+      ...payment,
+      amount: Number(payment.amount),
+      method: payment.method.toLowerCase() as PaymentMethod,
+      status: payment.status.toLowerCase() as SettlementPayment['status'],
+    })),
+  };
+}
+
 async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
   const result = await fetchApi<T[] | Record<string, T[]>>(endpoint);
   if (Array.isArray(result)) return result;
@@ -78,9 +105,9 @@ async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
 
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('access_token');
-  
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: HeadersInit = {
-    'Content-Type': 'application/json',
+    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     'X-Requested-With': 'XMLHttpRequest',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
@@ -281,7 +308,8 @@ const realApiClient = {
 
   // Settlements
   async listGroupSettlements(groupId: string) {
-    return fetchApiList<Settlement>(`/settlements?groupId=${groupId}`, 'settlements');
+    const settlements = await fetchApiList<ApiSettlementResponse>(`/settlements?groupId=${groupId}`, 'settlements');
+    return settlements.map(normalizeSettlement);
   },
 
   async listMemberSettlements(memberId: string) {
@@ -292,10 +320,11 @@ const realApiClient = {
     return fetchApi<Settlement>(`/settlements/${settlementId}`);
   },
 
-  async reportPayment(groupId: string, data: { settlementId: string; amount: number; reference?: string; notes?: string; screenshot?: File }) {
+  async reportPayment(groupId: string, data: { settlementId: string; amount: number; method: PaymentMethod; reference?: string; notes?: string; screenshot?: File }) {
     const formData = new FormData();
     formData.append('settlementId', data.settlementId);
     formData.append('amount', data.amount.toString());
+    formData.append('method', data.method.toUpperCase());
     if (data.reference) formData.append('reference', data.reference);
     if (data.notes) formData.append('notes', data.notes);
     if (data.screenshot) formData.append('screenshot', data.screenshot);
@@ -307,7 +336,10 @@ const realApiClient = {
   },
 
   async confirmPayment(paymentId: string) {
-    return fetchApi(`/settlements/payments/${paymentId}/confirm`, { method: 'POST' });
+    return fetchApi(`/settlements/payments/${paymentId}/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   },
 
   async rejectPayment(paymentId: string, reason?: string) {
@@ -315,6 +347,34 @@ const realApiClient = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     });
+  },
+
+  async getMyPaymentProfile() {
+    return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl: string | null } }>('/users/me/payment-profile');
+  },
+
+  async updateMyPaymentProfile(upiHandle: string | null) {
+    return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl?: string | null } }>('/users/me/payment-profile/upi', {
+      method: 'PATCH',
+      body: JSON.stringify({ upiHandle }),
+    });
+  },
+
+  async getPaymentProfile(userId: string) {
+    return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl: string | null } | null }>(`/users/${userId}/payment-profile`);
+  },
+
+  async uploadMyQrCode(file: File) {
+    const formData = new FormData();
+    formData.append('qrCode', file);
+    return fetchApi<{ qrCodeUrl: string }>('/users/me/payment-profile/qr-code', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  async deleteMyQrCode() {
+    return fetchApi<{ success: boolean }>('/users/me/payment-profile/qr-code', { method: 'DELETE' });
   },
 
   // Activity & Notifications
