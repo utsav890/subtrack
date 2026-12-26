@@ -255,14 +255,23 @@ const realApiClient = {
   }) {
     return fetchApi<Expense>('/expenses', {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        ...data,
+        category: data.category.toUpperCase(),
+        splitMethod: data.splitMethod.toUpperCase(),
+      }),
     });
   },
 
   async updateExpense(expenseId: string, data: Partial<Expense>) {
+    const body = {
+      ...data,
+      category: data.category?.toUpperCase(),
+      splitMethod: data.splitMethod?.toUpperCase(),
+    };
     return fetchApi<Expense>(`/expenses/${expenseId}`, {
       method: 'PATCH',
-      body: JSON.stringify(data),
+      body: JSON.stringify(body),
     });
   },
 
