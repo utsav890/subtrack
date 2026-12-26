@@ -6,7 +6,7 @@ import { authenticate, requireGroupMember } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { createNotification, notifyPaymentReported, notifyPaymentConfirmed, notifyPaymentRejected } from '../services/notifications';
+import { notifyPaymentReported, notifyPaymentConfirmed, notifyPaymentRejected } from '../services/notifications';
 import { uploadReceipt } from '../services/files';
 import multer from 'multer';
 
@@ -27,7 +27,9 @@ const upload = multer({
 const reportPaymentSchema = z.object({
   body: z.object({
     settlementId: z.string(),
-    amount: z.number().positive().or(z.string().regex(/^\d+(\.\d{1,2})?$/)),
+    amount: z.number().positive().refine((value) => Number.isInteger(value * 100), 'Amount must have at most two decimal places')
+      .or(z.string().regex(/^\d+(\.\d{1,2})?$/)),
+    method: z.enum(['UPI', 'CASH', 'BANK_TRANSFER']).default('UPI'),
     reference: z.string().optional(),
     notes: z.string().max(500).optional(),
     screenshot: z.any().optional(),
@@ -44,6 +46,11 @@ const rejectPaymentSchema = z.object({
   body: z.object({ reason: z.string().max(500).optional() }),
   params: z.object({ paymentId: z.string() }),
 });
+
+function getSettlementStatus(totalConfirmed: Decimal, amount: Decimal) {
+  if (totalConfirmed.gte(amount)) return 'COMPLETED' as const;
+  return totalConfirmed.gt(0) ? 'PARTIAL' as const : 'PENDING' as const;
+}
 
 router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const { groupId, status } = req.query;
@@ -68,8 +75,8 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
     include: {
       group: { select: { id: true, name: true } },
       expense: { select: { id: true, title: true, amount: true } },
-      fromMember: { select: { id: true, name: true, email: true, upiHandle: true } },
-      toMember: { select: { id: true, name: true, email: true, upiHandle: true } },
+      fromMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
+      toMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
       payments: {
         include: { member: { select: { id: true, name: true } } },
         orderBy: { paidAt: 'desc' },
@@ -86,8 +93,8 @@ router.get('/:settlementId', authenticate, asyncHandler(async (req: Request, res
     include: {
       group: { select: { id: true, name: true } },
       expense: { select: { id: true, title: true, amount: true } },
-      fromMember: { select: { id: true, name: true, email: true, upiHandle: true } },
-      toMember: { select: { id: true, name: true, email: true, upiHandle: true } },
+      fromMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
+      toMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
       payments: {
         include: { member: { select: { id: true, name: true } } },
         orderBy: { paidAt: 'desc' },
@@ -98,9 +105,7 @@ router.get('/:settlementId', authenticate, asyncHandler(async (req: Request, res
   const membership = await prisma.groupMember.findUnique({
     where: { groupId_userId: { groupId: settlement.groupId, userId: req.user!.id } },
   });
-  if (!membership || membership.status !== 'ACTIVE') {
-    throw new Error('Not a member of this group');
-  }
+  if (!membership || membership.status !== 'ACTIVE') throw ApiError.forbidden('Not a member of this group');
 
   const totalPaid = settlement.payments
     .filter((p) => p.status === 'CONFIRMED')
@@ -121,7 +126,7 @@ router.get('/:settlementId', authenticate, asyncHandler(async (req: Request, res
 }));
 
 router.post('/:groupId/report-payment', authenticate, requireGroupMember('groupId'), upload.single('screenshot'), validate(reportPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
-  const { settlementId, amount, reference, notes } = req.body;
+  const { settlementId, amount, method, reference, notes } = req.body;
   const screenshotFile = req.file;
 
   const settlement = await prisma.settlement.findUniqueOrThrow({
@@ -129,22 +134,21 @@ router.post('/:groupId/report-payment', authenticate, requireGroupMember('groupI
     include: { fromMember: true, toMember: true, expense: true, payments: true },
   });
 
+  if (settlement.groupId !== req.params.groupId) throw ApiError.badRequest('Settlement does not belong to this group');
   if (settlement.fromMemberId !== req.user!.groupMember!.id) {
-    throw new Error('You can only report payments for settlements you owe');
+    throw ApiError.forbidden('You can only report payments for settlements you owe');
   }
-  if (settlement.status === 'COMPLETED') {
-    throw new Error('Settlement already completed');
-  }
+  if (settlement.status === 'COMPLETED') throw ApiError.badRequest('Settlement already completed');
 
   const amountDec = new Decimal(amount.toString());
-  if (amountDec.lte(0)) throw new Error('Amount must be positive');
+  if (amountDec.lte(0)) throw ApiError.badRequest('Amount must be positive');
 
-  const totalPaid = settlement.payments
-    .filter((p: any) => p.status === 'CONFIRMED' || p.status === 'AWAITING_CONFIRMATION')
-    .reduce((sum: Decimal, p: any) => sum.add(p.amount), new Decimal(0));
-  const remaining = settlement.amount.sub(totalPaid);
+  const reservedAmount = settlement.payments
+    .filter((p) => p.status === 'CONFIRMED' || p.status === 'AWAITING_CONFIRMATION')
+    .reduce((sum, p) => sum.add(p.amount), new Decimal(0));
+  const remaining = settlement.amount.sub(reservedAmount);
   if (amountDec.gt(remaining)) {
-    throw new Error(`Amount exceeds remaining balance of ₹${remaining.toFixed(2)}`);
+    throw ApiError.badRequest(`Amount exceeds remaining balance of ₹${remaining.toFixed(2)}`);
   }
 
   let screenshotUrl: string | undefined;
@@ -153,22 +157,32 @@ router.post('/:groupId/report-payment', authenticate, requireGroupMember('groupI
     screenshotUrl = result.publicUrl;
   }
 
-  const payment = await prisma.payment.create({
-    data: {
-      settlementId,
-      memberId: settlement.fromMemberId,
-      amount: amountDec,
-      status: 'AWAITING_CONFIRMATION',
-      reference,
-      notes,
-      screenshotUrl,
-    },
-    include: { member: true },
-  });
+  const payment = await prisma.$transaction(async (tx) => {
+    const created = await tx.payment.create({
+      data: {
+        settlementId,
+        memberId: settlement.fromMemberId,
+        amount: amountDec,
+        method,
+        status: 'AWAITING_CONFIRMATION',
+        reference,
+        notes,
+        screenshotUrl,
+      },
+      include: { member: true },
+    });
 
-  await prisma.settlement.update({
-    where: { id: settlementId },
-    data: { status: totalPaid.add(amountDec).gte(settlement.amount) ? 'COMPLETED' : 'PARTIAL' },
+    const confirmedTotal = settlement.payments
+      .filter((p) => p.status === 'CONFIRMED')
+      .reduce((sum, p) => sum.add(p.amount), new Decimal(0));
+    await tx.settlement.update({
+      where: { id: settlementId },
+      data: {
+        status: getSettlementStatus(confirmedTotal, settlement.amount),
+        completedAt: null,
+      },
+    });
+    return created;
   });
 
   const toMemberUser = await prisma.user.findUnique({ where: { id: settlement.toMember.userId } });
@@ -194,7 +208,7 @@ router.post('/:groupId/report-payment', authenticate, requireGroupMember('groupI
   res.status(201).json({ payment });
 }));
 
-router.post('/payments/:paymentId/confirm', authenticate, asyncHandler(async (req: Request, res: Response) => {
+router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymentSchema), asyncHandler(async (req: Request, res: Response) => {
   const payment = await prisma.payment.findUniqueOrThrow({
     where: { id: req.params.paymentId },
     include: {
@@ -206,11 +220,9 @@ router.post('/payments/:paymentId/confirm', authenticate, asyncHandler(async (re
     where: { groupId_userId: { groupId: payment.settlement.groupId, userId: req.user!.id } },
   });
   if (!toMember || toMember.id !== payment.settlement.toMemberId) {
-    throw new Error('Only the receiver can confirm payments');
+    throw ApiError.forbidden('Only the receiver can confirm payments');
   }
-  if (payment.status !== 'AWAITING_CONFIRMATION') {
-    throw new Error('Payment not awaiting confirmation');
-  }
+  if (payment.status !== 'AWAITING_CONFIRMATION') throw ApiError.badRequest('Payment not awaiting confirmation');
 
   const updated = await prisma.$transaction(async (tx) => {
     const updatedPayment = await tx.payment.update({
@@ -218,16 +230,29 @@ router.post('/payments/:paymentId/confirm', authenticate, asyncHandler(async (re
       data: { status: 'CONFIRMED', confirmedAt: new Date(), confirmedById: req.user!.id },
     });
 
-    const allPayments = await tx.payment.findMany({
-      where: { settlementId: payment.settlementId, status: { in: ['CONFIRMED', 'AWAITING_CONFIRMATION'] } },
+    const confirmedPayments = await tx.payment.findMany({
+      where: { settlementId: payment.settlementId, status: 'CONFIRMED' },
     });
-    const totalPaid = allPayments.reduce((sum, p) => sum.add(p.amount), new Decimal(0));
+    const totalConfirmed = confirmedPayments.reduce((sum, p) => sum.add(p.amount), new Decimal(0));
     const settlement = await tx.settlement.findUnique({ where: { id: payment.settlementId } });
-    if (settlement && totalPaid.gte(settlement.amount)) {
+    if (settlement) {
+      const status = getSettlementStatus(totalConfirmed, settlement.amount);
       await tx.settlement.update({
         where: { id: payment.settlementId },
-        data: { status: 'COMPLETED', completedAt: new Date() },
+        data: { status, completedAt: status === 'COMPLETED' ? new Date() : null },
       });
+      if (settlement.expenseId) {
+        await tx.expenseShare.updateMany({
+          where: {
+            expenseId: settlement.expenseId,
+            memberId: payment.settlement.fromMemberId,
+          },
+          data: {
+            paid: totalConfirmed.gte(settlement.amount),
+            paidAt: totalConfirmed.gte(settlement.amount) ? new Date() : null,
+          },
+        });
+      }
     }
 
     return updatedPayment;
@@ -266,26 +291,26 @@ router.post('/payments/:paymentId/reject', authenticate, validate(rejectPaymentS
     where: { groupId_userId: { groupId: payment.settlement.groupId, userId: req.user!.id } },
   });
   if (!toMember || toMember.id !== payment.settlement.toMemberId) {
-    throw new Error('Only the receiver can reject payments');
+    throw ApiError.forbidden('Only the receiver can reject payments');
   }
-  if (payment.status !== 'AWAITING_CONFIRMATION') {
-    throw new Error('Payment not awaiting confirmation');
-  }
+  if (payment.status !== 'AWAITING_CONFIRMATION') throw ApiError.badRequest('Payment not awaiting confirmation');
 
-  const updated = await prisma.payment.update({
-    where: { id: payment.id },
-    data: { status: 'REJECTED', rejectedAt: new Date(), rejectedById: req.user!.id, notes: reason },
-  });
-
-  const otherPayments = await prisma.payment.findMany({
-    where: { settlementId: payment.settlementId, status: 'AWAITING_CONFIRMATION' },
-  });
-  if (otherPayments.length === 0) {
-    await prisma.settlement.update({
-      where: { id: payment.settlementId },
-      data: { status: 'PENDING' },
+  const updated = await prisma.$transaction(async (tx) => {
+    const rejected = await tx.payment.update({
+      where: { id: payment.id },
+      data: { status: 'REJECTED', rejectedAt: new Date(), rejectedById: req.user!.id, notes: reason },
     });
-  }
+    const confirmedPayments = await tx.payment.findMany({
+      where: { settlementId: payment.settlementId, status: 'CONFIRMED' },
+    });
+    const totalConfirmed = confirmedPayments.reduce((sum, item) => sum.add(item.amount), new Decimal(0));
+    const status = getSettlementStatus(totalConfirmed, payment.settlement.amount);
+    await tx.settlement.update({
+      where: { id: payment.settlementId },
+      data: { status, completedAt: status === 'COMPLETED' ? payment.settlement.completedAt : null },
+    });
+    return rejected;
+  });
 
   await notifyPaymentRejected(
     payment.settlement.fromMember.userId,

@@ -29,7 +29,7 @@ const updateProfileSchema = z.object({
 
 const updateUpiSchema = z.object({
   body: z.object({
-    upiHandle: z.string().min(3).max(100).optional(),
+    upiHandle: z.string().trim().min(3).max(100).nullable().optional(),
   }),
 });
 
@@ -117,6 +117,10 @@ router.patch('/me/payment-profile/upi', authenticate, validate(updateUpiSchema),
     where: { userId: req.user!.id },
     update: { upiHandle },
     create: { userId: req.user!.id, upiHandle },
+  });
+  await prisma.groupMember.updateMany({
+    where: { userId: req.user!.id },
+    data: { upiHandle },
   });
 
   await logActivity({

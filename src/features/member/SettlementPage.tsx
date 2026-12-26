@@ -1,103 +1,224 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Input, Select } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
-import { CreditCard, CheckCircle, AlertCircle, ArrowRight, Copy, ExternalLink } from 'lucide-react';
+import {
+  Banknote,
+  CheckCircle,
+  AlertCircle,
+  ArrowRight,
+  Copy,
+  ExternalLink,
+  QrCode,
+  Smartphone,
+  XCircle,
+} from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import type { PaymentMethod, Settlement, SettlementPayment } from '../../types/domain';
 
-interface Settlement {
-  id: string;
-  groupId: string;
-  fromMemberId: string;
-  toMemberId: string;
-  amount: number;
-  expenseId?: string;
-  status: 'pending' | 'partial' | 'completed';
-  notes?: string;
-  createdAt: string;
-  completedAt?: string;
-  fromMemberName?: string;
-  toMemberName?: string;
-  expenseTitle?: string;
-  groupName?: string;
+interface PaymentProfile {
+  upiHandle: string | null;
+  qrCodeUrl: string | null;
+}
+
+const paymentMethods: { value: PaymentMethod; label: string }[] = [
+  { value: 'upi', label: 'UPI' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'bank_transfer', label: 'Bank transfer' },
+];
+
+function sumPayments(payments: SettlementPayment[] | undefined, status: string): number {
+  return (payments || [])
+    .filter((payment) => payment.status === status)
+    .reduce((total, payment) => total + Number(payment.amount), 0);
+}
+
+function getPaymentLink(handle: string, amount: number, receiverName: string, note: string): string {
+  const params = new URLSearchParams({
+    pa: handle,
+    pn: receiverName,
+    am: amount.toFixed(2),
+    cu: 'INR',
+    tn: note,
+  });
+  return `upi://pay?${params.toString()}`;
 }
 
 export const SettlementPage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const [settlements, setSettlements] = useState<Settlement[]>([]);
-  const [groups, setGroups] = useState<any[]>([]);
+  const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([]);
+  const [profiles, setProfiles] = useState<Record<string, PaymentProfile>>({});
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [profileWarning, setProfileWarning] = useState<string | null>(null);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    const memberGroups = await apiClient.listGroups();
+    const groupSettlements = await Promise.all(
+      memberGroups.map(async (group) => {
+        const items = await apiClient.listGroupSettlements(group.id);
+        return items.map((settlement) => ({
+          ...settlement,
+          group: settlement.group || { id: group.id, name: group.name },
+          expense: settlement.expense || null,
+        }));
+      }),
+    );
+    const allSettlements = groupSettlements.flat().filter(
+      (settlement) => settlement.fromMember?.userId === user?.id || settlement.toMember?.userId === user?.id,
+    );
+    setGroups(memberGroups.map(({ id, name }) => ({ id, name })));
+    setSettlements(allSettlements);
+
+    const payeeUserIds = [...new Set(
+      allSettlements.map((settlement) => settlement.toMember?.userId).filter((id): id is string => Boolean(id)),
+    )];
+    const profileResults = await Promise.allSettled(
+      payeeUserIds.map(async (userId) => [userId, (await apiClient.getPaymentProfile(userId)).profile] as const),
+    );
+    const nextProfiles: Record<string, PaymentProfile> = {};
+    let failedProfiles = false;
+    for (const result of profileResults) {
+      if (result.status === 'fulfilled') {
+        const [userId, profile] = result.value;
+        if (profile) nextProfiles[userId] = profile;
+      } else {
+        failedProfiles = true;
+      }
+    }
+    setProfiles(nextProfiles);
+    setProfileWarning(failedProfiles ? 'Some recipients’ UPI details could not be loaded. You can still record cash or bank payments.' : null);
+  }, [user?.id]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const dashboard = await apiClient.getDashboardData();
-        setSettlements(dashboard.pendingSettlements);
-        setGroups(dashboard.groups.map((g) => g.group));
-        if (dashboard.groups.length > 0 && !selectedGroupId) {
-          setSelectedGroupId(dashboard.groups[0].group.id);
-        }
-      } catch (err) {
-        // Error handled by empty state
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+    let active = true;
+    loadData()
+      .catch((err) => {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Failed to load settlements.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [loadData]);
 
-  const filteredSettlements = selectedGroupId
-    ? settlements.filter((s) => s.groupId === selectedGroupId)
-    : settlements;
+  const filteredSettlements = useMemo(
+    () => selectedGroupId
+      ? settlements.filter((settlement) => settlement.groupId === selectedGroupId)
+      : settlements,
+    [selectedGroupId, settlements],
+  );
+  const pendingSettlements = filteredSettlements.filter((settlement) => settlement.status !== 'completed');
+  const completedSettlements = filteredSettlements.filter((settlement) => settlement.status === 'completed');
 
-  const pendingSettlements = filteredSettlements.filter((s) => s.status !== 'completed');
-  const completedSettlements = filteredSettlements.filter((s) => s.status === 'completed');
-
-  const handleRecordPayment = async (settlement: Settlement) => {
+  const refreshData = async () => {
     try {
-      await apiClient.confirmPayment(settlement.id);
-      showToast({ variant: 'success', title: 'Payment recorded' });
-      const dashboard = await apiClient.getDashboardData();
-      setSettlements(dashboard.pendingSettlements);
+      await loadData();
+      setLoadError(null);
     } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to record payment' });
+      setLoadError(err instanceof Error ? err.message : 'Failed to refresh settlements.');
     }
   };
 
-  const copyUPILink = (upiHandle: string, amount: number, note: string) => {
-    const url = `upi://pay?pa=${upiHandle}&am=${amount}&tn=${encodeURIComponent(note)}`;
-    navigator.clipboard.writeText(url);
-    showToast({ variant: 'success', title: 'UPI link copied' });
+  const startPayment = (settlement: Settlement) => {
+    setReportingId(settlement.id);
+    const profile = settlement.toMember?.userId ? profiles[settlement.toMember.userId] : undefined;
+    setPaymentMethod(profile?.upiHandle || profile?.qrCodeUrl || settlement.toMember?.upiHandle ? 'upi' : 'cash');
+    setPaymentAmount(String(Math.max(
+      0,
+      Number(settlement.amount) - sumPayments(settlement.payments, 'confirmed') - sumPayments(settlement.payments, 'awaiting_confirmation'),
+    )));
+    setPaymentReference('');
+  };
+
+  const handleReportPayment = async (e: React.FormEvent, settlement: Settlement) => {
+    e.preventDefault();
+    const amount = Number(paymentAmount);
+    const remaining = Math.max(
+      0,
+      Number(settlement.amount) - sumPayments(settlement.payments, 'confirmed') - sumPayments(settlement.payments, 'awaiting_confirmation'),
+    );
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
+      showToast({ variant: 'error', title: 'Enter an amount within the remaining balance' });
+      return;
+    }
+
+    try {
+      await apiClient.reportPayment(settlement.groupId, {
+        settlementId: settlement.id,
+        amount,
+        method: paymentMethod,
+        reference: paymentReference.trim() || undefined,
+      });
+      showToast({ variant: 'success', title: 'Payment reported', description: 'The recipient must confirm receipt to complete the settlement.' });
+      setReportingId(null);
+    } catch (err) {
+      showToast({ variant: 'error', title: err instanceof Error ? err.message : 'Failed to report payment' });
+      return;
+    }
+    await refreshData();
+  };
+
+  const handlePaymentDecision = async (paymentId: string, decision: 'confirm' | 'reject') => {
+    setBusyPaymentId(paymentId);
+    try {
+      if (decision === 'confirm') {
+        await apiClient.confirmPayment(paymentId);
+        showToast({ variant: 'success', title: 'Payment confirmed' });
+      } else {
+        await apiClient.rejectPayment(paymentId);
+        showToast({ variant: 'success', title: 'Payment rejected' });
+      }
+    } catch (err) {
+      showToast({ variant: 'error', title: err instanceof Error ? err.message : `Failed to ${decision} payment` });
+      return;
+    } finally {
+      setBusyPaymentId(null);
+    }
+    await refreshData();
+  };
+
+  const copyUPILink = async (upiHandle: string, amount: number, receiverName: string, note: string) => {
+    try {
+      await navigator.clipboard.writeText(getPaymentLink(upiHandle, amount, receiverName, note));
+      showToast({ variant: 'success', title: 'UPI payment link copied' });
+    } catch {
+      showToast({ variant: 'error', title: 'Could not copy the UPI link' });
+    }
   };
 
   if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto">
-        <LoadingSkeleton variant="overview" />
-      </div>
-    );
+    return <div className="max-w-4xl mx-auto"><LoadingSkeleton variant="overview" /></div>;
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
-      <PageHeading
-        title="Settlements"
-        subtitle="Track and settle up with friends"
-      />
+      <PageHeading title="Settlements" subtitle="Pay, report, and confirm group payments" />
 
-      {/* Group Filter */}
+      {loadError && (
+        <StateBanner variant="error" title="Could not load settlements" description={loadError} />
+      )}
+      {profileWarning && <StateBanner variant="warning" title="Payment details unavailable" description={profileWarning} />}
+
       {groups.length > 1 && (
         <Card>
           <CardContent className="p-gutter-md">
-            <div className="flex flex-col items-stretch gap-gutter-sm sm:flex-row sm:items-center sm:gap-gutter-md">
+            <label className="flex flex-col items-stretch gap-gutter-sm sm:flex-row sm:items-center sm:gap-gutter-md">
               <span className="text-label-md font-label text-on-surface-variant">Filter by group:</span>
               <select
                 value={selectedGroupId || 'all'}
@@ -105,140 +226,195 @@ export const SettlementPage: React.FC = () => {
                 className="min-h-11 flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="all">All Groups</option>
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
+                {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
               </select>
-            </div>
+            </label>
           </CardContent>
         </Card>
       )}
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">You Owe</p>
-            <p className="text-2xl font-display text-danger money tabular-nums mt-1">
-              {formatCurrency(
-                pendingSettlements
-                  .filter((s) => s.fromMemberName === user?.name || s.fromMemberId === user?.id)
-                  .reduce((sum, s) => sum + s.amount, 0)
-              )}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">You're Owed</p>
-            <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {formatCurrency(
-                pendingSettlements
-                  .filter((s) => s.toMemberName === user?.name || s.toMemberId === user?.id)
-                  .reduce((sum, s) => sum + s.amount, 0)
-              )}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">Pending Count</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {pendingSettlements.length}
-            </p>
-          </CardContent>
-        </Card>
+        <Card><CardContent className="p-gutter-lg text-center">
+          <p className="text-label-md font-label text-on-surface-variant">You Owe</p>
+          <p className="text-2xl font-display text-danger money tabular-nums mt-1">
+            {formatCurrency(pendingSettlements
+              .filter((settlement) => settlement.fromMember?.userId === user?.id)
+              .reduce((total, settlement) => total + Math.max(0, Number(settlement.amount) - sumPayments(settlement.payments, 'confirmed')), 0))}
+          </p>
+        </CardContent></Card>
+        <Card><CardContent className="p-gutter-lg text-center">
+          <p className="text-label-md font-label text-on-surface-variant">You’re Owed</p>
+          <p className="text-2xl font-display text-success money tabular-nums mt-1">
+            {formatCurrency(pendingSettlements
+              .filter((settlement) => settlement.toMember?.userId === user?.id)
+              .reduce((total, settlement) => total + Math.max(0, Number(settlement.amount) - sumPayments(settlement.payments, 'confirmed')), 0))}
+          </p>
+        </CardContent></Card>
+        <Card><CardContent className="p-gutter-lg text-center">
+          <p className="text-label-md font-label text-on-surface-variant">Pending Count</p>
+          <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">{pendingSettlements.length}</p>
+        </CardContent></Card>
       </div>
 
-      {/* Pending Settlements */}
       {pendingSettlements.length > 0 && (
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
-              <span className="text-title-md font-title text-on-surface">Pending Settlements</span>
-              <span className="text-body-sm text-warning font-medium">{pendingSettlements.length} pending</span>
+              <span className="text-title-md font-title text-on-surface">Open Settlements</span>
+              <span className="text-body-sm text-warning font-medium">{pendingSettlements.length} open</span>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-gutter-sm">
+            <div className="space-y-gutter-md">
               {pendingSettlements.map((settlement) => {
-                const isOwedToMe = settlement.toMemberName === user?.name;
-                const isIOwe = settlement.fromMemberName === user?.name;
-                const otherParty = isOwedToMe ? settlement.fromMemberName : settlement.toMemberName;
+                const isOwedToMe = settlement.toMember?.userId === user?.id;
+                const isIOwe = settlement.fromMember?.userId === user?.id;
+                const otherParty = isIOwe ? settlement.toMember : settlement.fromMember;
+                const profile = settlement.toMember?.userId ? profiles[settlement.toMember.userId] : undefined;
+                const upiHandle = profile?.upiHandle || settlement.toMember?.upiHandle || '';
+                const hasUpiDetails = Boolean(upiHandle || profile?.qrCodeUrl);
+                const remaining = Math.max(
+                  0,
+                  Number(settlement.amount) - sumPayments(settlement.payments, 'confirmed') - sumPayments(settlement.payments, 'awaiting_confirmation'),
+                );
+                const awaitingPayments = (settlement.payments || []).filter((payment) => payment.status === 'awaiting_confirmation');
 
                 return (
-                  <div
-                    key={settlement.id}
-                    className={`p-gutter-md rounded-lg border transition-colors ${
-                      isIOwe ? 'bg-warning-container/10 border-warning/30' : 'bg-surface-container-lowest border-outline-variant'
-                    }`}
-                  >
-                    <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between sm:gap-gutter-md">
-                      <div className="flex items-center gap-gutter-md min-w-0 flex-1">
-                        <div
-                          className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                            isIOwe ? 'bg-warning-container text-on-warning-container' : 'bg-success-container text-on-success-container'
-                          }`}
-                        >
-                          {isIOwe ? (
-                            <ArrowRight className="h-5 w-5" />
-                          ) : (
-                            <CheckCircle className="h-5 w-5" />
-                          )}
+                  <div key={settlement.id} className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest">
+                    <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between">
+                      <div className="flex items-start gap-gutter-md min-w-0">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isIOwe ? 'bg-warning-container text-on-warning-container' : 'bg-success-container text-on-success-container'}`}>
+                          {isIOwe ? <ArrowRight className="h-5 w-5" /> : <CheckCircle className="h-5 w-5" />}
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-gutter-sm flex-wrap">
-                            <p className="text-body-md font-medium text-on-surface truncate">
-                              {isIOwe ? 'You owe' : 'You\'re owed by'} {otherParty || 'someone'}
-                            </p>
-                            <span
-                              className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full text-label-sm font-label ${
-                                isIOwe ? 'bg-warning-container text-on-warning-container' : 'bg-success-container text-on-success-container'
-                              }`}
-                            >
-                              {formatCurrency(settlement.amount)}
-                            </span>
-                          </div>
-                          <p className="text-body-sm text-on-surface-variant truncate mt-0.5">
-                            {settlement.expenseTitle || 'Expense'} • {settlement.groupName || 'Group'}
-                            {settlement.notes && ` • ${settlement.notes}`}
+                          <p className="text-body-md font-medium text-on-surface">
+                            {isIOwe ? 'You owe' : 'You’re owed by'} {otherParty?.name || 'a group member'}
                           </p>
+                          <p className="text-body-sm text-on-surface-variant">
+                            {settlement.expense?.title || 'Expense'} · {settlement.group?.name || 'Group'}
+                          </p>
+                          <p className="text-body-sm font-medium text-on-surface mt-1">
+                            Remaining {formatCurrency(remaining)} of {formatCurrency(Number(settlement.amount))}
+                          </p>
+                          {awaitingPayments.length > 0 && (
+                            <p className="text-body-sm text-warning mt-1">
+                              {formatCurrency(sumPayments(settlement.payments, 'awaiting_confirmation'))} awaiting confirmation
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-gutter-sm sm:shrink-0">
-                        {isIOwe && (
-                          <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              leftIcon={<CreditCard className="h-4 w-4" />}
-                              onClick={() => handleRecordPayment(settlement)}
-                            >
-                              Mark Paid
-                            </Button>
-                            {settlement.groupName && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                leftIcon={<Copy className="h-4 w-4" />}
-                                onClick={() => {
-                                  copyUPILink('upi@handle', settlement.amount, settlement.notes || '');
-                                }}
-                              >
-                                Copy UPI
-                              </Button>
+                      {isIOwe && (
+                        <Button variant="secondary" size="sm" onClick={() => startPayment(settlement)} disabled={remaining <= 0}>
+                          Pay / Report
+                        </Button>
+                      )}
+                    </div>
+
+                    {isIOwe && reportingId === settlement.id && (
+                      <form onSubmit={(e) => handleReportPayment(e, settlement)} className="mt-gutter-md space-y-gutter-md border-t border-outline-variant pt-gutter-md">
+                        <Select
+                          label="Payment method"
+                          options={paymentMethods
+                            .filter((method) => method.value !== 'upi' || hasUpiDetails)
+                            .map((method) => ({ value: method.value, label: method.label }))}
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                        />
+                        {paymentMethod === 'upi' && (
+                          <div className="rounded-lg bg-surface-container-low p-gutter-md space-y-gutter-sm">
+                            {upiHandle ? (
+                              <>
+                                <p className="text-body-sm text-on-surface">Pay {otherParty?.name || 'the recipient'} using UPI ID <strong>{upiHandle}</strong>.</p>
+                                {profile?.qrCodeUrl && (
+                                  <img
+                                    src={profile.qrCodeUrl}
+                                    alt={`${otherParty?.name || 'Recipient'}’s UPI QR code`}
+                                    className="h-48 w-48 rounded-lg border border-outline-variant bg-white object-contain p-gutter-sm"
+                                  />
+                                )}
+                                <a
+                                  href={getPaymentLink(upiHandle, Math.min(Number(paymentAmount) || remaining, remaining), otherParty?.name || '', settlement.expense?.title || 'Group settlement')}
+                                  className="inline-flex min-h-11 items-center gap-gutter-sm rounded-lg bg-accent px-gutter-md text-sm font-medium text-on-accent"
+                                >
+                                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                                  Open UPI app
+                                </a>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  leftIcon={<Copy className="h-4 w-4" />}
+                                  onClick={() => copyUPILink(upiHandle, Math.min(Number(paymentAmount) || remaining, remaining), otherParty?.name || '', settlement.expense?.title || 'Group settlement')}
+                                >
+                                  Copy UPI link
+                                </Button>
+                              </>
+                            ) : profile?.qrCodeUrl ? (
+                              <>
+                                <p className="text-body-sm text-on-surface">Scan this QR code to pay {otherParty?.name || 'the recipient'}.</p>
+                                <img src={profile.qrCodeUrl} alt={`${otherParty?.name || 'Recipient'}’s payment QR code`} className="h-48 w-48 rounded-lg border border-outline-variant bg-white object-contain p-gutter-sm" />
+                              </>
+                            ) : (
+                              <p className="text-body-sm text-on-surface-variant">The recipient has not added a UPI ID or QR code. Choose cash or bank transfer instead.</p>
                             )}
-                          </>
+                          </div>
                         )}
-                        {!isIOwe && (
-                          <span className="text-body-sm text-on-surface-variant">
-                            Waiting for payment
-                          </span>
+                        <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+                          <Input
+                            label="Amount"
+                            type="number"
+                            min="0.01"
+                            max={remaining}
+                            step="0.01"
+                            required
+                            value={paymentAmount}
+                            onChange={(e) => setPaymentAmount(e.target.value)}
+                          />
+                          <Input
+                            label={paymentMethod === 'bank_transfer' ? 'Bank reference / UTR (optional)' : 'Reference (optional)'}
+                            maxLength={200}
+                            value={paymentReference}
+                            onChange={(e) => setPaymentReference(e.target.value)}
+                          />
+                        </div>
+                        <p className="text-body-xs text-on-surface-variant">
+                          Reporting does not complete the settlement. The recipient confirms receipt before the balance is cleared.
+                        </p>
+                        <div className="flex flex-wrap gap-gutter-sm">
+                          <Button type="submit">I’ve paid — report payment</Button>
+                          <Button type="button" variant="ghost" onClick={() => setReportingId(null)}>Cancel</Button>
+                        </div>
+                      </form>
+                    )}
+
+                    {awaitingPayments.map((payment) => (
+                      <div key={payment.id} className="mt-gutter-md flex flex-col gap-gutter-sm rounded-lg bg-warning-container/10 p-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <p className="text-body-sm font-medium text-on-surface">
+                            {formatCurrency(Number(payment.amount))} · {payment.method.replace('_', ' ')} · awaiting confirmation
+                          </p>
+                          {payment.reference && <p className="text-body-xs text-on-surface-variant">Reference: {payment.reference}</p>}
+                        </div>
+                        {isOwedToMe ? (
+                          <div className="flex flex-wrap gap-gutter-sm">
+                            <Button size="sm" onClick={() => handlePaymentDecision(payment.id, 'confirm')} loading={busyPaymentId === payment.id} leftIcon={<CheckCircle className="h-4 w-4" />}>
+                              Confirm received
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => handlePaymentDecision(payment.id, 'reject')} disabled={busyPaymentId === payment.id} leftIcon={<XCircle className="h-4 w-4" />}>
+                              Reject
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-body-xs text-on-surface-variant">Waiting for {settlement.toMember?.name || 'recipient'} to confirm</span>
                         )}
                       </div>
-                    </div>
+                    ))}
+
+                    {!isIOwe && !isOwedToMe && (
+                      <div className="mt-gutter-sm flex items-center gap-gutter-sm text-body-sm text-on-surface-variant">
+                        <AlertCircle className="h-4 w-4" /> This settlement is between other group members.
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -247,7 +423,6 @@ export const SettlementPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Completed Settlements */}
       {completedSettlements.length > 0 && (
         <Card>
           <CardHeader>
@@ -259,32 +434,20 @@ export const SettlementPage: React.FC = () => {
           <CardContent>
             <div className="space-y-gutter-sm">
               {completedSettlements.slice(0, 10).map((settlement) => {
-                const isOwedToMe = settlement.toMemberName === user?.name;
-                const isIOwe = settlement.fromMemberName === user?.name;
-                const otherParty = isOwedToMe ? settlement.fromMemberName : settlement.toMemberName;
-
+                const isIOwe = settlement.fromMember?.userId === user?.id;
+                const otherParty = isIOwe ? settlement.toMember : settlement.fromMember;
                 return (
-                  <div
-                    key={settlement.id}
-                    className="flex flex-col items-start gap-gutter-xs p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
-                  >
+                  <div key={settlement.id} className="flex flex-col items-start gap-gutter-xs p-gutter-sm sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-gutter-md min-w-0">
-                      <div className="w-2 h-2 rounded-full bg-success shrink-0" />
+                      <div className="h-2 w-2 rounded-full bg-success shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-body-md text-on-surface">
-                          {isIOwe ? 'You paid' : 'You received from'} {otherParty || 'someone'}
-                        </p>
+                        <p className="text-body-md text-on-surface">{isIOwe ? 'You paid' : 'You received from'} {otherParty?.name || 'a group member'}</p>
                         <p className="text-body-sm text-on-surface-variant truncate">
-                          {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
+                          {settlement.expense?.title || 'Expense'} · {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
                         </p>
                       </div>
                     </div>
-                    <div className="text-left sm:ml-gutter-md sm:text-right">
-                      <p className="text-body-md font-medium text-on-surface money tabular-nums text-success">
-                        {formatCurrency(settlement.amount)}
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant">Completed</p>
-                    </div>
+                    <p className="text-body-md font-medium text-success money tabular-nums">{formatCurrency(Number(settlement.amount))}</p>
                   </div>
                 );
               })}
@@ -293,58 +456,37 @@ export const SettlementPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Empty State */}
-      {pendingSettlements.length === 0 && completedSettlements.length === 0 && (
+      {!loadError && pendingSettlements.length === 0 && completedSettlements.length === 0 && (
         <Card>
           <CardContent className="py-gutter-xl text-center">
             <EmptyState
-              icon={<CreditCard className="h-5 w-5 text-on-surface-variant" />}
+              icon={<Banknote className="h-5 w-5 text-on-surface-variant" />}
               title="All settled up!"
-              description="No pending settlements. You're all square with your friends."
+              description="No settlements are open for this group."
             />
           </CardContent>
         </Card>
       )}
 
-      {/* Payment Instructions */}
       {pendingSettlements.length > 0 && (
         <Card variant="outlined">
-          <CardHeader>
-            <span className="text-title-md font-title text-on-surface">How to Pay</span>
-          </CardHeader>
+          <CardHeader><span className="text-title-md font-title text-on-surface">Payment methods</span></CardHeader>
           <CardContent className="space-y-gutter-md">
             <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                <ExternalLink className="h-5 w-5 text-on-accent-tint" />
-              </div>
-              <div>
-                <p className="text-label-md font-label text-on-surface">Use UPI Apps</p>
-                <p className="text-body-sm text-on-surface-variant">
-                  Copy the UPI link and open in GPay, PhonePe, Paytm, or any UPI app to pay instantly.
-                </p>
-              </div>
+              <Smartphone className="h-5 w-5 text-on-surface-variant shrink-0" />
+              <p className="text-body-sm text-on-surface-variant">Pay with UPI using the recipient’s saved ID or QR code, then report the payment for confirmation.</p>
             </div>
             <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <div className="w-10 h-10 rounded-lg bg-success-container/20 flex items-center justify-center shrink-0">
-                <CheckCircle className="h-5 w-5 text-success" />
-              </div>
-              <div>
-                <p className="text-label-md font-label text-on-surface">Mark as Paid</p>
-                <p className="text-body-sm text-on-surface-variant">
-                  After paying, click "Mark Paid" so the other person knows. They'll get a notification.
-                </p>
-              </div>
+              <Banknote className="h-5 w-5 text-on-surface-variant shrink-0" />
+              <p className="text-body-sm text-on-surface-variant">Cash and bank transfers can also be reported. The recipient confirms only after receiving the payment.</p>
             </div>
             <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <div className="w-10 h-10 rounded-lg bg-warning-container/20 flex items-center justify-center shrink-0">
-                <AlertCircle className="h-5 w-5 text-warning" />
-              </div>
-              <div>
-                <p className="text-label-md font-label text-on-surface">Manual Settlement</p>
-                <p className="text-body-sm text-on-surface-variant">
-                  Cash, bank transfer, or any other method works too. Just mark it paid when done.
-                </p>
-              </div>
+              <QrCode className="h-5 w-5 text-on-surface-variant shrink-0" />
+              <p className="text-body-sm text-on-surface-variant">Add your UPI ID and QR code under Profile → Payment Details to receive payments.</p>
+            </div>
+            <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
+              <ExternalLink className="h-5 w-5 text-on-surface-variant shrink-0" />
+              <p className="text-body-sm text-on-surface-variant">SubTrack records reports and confirmations; it does not process or verify money transfers automatically.</p>
             </div>
           </CardContent>
         </Card>
