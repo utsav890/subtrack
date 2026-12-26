@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema, ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { ApiError } from '../utils/errors';
 
 function toCamelCase(str: string): string {
@@ -17,11 +17,11 @@ function keysToCamelCase(obj: unknown): unknown {
   return result;
 }
 
-function preprocessSnakeCase<T>(schema: ZodSchema<T>) {
-  return schema.transform((data) => keysToCamelCase(data as Record<string, unknown>)) as ZodSchema<T>;
+function preprocessSnakeCase<T>(schema: z.ZodType<T>) {
+  return schema.transform((data) => keysToCamelCase(data as Record<string, unknown>)) as z.ZodType<T>;
 }
 
-export function validate(schema: ZodSchema) {
+export function validate(schema: z.ZodType) {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
       // Convert snake_case to camelCase for body, query, params
@@ -33,14 +33,14 @@ export function validate(schema: ZodSchema) {
         body: transformedBody,
         query: transformedQuery,
         params: transformedParams,
-      });
-      req.body = parsed.body;
-      req.query = parsed.query;
-      req.params = parsed.params;
+      }) as Partial<Pick<Request, 'body' | 'query' | 'params'>>;
+      if (parsed.body !== undefined) req.body = parsed.body;
+      if (parsed.query !== undefined) req.query = parsed.query;
+      if (parsed.params !== undefined) req.params = parsed.params;
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const messages = error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
+        const messages = error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
         return next(new ApiError(`Validation failed: ${messages}`, 400));
       }
       next(error);

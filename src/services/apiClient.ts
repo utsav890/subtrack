@@ -27,13 +27,14 @@ function createApiError(message: string, statusCode: number = 500, code?: string
 }
 
 function normalizeUser(user: User): User {
+  const themePreference = String(user.themePreference).toLowerCase() === 'dark' ? 'dark' : 'light';
   switch (String(user.role).toUpperCase()) {
     case 'SUPER_ADMIN':
-      return { ...user, role: 'super_admin' };
+      return { ...user, role: 'super_admin', themePreference };
     case 'ADMIN':
-      return { ...user, role: 'admin' };
+      return { ...user, role: 'admin', themePreference };
     case 'MEMBER':
-      return { ...user, role: 'member' };
+      return { ...user, role: 'member', themePreference };
     default:
       throw new Error(`Unsupported user role: ${String(user.role)}`);
   }
@@ -97,6 +98,36 @@ const realApiClient = {
 
   async logout() {
     return fetchApi('/auth/logout', { method: 'POST' });
+  },
+
+  async requestPasswordReset(email: string) {
+    return fetchApi<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async resetPassword(data: { token: string; password: string }) {
+    return fetchApi<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async updateProfile(data: {
+    name?: string;
+    avatarUrl?: string;
+    themePreference?: User['themePreference'];
+  }) {
+    const body = {
+      ...data,
+      ...(data.themePreference ? { themePreference: data.themePreference.toUpperCase() } : {}),
+    };
+    const result = await fetchApi<{ user: User }>('/users/me/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+    return { ...result, user: normalizeUser(result.user) };
   },
 
   async refreshSession() {

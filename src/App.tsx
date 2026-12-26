@@ -16,6 +16,12 @@ import { AppShell } from './components/layout/AppShell';
 const LoginPage = lazy(() =>
   import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import('./features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
 const RegisterPage = lazy(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
@@ -146,10 +152,13 @@ const AppRoutes: React.FC = () => {
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
   const isMemberRoute = location.pathname.startsWith('/member/');
+  const isAuthenticatedRoute =
+    location.pathname.startsWith('/member/') || location.pathname.startsWith('/admin/');
+  const { user, isAuthenticated } = useAuth();
 
   useLayoutEffect(() => {
-    if (isMemberRoute) {
-      document.documentElement.dataset.theme = 'member-dark';
+    if (isAuthenticatedRoute && isAuthenticated && user?.themePreference === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
     } else {
       delete document.documentElement.dataset.theme;
     }
@@ -157,7 +166,7 @@ const AppRoutes: React.FC = () => {
     return () => {
       delete document.documentElement.dataset.theme;
     };
-  }, [isMemberRoute]);
+  }, [isAuthenticated, isAuthenticatedRoute, user?.themePreference]);
 
   return (
     <>
@@ -175,6 +184,8 @@ const AppRoutes: React.FC = () => {
           {/* Public Auth routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
 
           {/* Protected App routes */}
           <Route

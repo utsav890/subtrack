@@ -15,6 +15,11 @@ enum UserRole {
   MEMBER
 }
 
+enum ThemePreference {
+  LIGHT
+  DARK
+}
+
 enum GroupRole {
   ADMIN
   MEMBER
@@ -78,6 +83,8 @@ model User {
   role          UserRole  @default(MEMBER)
   avatarUrl     String?
   emailVerified Boolean   @default(false)
+  tokenVersion  Int       @default(0)
+  themePreference ThemePreference @default(LIGHT)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -90,9 +97,23 @@ model User {
   activities        Activity[]         @relation("ActivityActor")
   paymentProfile    PaymentProfile?
   uploadedFiles     UploadedFile[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([email])
   @@index([role])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
 
 model Group {

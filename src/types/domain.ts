@@ -1,4 +1,5 @@
 export type UserRole = 'super_admin' | 'admin' | 'member';
+export type ThemePreference = 'light' | 'dark';
 export type GroupRole = 'admin' | 'member';
 export type MemberStatus = 'active' | 'invited' | 'inactive';
 export type SplitMethod = 'equal' | 'custom';
@@ -19,6 +20,7 @@ export interface User {
   name: string;
   avatar?: string;
   role: UserRole;
+  themePreference: ThemePreference;
   createdAt: string;
   updatedAt: string;
 }

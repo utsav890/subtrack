@@ -137,7 +137,7 @@
   --transition-surface-exit: 150ms;
 }
 
-:root[data-theme='member-dark'] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --color-accent: #C9F36A;
   --color-on-accent: #171923;
@@ -173,7 +173,7 @@
   --color-text-on-surface-container-high: #D0D2D9;
 }
 
-html[data-theme='member-dark'] :focus-visible {
+html[data-theme='dark'] :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -328,9 +328,9 @@ html[data-theme='member-dark'] :focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme='member-dark'] *,
-  html[data-theme='member-dark'] *::before,
-  html[data-theme='member-dark'] *::after {
+  html[data-theme='dark'] *,
+  html[data-theme='dark'] *::before,
+  html[data-theme='dark'] *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;

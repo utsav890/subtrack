@@ -7,6 +7,7 @@ export interface JWTPayload {
   userId: string;
   email: string;
   role: string;
+  tokenVersion?: number;
   iat?: number;
   exp?: number;
 }
@@ -21,11 +22,25 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, name: true, role: true, avatarUrl: true, emailVerified: true, createdAt: true, updatedAt: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        avatarUrl: true,
+        emailVerified: true,
+        tokenVersion: true,
+        themePreference: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
+    }
+    if ((decoded.tokenVersion ?? 0) !== user.tokenVersion) {
+      return res.status(401).json({ error: 'Session expired' });
     }
 
     req.user = user as any;

@@ -6,6 +6,7 @@ import {
   type ApiUser,
   type ApiGroup,
 } from '../services/apiClient';
+import type { ThemePreference } from '../types/domain';
 
 interface AuthContextValue {
   user: ApiUser | null;
@@ -21,6 +22,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<{ user: ApiUser; groups: ApiGroup[] }>;
   register: (email: string, password: string, displayName: string) => Promise<{ user: ApiUser; groups: ApiGroup[] }>;
   logout: () => Promise<void>;
+  updateThemePreference: (preference: ThemePreference) => Promise<void>;
   refreshGroups: () => Promise<ApiGroup[]>;
   updateCurrentUser: (next: ApiUser) => void;
 }
@@ -120,6 +122,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedGroupId(null);
   }, []);
 
+  const updateThemePreference = useCallback(async (preference: ThemePreference) => {
+    if (!user) throw new Error('Not authenticated');
+    const previousPreference = user.themePreference;
+    setUser((current) => current && { ...current, themePreference: preference });
+    try {
+      const result = await apiClient.updateProfile({ themePreference: preference });
+      setUser((current) =>
+        current?.id === user.id
+          ? { ...current, themePreference: result.user.themePreference }
+          : current
+      );
+    } catch (error) {
+      setUser((current) =>
+        current?.id === user.id ? { ...current, themePreference: previousPreference } : current
+      );
+      throw error;
+    }
+  }, [user]);
+
   const selectedGroup = (groups ?? []).find((g) => g.id === selectedGroupId) ?? (groups ?? [])[0] ?? null;
 
   const refreshUnreadCount = useCallback(async () => {
@@ -155,6 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
+        updateThemePreference,
         refreshGroups,
         updateCurrentUser: setUser,
       }}

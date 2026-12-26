@@ -6,7 +6,8 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
-import { Settings, LogOut, Bell, Shield } from 'lucide-react';
+import { StateBanner } from '../../components/ui/StateBanner';
+import { Settings, LogOut, Bell, Shield, Sun } from 'lucide-react';
 
 interface UserProfile {
   id: string;
@@ -19,12 +20,14 @@ interface UserProfile {
 }
 
 export const MemberProfilePage: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateThemePreference } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [savingTheme, setSavingTheme] = useState(false);
+  const [themeError, setThemeError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -64,6 +67,18 @@ export const MemberProfilePage: React.FC = () => {
     await logout();
   };
 
+  const handleThemeChange = async (preference: 'light' | 'dark') => {
+    setSavingTheme(true);
+    setThemeError(null);
+    try {
+      await updateThemePreference(preference);
+    } catch (err) {
+      setThemeError(err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setSavingTheme(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-4xl mx-auto p-6">
@@ -92,7 +107,7 @@ export const MemberProfilePage: React.FC = () => {
                   className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
                     profile?.role === 'super_admin'
                       ? 'bg-accent-tint text-on-accent-tint'
-                      : 'bg-surface-container-high text-on-surface-variant'
+                      : 'bg-surface-container-high text-on-surface'
                   }`}
                 >
                   {profile?.role === 'super_admin' ? 'Super Admin' : 'Member'}
@@ -160,6 +175,45 @@ export const MemberProfilePage: React.FC = () => {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <Sun className="h-5 w-5 text-on-surface-variant" />
+            <span className="text-title-md font-title text-on-surface">Appearance</span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-gutter-md">
+          <fieldset disabled={savingTheme} aria-describedby={themeError ? 'theme-preference-error' : undefined}>
+            <legend className="text-body-sm text-on-surface-variant mb-gutter-sm">
+              Choose your theme
+            </legend>
+            <div className="flex flex-col gap-gutter-sm sm:flex-row">
+              {(['light', 'dark'] as const).map((preference) => (
+                <label
+                  key={preference}
+                  className="flex flex-1 items-center gap-gutter-sm rounded-lg border border-outline-variant p-gutter-md cursor-pointer"
+                >
+                  <input
+                    type="radio"
+                    name="themePreference"
+                    value={preference}
+                    checked={user?.themePreference === preference}
+                    onChange={() => handleThemeChange(preference)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span className="text-body-md text-on-surface capitalize">{preference}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {themeError && (
+            <div id="theme-preference-error">
+              <StateBanner variant="error" title="Theme preference not saved" description={themeError} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Preferences */}
       <Card>
         <CardHeader>
@@ -197,14 +251,14 @@ export const MemberProfilePage: React.FC = () => {
       <Card variant="outlined">
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Shield className="h-5 w-5 text-danger" />
-            <span className="text-title-md font-title text-danger">Danger Zone</span>
+            <Shield className="h-5 w-5 text-text-danger" />
+            <span className="text-title-md font-title text-text-danger">Danger Zone</span>
           </div>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between p-gutter-md bg-danger-container/10 rounded-lg">
             <div>
-              <p className="text-body-md font-medium text-danger">Delete Account</p>
+              <p className="text-body-md font-medium text-text-danger">Delete Account</p>
               <p className="text-body-sm text-on-surface-variant">
                 Permanently delete your account and all data. This cannot be undone.
               </p>

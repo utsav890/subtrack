@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
@@ -6,10 +7,19 @@ import { prisma } from '../config/prisma';
 import { config } from '../config/env';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
-import { ApiError } from '../utils/errors';
+import { ApiError, asyncHandler } from '../utils/errors';
 import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
 import { validate } from '../middleware/validation';
+import {
+  sendPasswordResetEmail,
+  verifyPasswordResetEmailTransport,
+} from '../services/passwordResetEmail';
+import {
+  createPasswordResetToken,
+  hashPasswordResetToken,
+  isPasswordResetTokenActive,
+} from '../services/passwordResetToken';
 
 const router = Router();
 
@@ -27,6 +37,46 @@ const loginSchema = z.object({
     password: z.string().min(1),
   }),
 });
+
+const forgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email().max(254).transform((email) => email.trim().toLowerCase()),
+  }),
+});
+
+const resetPasswordSchema = z.object({
+  body: z.object({
+    token: z.string().length(43).regex(/^[A-Za-z0-9_-]+$/),
+    password: z.string().min(8).max(128),
+  }),
+});
+
+const passwordResetRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Please try again later.' },
+});
+
+const passwordResetSubmitLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many reset attempts. Please try again later.' },
+});
+
+const resetRequestMessage = 'If an account exists for that email, reset instructions will be sent.';
+const resetServiceUnavailableMessage = 'Password reset is temporarily unavailable. Please try again later.';
+
+function logPasswordResetMailError(error: unknown) {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : 'UNKNOWN';
+  console.error('Password reset email delivery failed', { code });
+}
 
 function setTokenCookie(res: Response, token: string) {
   res.cookie('access_token', token, {
@@ -47,10 +97,17 @@ function clearTokenCookie(res: Response) {
   });
 }
 
-function generateToken(user: { id: string; email: string; role: string }): string {
-  return jwt.sign({ userId: user.id, email: user.email, role: user.role }, config.jwtSecret, {
-    expiresIn: '7d',
-  });
+function generateToken(user: { id: string; email: string; role: string; tokenVersion?: number }): string {
+  return jwt.sign(
+    {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tokenVersion: user.tokenVersion ?? 0,
+    },
+    config.jwtSecret,
+    { expiresIn: '7d' }
+  );
 }
 
 // POST /auth/register
@@ -74,7 +131,14 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
         role,
         emailVerified: true,
       },
-      select: { id: true, email: true, name: true, role: true, avatarUrl: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        avatarUrl: true,
+        themePreference: true,
+      },
     });
 
     await prisma.paymentProfile.create({ data: { userId: user.id } });
@@ -141,6 +205,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
         name: user.name,
         role: user.role,
         avatarUrl: user.avatarUrl,
+        themePreference: user.themePreference,
       },
       groups,
     });
@@ -173,17 +238,42 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
     const token = req.cookies?.access_token;
     if (!token) throw ApiError.unauthorized('No token provided');
 
-    const decoded = jwt.verify(token, config.jwtSecret) as { userId: string; email: string; role: string };
+    const decoded = jwt.verify(token, config.jwtSecret) as {
+      userId: string;
+      email: string;
+      role: string;
+      tokenVersion?: number;
+    };
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, name: true, role: true, avatarUrl: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        avatarUrl: true,
+        tokenVersion: true,
+        themePreference: true,
+      },
     });
     if (!user) throw ApiError.unauthorized('User not found');
+    if ((decoded.tokenVersion ?? 0) !== user.tokenVersion) {
+      throw ApiError.unauthorized('Session expired');
+    }
 
     const newToken = generateToken(user);
     setTokenCookie(res, newToken);
 
-    res.json({ user });
+    res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        avatarUrl: user.avatarUrl,
+        themePreference: user.themePreference,
+      },
+    });
   } catch (error) {
     console.error('Refresh error:', error);
     res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: 'lax', path: '/' });
@@ -209,6 +299,7 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
         name: req.user!.name,
         role: req.user!.role,
         avatarUrl: req.user!.avatarUrl,
+        themePreference: req.user!.themePreference,
       },
       groups,
     });
@@ -219,27 +310,92 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
 });
 
 // POST /auth/forgot-password
-router.post('/forgot-password', async (req: Request, res: Response) => {
-  try {
-    const { email } = req.body;
-    // In production: send reset email with token
-    res.json({ message: 'If the email exists, a reset link has been sent' });
-  } catch (error) {
-    console.error('Forgot password error:', error);
-    res.status(500).json({ error: 'Failed to process request' });
-  }
-});
+router.post(
+  '/forgot-password',
+  passwordResetRequestLimiter,
+  validate(forgotPasswordSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      await verifyPasswordResetEmailTransport();
+    } catch (error) {
+      logPasswordResetMailError(error);
+      throw new ApiError(resetServiceUnavailableMessage, 503, 'SERVICE_UNAVAILABLE');
+    }
+
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: req.body.email, mode: 'insensitive' } },
+      select: { id: true, email: true },
+    });
+
+    if (!user) {
+      return res.status(202).json({ message: resetRequestMessage });
+    }
+
+    const { token, tokenHash } = createPasswordResetToken();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    const resetToken = await prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.deleteMany({
+        where: { userId: user.id, usedAt: null },
+      });
+      return tx.passwordResetToken.create({
+        data: { userId: user.id, tokenHash, expiresAt },
+        select: { id: true },
+      });
+    });
+
+    const resetUrl = new URL('/reset-password', config.frontendUrl);
+    resetUrl.hash = new URLSearchParams({ token }).toString();
+
+    try {
+      await sendPasswordResetEmail(user.email, resetUrl.toString());
+    } catch (error) {
+      logPasswordResetMailError(error);
+      await prisma.passwordResetToken.deleteMany({ where: { id: resetToken.id } });
+      throw new ApiError(resetServiceUnavailableMessage, 503, 'SERVICE_UNAVAILABLE');
+    }
+
+    return res.status(202).json({ message: resetRequestMessage });
+  })
+);
 
 // POST /auth/reset-password
-router.post('/reset-password', async (req: Request, res: Response) => {
-  try {
-    const { token, password } = req.body;
-    // In production: verify token and update password
-    res.json({ message: 'Password reset successful' });
-  } catch (error) {
-    console.error('Reset password error:', error);
-    res.status(500).json({ error: 'Failed to reset password' });
-  }
-});
+router.post(
+  '/reset-password',
+  passwordResetSubmitLimiter,
+  validate(resetPasswordSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tokenHash = hashPasswordResetToken(req.body.token);
+    const now = new Date();
+    const resetToken = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      select: { id: true, userId: true, expiresAt: true, usedAt: true },
+    });
+
+    if (!resetToken || !isPasswordResetTokenActive(resetToken, now)) {
+      throw ApiError.badRequest('Reset link is invalid or expired. Request a new reset link.');
+    }
+
+    const passwordHash = await bcrypt.hash(req.body.password, 12);
+    await prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: { id: resetToken.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        throw ApiError.badRequest('Reset link is invalid or expired. Request a new reset link.');
+      }
+
+      await tx.user.update({
+        where: { id: resetToken.userId },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
+      });
+      await tx.passwordResetToken.deleteMany({
+        where: { userId: resetToken.userId, id: { not: resetToken.id } },
+      });
+    });
+
+    return res.json({ message: 'Password reset successful' });
+  })
+);
 
 export default router;

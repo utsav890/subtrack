@@ -51,6 +51,7 @@ export const mockApiClient = {
       email: data.email,
       name: data.display_name,
       role: 'member',
+      themePreference: 'light',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -63,6 +64,29 @@ export const mockApiClient = {
   async logout() {
     currentUser = null;
     return { success: true };
+  },
+
+  async requestPasswordReset(_email: string) {
+    return { message: 'If an account exists for that email, reset instructions will be sent.' };
+  },
+
+  async resetPassword(_data: { token: string; password: string }) {
+    return { message: 'Password reset successful' };
+  },
+
+  async updateProfile(data: {
+    name?: string;
+    avatarUrl?: string;
+    themePreference?: User['themePreference'];
+  }) {
+    const user = requireUser();
+    const next = clone(db);
+    const updatedUser = next.users.find((item) => item.id === user.id);
+    if (!updatedUser) throw new Error('User not found');
+    Object.assign(updatedUser, data, { updatedAt: new Date().toISOString() });
+    db = next;
+    currentUser = updatedUser;
+    return { user: updatedUser };
   },
 
   async refreshSession() {

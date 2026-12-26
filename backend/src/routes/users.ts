@@ -23,6 +23,7 @@ const updateProfileSchema = z.object({
   body: z.object({
     name: z.string().min(1).max(100).optional(),
     avatarUrl: z.string().url().optional(),
+    themePreference: z.enum(['LIGHT', 'DARK']).optional(),
   }),
 });
 
@@ -45,6 +46,7 @@ router.get('/me/profile', authenticate, asyncHandler(async (req: Request, res: R
       name: true,
       role: true,
       avatarUrl: true,
+      themePreference: true,
       emailVerified: true,
       createdAt: true,
       paymentProfile: true,
@@ -67,12 +69,19 @@ router.get('/me/profile', authenticate, asyncHandler(async (req: Request, res: R
 }));
 
 router.patch('/me/profile', authenticate, validate(updateProfileSchema), asyncHandler(async (req: Request, res: Response) => {
-  const { name, avatarUrl } = req.body;
+  const { name, avatarUrl, themePreference } = req.body;
 
   const user = await prisma.user.update({
     where: { id: req.user!.id },
-    data: { name, avatarUrl },
-    select: { id: true, email: true, name: true, role: true, avatarUrl: true },
+    data: { name, avatarUrl, themePreference },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      avatarUrl: true,
+      themePreference: true,
+    },
   });
 
   await logActivity({

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../ui/Button';
@@ -15,8 +16,25 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   sidebarCollapsed,
   onToggleCollapse,
 }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateThemePreference } = useAuth();
   const { showToast } = useToast();
+  const [savingTheme, setSavingTheme] = useState(false);
+
+  const handleToggleTheme = async () => {
+    if (!user || savingTheme) return;
+    setSavingTheme(true);
+    try {
+      await updateThemePreference(user.themePreference === 'dark' ? 'light' : 'dark');
+    } catch (error) {
+      showToast({
+        variant: 'error',
+        title: 'Theme preference not saved',
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setSavingTheme(false);
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -48,6 +66,23 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-gutter-sm shrink-0">
+        {user && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleToggleTheme}
+            disabled={savingTheme}
+            aria-label={`Switch to ${user.themePreference === 'dark' ? 'light' : 'dark'} theme`}
+            aria-pressed={user.themePreference === 'dark'}
+            title={`Switch to ${user.themePreference === 'dark' ? 'light' : 'dark'} theme`}
+          >
+            {user.themePreference === 'dark' ? (
+              <Sun className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-5 w-5" aria-hidden="true" />
+            )}
+          </Button>
+        )}
         {user && (
           <div className="flex items-center gap-gutter-sm">
             <Avatar name={user.name} size="sm" />
