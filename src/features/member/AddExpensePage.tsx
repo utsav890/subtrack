@@ -64,7 +64,11 @@ export const AddExpensePage: React.FC = () => {
         // Set current user as default payer
         const currentMember = memberList.find((m: { userId: string }) => m.userId === user?.id);
         if (currentMember) {
-          setFormData((prev) => ({ ...prev, paidBy: currentMember.id, participants: [currentMember.id] }));
+          setFormData((prev) => ({
+            ...prev,
+            paidBy: currentMember.id,
+            participants: memberList.map((member) => member.id),
+          }));
         }
       } catch (err) {
         // Error handled by empty state
@@ -74,14 +78,6 @@ export const AddExpensePage: React.FC = () => {
     };
     fetchMembers();
   }, [groupId, user]);
-
-  useEffect(() => {
-    // Initialize participants with all members by default
-    if (members.length > 0 && formData.participants.length === 0) {
-      const allMemberIds = members.map((m) => m.id);
-      setFormData((prev) => ({ ...prev, participants: allMemberIds }));
-    }
-  }, [members, formData.participants.length]);
 
   // Calculate shares
   const getShares = () => {
@@ -131,7 +127,12 @@ export const AddExpensePage: React.FC = () => {
       });
       navigate(`/member/groups/${groupId}`);
     } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to create expense' });
+      const message = err instanceof Error ? err.message : 'Failed to create expense';
+      showToast({
+        variant: 'error',
+        title: 'Failed to create expense',
+        description: message,
+      });
     } finally {
       setSubmitting(false);
     }

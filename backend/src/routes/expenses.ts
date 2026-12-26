@@ -12,16 +12,24 @@ import { recalculateExpenseSettlements } from '../services/balance';
 
 const router = Router();
 
+const expenseCategorySchema = z.string()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.enum(['FOOD', 'TRANSPORT', 'ENTERTAINMENT', 'SHOPPING', 'BILLS', 'TRAVEL', 'HEALTH', 'OTHER']));
+
+const splitMethodSchema = z.string()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.enum(['EQUAL', 'CUSTOM']));
+
 const createExpenseSchema = z.object({
   body: z.object({
     groupId: z.string(),
     title: z.string().min(1).max(200),
     amount: z.number().positive().or(z.string().regex(/^\d+(\.\d{1,2})?$/)),
-    category: z.enum(['FOOD', 'TRANSPORT', 'ENTERTAINMENT', 'SHOPPING', 'BILLS', 'TRAVEL', 'HEALTH', 'OTHER']),
+    category: expenseCategorySchema,
     date: z.string().datetime(),
     paidBy: z.string(),
     participants: z.array(z.string()).min(1),
-    splitMethod: z.enum(['EQUAL', 'CUSTOM']),
+    splitMethod: splitMethodSchema,
     customShares: z.record(z.string(), z.number().positive().or(z.string().regex(/^\d+(\.\d{1,2})?$/))).optional(),
     description: z.string().max(1000).optional(),
   }),
@@ -31,11 +39,11 @@ const updateExpenseSchema = z.object({
   body: z.object({
     title: z.string().min(1).max(200).optional(),
     amount: z.number().positive().or(z.string().regex(/^\d+(\.\d{1,2})?$/)).optional(),
-    category: z.enum(['FOOD', 'TRANSPORT', 'ENTERTAINMENT', 'SHOPPING', 'BILLS', 'TRAVEL', 'HEALTH', 'OTHER']).optional(),
+    category: expenseCategorySchema.optional(),
     date: z.string().datetime().optional(),
     paidBy: z.string().optional(),
     participants: z.array(z.string()).min(1).optional(),
-    splitMethod: z.enum(['EQUAL', 'CUSTOM']).optional(),
+    splitMethod: splitMethodSchema.optional(),
     customShares: z.record(z.string(), z.number().positive().or(z.string().regex(/^\d+(\.\d{1,2})?$/))).optional(),
     description: z.string().max(1000).optional(),
   }),
