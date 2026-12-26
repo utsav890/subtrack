@@ -10,7 +10,9 @@ import type {
   User,
 } from '../types/domain';
 
-const API_BASE = import.meta.env.VITE_API_BASE || '';
+const API_BASE = import.meta.env.VITE_API_BASE
+  || import.meta.env.VITE_API_BASE_URL
+  || '';
 
 import { mockApiClient } from './mockClient';
 

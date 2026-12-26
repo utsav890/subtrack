@@ -6,7 +6,9 @@ export const config = {
   // Server
   port: parseInt(process.env.PORT || '3001', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  frontendUrl: process.env.FRONTEND_URL
+    || process.env.CORS_ORIGINS?.split(',')[0]?.trim()
+    || 'http://localhost:5173',
 
   // Database
   databaseUrl: process.env.DATABASE_URL!,

@@ -17,6 +17,8 @@ import adminRoutes from './routes/admin';
 
 const app = express();
 
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },

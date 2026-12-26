@@ -133,61 +133,26 @@ backend\.venv\Scripts\pip-audit.exe -r backend\requirements.txt
 
 ---
 
-## Free Demo Deployment (Vercel + Render Free + Neon + Upstash)
+## Deployment
 
-> **Hobby/Demo Notice:** This free-tier stack is intended strictly for demonstration and personal testing. **Upgrade to paid, durable infrastructure (always-on backend, managed worker/scheduler, automated backups, and dedicated database tiers) before relying on SubTrack for important financial records.**
+The repository deploys the React/Vite frontend on Vercel and the Express/Prisma backend on Render.
 
-### Architecture & Free-Tier Behavior
-- **Frontend (Vercel):** Hosts the React/Vite SPA and proxies API paths (`/health`, `/auth/*`, `/groups/*`, and `POST /invitations/accept`) same-origin to Render via `vercel.json`. The frontend uses relative API URLs in production so `HttpOnly; Secure; SameSite=Lax; Path=/auth` cookies work seamlessly without third-party cookie issues.
-- **Backend (Render Free Web Service):** Hosts FastAPI only (`render.yaml`). **Sleeps after 15 minutes of inactivity**; the first request after idle incurs a **30–60 second cold-start delay**.
-- **PostgreSQL (Neon Free):** Persistent managed PostgreSQL (`DATABASE_URL`).
-- **Redis (Upstash Free):** TLS Redis (`REDIS_URL` with `rediss://...`) for multi-worker auth rate limiting.
-- **Scheduled Reminders Disabled:** `DEPLOYMENT_PROFILE=free_demo` and `ENABLE_SCHEDULED_REMINDERS=false` disable Celery Worker and Celery Beat on Render Free. Manual in-app reminders (`Send reminder`) and in-app notifications continue working normally.
+### Render
 
-### Step-by-Step Setup
+Render reads `render.yaml` from the repository. Set these variables in the Render dashboard:
 
-1. **Create Neon PostgreSQL Database**
-   - Create a free project in Neon and copy the pooled or direct PostgreSQL connection string.
-   - Format for SQLAlchemy + psycopg: `postgresql+psycopg://<user>:<password>@<host>/<db>?sslmode=require`.
+- `DATABASE_URL`: managed PostgreSQL connection string
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`: Supabase project credentials
+- `SUPABASE_STORAGE_BUCKET`: storage bucket name (defaults to `subtrack-files`)
+- `JWT_SECRET`: a strong random production secret
+- `JWT_EXPIRES_IN`: token lifetime (defaults to `7d`)
+- `FRONTEND_URL`: exact Vercel frontend origin
+- `NODE_ENV=production`
 
-2. **Create Upstash Redis Database**
-   - Create a free Redis database in Upstash and copy the **TLS** connection URL (`rediss://default:<password>@<host>:<port>`).
+The backend build runs `prisma generate` and `npm run build`. Startup runs `prisma db push` before starting Express.
 
-3. **Create Render Free Web Service**
-   - Connect your repository in Render (uses `render.yaml` with `rootDir: backend`, `buildCommand: pip install -r requirements.txt`, `startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `healthCheckPath: /health`).
-   - Set these environment variables in the **Render Dashboard** (see `.env.render.example` for all variable names; never commit secrets):
-     - `ENVIRONMENT=production`
-     - `DEPLOYMENT_PROFILE=free_demo`
-     - `ENABLE_SCHEDULED_REMINDERS=false`
-     - `DATABASE_URL` (from Neon)
-     - `REDIS_URL` (from Upstash `rediss://...`)
-     - `JWT_SECRET_KEY` (strong random secret, >= 32 characters)
-     - `CORS_ORIGINS` (exact Vercel production origin, e.g. `https://your-app.vercel.app`, never `*`)
+### Vercel
 
-4. **Run Alembic Migrations Safely**
-   - From a trusted local shell (or Render one-off shell) pointing `DATABASE_URL` at Neon:
-     ```bash
-     cd backend
-     alembic upgrade head
-     ```
-   - Verify `/health` on Render returns `{"status":"ok","scheduled_reminders_enabled":false}`.
+Import the repository with the Vite preset. Keep `VITE_API_BASE` and `VITE_API_BASE_URL` unset or empty when using the same-origin rewrites in `vercel.json`. Never add database, Supabase service-role, or JWT secrets to Vercel.
 
-5. **Create the First Administrator (Without Dev Seed Data)**
-   - **Never run `python -m app.seed` in production** (it is blocked when `ENVIRONMENT=production`).
-   - Open your deployed Vercel URL `/register` (or `POST /auth/register`) to register the first user, then create your first group via `/groups` (or UI). That user becomes `super_admin` of the new group.
-
-6. **Create & Deploy the Vercel Frontend**
-   - Update `vercel.json` rewrite destinations if your Render service hostname differs from `https://subtrack-api.onrender.com`.
-   - Import the repository in Vercel (Vite preset).
-   - Leave `VITE_API_BASE_URL` **unset** (or empty) so production uses relative same-origin proxy paths (see `.env.vercel.example`). **Never add `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET_KEY`, or payment secrets to Vercel.**
-   - Deploy to production, then confirm Render `CORS_ORIGINS` matches your exact Vercel `https://...` domain.
-
-7. **Post-Deploy Verification Checklist**
-   - Register/login -> verify `subtrack_refresh_token` cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/auth`.
-   - Refresh browser on a protected route (`/admin/overview`) -> verify session restores via `/auth/refresh`.
-   - Test unauthenticated redirect to `/login` and invitation link `/invitations/accept?token=...`.
-   - Test subscription creation, billing cycle generation, member manual-UPI submission, admin approval/rejection, CSV export (`/admin/reports`), and manual in-app reminder + member notification read state.
-
-8. **Rollback & Manual Database Export**
-   - **Rollback:** Use Vercel **Instant Rollback** for frontend regressions and Render **Rollback** to a previous deploy for backend regressions.
-   - **Database Backup / Export:** Export financial records anytime via `/admin/reports` CSV export in the UI, and take full PostgreSQL snapshots using `pg_dump "$DATABASE_URL" > subtrack_backup.sql` against Neon.
+Update the backend destination in `vercel.json` if the Render service hostname changes. After deployment, verify `/health` and login/refresh from the browser.
