@@ -10,6 +10,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { Plus } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { listItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 
 interface DashboardData {
   totalOwed: number;
@@ -177,15 +179,16 @@ export const MemberDashboardPage: React.FC = () => {
         </div>
 
         {data?.groups && data.groups.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+          <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
             {data.groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => (
-              <Link
-                key={group.id}
-                to={`/member/groups/${group.id}`}
-                className="block group"
-              >
-                <Card className="h-full transition-all duration-state-change hover:shadow-md hover:border-accent/30">
-                  <CardContent className="p-gutter-lg">
+              <motion.div key={group.id} variants={listItemVariants} className="block group">
+                <Link
+                  to={`/member/groups/${group.id}`}
+                  className="block"
+                >
+                  <HoverCard className="h-full">
+                    <Card className="h-full">
+                      <CardContent className="p-gutter-lg">
                     <div className="flex items-start justify-between gap-gutter-md mb-gutter-md">
                       <div className="flex-1 min-w-0">
                         <h3 className="text-title-md font-title text-on-surface truncate group-hover:text-primary">
@@ -267,9 +270,11 @@ export const MemberDashboardPage: React.FC = () => {
                     )}
                   </CardContent>
                 </Card>
+              </HoverCard>
               </Link>
+            </motion.div>
             ))}
-          </div>
+          </StaggerGroup>
         ) : (
           <Card>
             <CardContent className="py-gutter-xl text-center">

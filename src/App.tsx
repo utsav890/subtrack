@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { pageVariants } from './components/ui/Motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ToastProvider } from './context/ToastContext';
@@ -164,27 +166,36 @@ const AppRoutes: React.FC = () => {
             element={
               <ProtectedRoute>
                 <AppShell>
-                  <Routes>
-                    {/* Member routes */}
-                    <Route path="/member/home" element={<MemberDashboardPage />} />
-                    <Route path="/member/groups" element={<MemberGroupsPage />} />
-                    <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
-                    <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
-                    <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
-                    <Route path="/member/settlements" element={<SettlementPage />} />
-                    <Route path="/member/activity" element={<TransactionHistoryPage />} />
-                    <Route path="/member/profile" element={<MemberProfilePage />} />
+                  <motion.div
+                    key={useLocation().pathname}
+                    variants={pageVariants}
+                    initial="initial"
+                    animate="animate"
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className="min-w-0"
+                  >
+                    <Routes>
+                      {/* Member routes */}
+                      <Route path="/member/home" element={<MemberDashboardPage />} />
+                      <Route path="/member/groups" element={<MemberGroupsPage />} />
+                      <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
+                      <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
+                      <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
+                      <Route path="/member/settlements" element={<SettlementPage />} />
+                      <Route path="/member/activity" element={<TransactionHistoryPage />} />
+                      <Route path="/member/profile" element={<MemberProfilePage />} />
 
-                    {/* Admin routes */}
-                    <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
-                    <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
-                    <Route path="/admin/groups" element={<AdminRoute><AdminGroupsPage /></AdminRoute>} />
-                    <Route path="/admin/expenses" element={<AdminRoute><AdminExpensesPage /></AdminRoute>} />
-                    <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
+                      {/* Admin routes */}
+                      <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
+                      <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+                      <Route path="/admin/groups" element={<AdminRoute><AdminGroupsPage /></AdminRoute>} />
+                      <Route path="/admin/expenses" element={<AdminRoute><AdminExpensesPage /></AdminRoute>} />
+                      <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
 
-                    {/* Fallback */}
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
+                      {/* Fallback */}
+                      <Route path="*" element={<NotFoundPage />} />
+                    </Routes>
+                  </motion.div>
                 </AppShell>
               </ProtectedRoute>
             }

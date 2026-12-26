@@ -9,6 +9,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatRelativeDate } from '../../utils/format';
 import { Search, UserX, UserCheck, Shield } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 interface User {
   id: string;
@@ -23,6 +24,7 @@ interface User {
 
 export const AdminUsersPage: React.FC = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -37,8 +39,8 @@ export const AdminUsersPage: React.FC = () => {
           ...u,
           status: u.role === 'super_admin' ? 'active' : 'active',
         })));
-      } catch (err) {
-        setError('Failed to load users');
+      } catch {
+        // User list load failure is surfaced by the empty state below.
       } finally {
         setLoading(false);
       }
@@ -61,7 +63,7 @@ export const AdminUsersPage: React.FC = () => {
         prev.map((u) => (u.id === userId ? { ...u, status: 'inactive' } : u))
       );
     } catch (err) {
-      alert('Failed to suspend user');
+      showToast({ variant: 'error', title: 'Failed to suspend user' });
     } finally {
       setActionLoading(null);
     }
@@ -71,19 +73,18 @@ export const AdminUsersPage: React.FC = () => {
     setActionLoading(userId);
     try {
       await apiClient.adminActivateUser(userId);
+      showToast({ variant: 'success', title: 'User activated' });
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, status: 'active' } : u))
       );
     } catch (err) {
-      alert('Failed to activate user');
+      showToast({ variant: 'error', title: 'Failed to activate user' });
     } finally {
       setActionLoading(null);
     }
   };
 
-  function setError(message: string) {
-    alert(message);
-  }
+
 
   if (loading) {
     return (

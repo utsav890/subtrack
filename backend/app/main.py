@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.admin import router as admin_router
 from app.api.analytics import router as analytics_router
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
@@ -134,6 +135,7 @@ def health():
     }
 
 
+app.include_router(admin_router)
 app.include_router(auth_router)
 app.include_router(groups_router)
 app.include_router(subscriptions_router)

@@ -8,6 +8,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { CreditCard, CheckCircle, AlertCircle, ArrowRight, Copy, ExternalLink } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 interface Settlement {
   id: string;
@@ -28,6 +29,7 @@ interface Settlement {
 
 export const SettlementPage: React.FC = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -62,18 +64,18 @@ export const SettlementPage: React.FC = () => {
   const handleRecordPayment = async (settlement: Settlement) => {
     try {
       await apiClient.confirmPayment(settlement.id);
-      // Refresh
+      showToast({ variant: 'success', title: 'Payment recorded' });
       const dashboard = await apiClient.getDashboardData();
       setSettlements(dashboard.pendingSettlements);
     } catch (err) {
-      alert('Failed to record payment');
+      showToast({ variant: 'error', title: 'Failed to record payment' });
     }
   };
 
   const copyUPILink = (upiHandle: string, amount: number, note: string) => {
     const url = `upi://pay?pa=${upiHandle}&am=${amount}&tn=${encodeURIComponent(note)}`;
     navigator.clipboard.writeText(url);
-    alert('UPI link copied to clipboard!');
+    showToast({ variant: 'success', title: 'UPI link copied' });
   };
 
   if (loading) {

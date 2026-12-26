@@ -108,6 +108,15 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
   });
 }));
 
+router.get('/:groupId/members', authenticate, requireGroupMember(), asyncHandler(async (req: Request, res: Response) => {
+  const members = await prisma.groupMember.findMany({
+    where: { groupId: req.params.groupId, status: 'ACTIVE' },
+    select: { id: true, userId: true, name: true, email: true, avatarUrl: true, role: true, upiHandle: true, joinedAt: true },
+    orderBy: { joinedAt: 'asc' },
+  });
+  res.json({ members });
+}));
+
 router.post('/', authenticate, requireSuperAdmin, validate(createGroupSchema), asyncHandler(async (req: Request, res: Response) => {
   const { name, description, memberIds = [] } = req.body;
 

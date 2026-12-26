@@ -10,7 +10,11 @@ import type {
   User,
 } from '../types/domain';
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? 'http://localhost:3001' : '');
+const API_BASE = import.meta.env.VITE_API_BASE || '';
+
+import { mockApiClient } from './mockClient';
+
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
 function createApiError(message: string, statusCode: number = 500, code?: string): Error & { statusCode: number; code?: string } {
   const error = new Error(message) as Error & { statusCode: number; code?: string };
@@ -48,7 +52,7 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
   return response.json();
 }
 
-const apiClient = {
+const realApiClient = {
   // Auth
   async login(credentials: { email: string; password: string }) {
     return fetchApi<{ user: User; groups: Group[]; access_token: string }>('/auth/login', {
@@ -78,7 +82,8 @@ const apiClient = {
 
   // Groups
   async listGroups() {
-    return fetchApi<Group[]>('/groups');
+    const { groups } = await fetchApi<{ groups: Group[] }>('/groups');
+    return groups;
   },
 
   async getGroup(groupId: string) {
@@ -111,7 +116,8 @@ const apiClient = {
 
   // Group Members
   async listGroupMembers(groupId: string) {
-    return fetchApi<GroupMember[]>(`/groups/${groupId}/members`);
+    const { members } = await fetchApi<{ members: GroupMember[] }>(`/groups/${groupId}/members`);
+    return members;
   },
 
   async addGroupMember(groupId: string, data: { userId: string; name: string; email: string; upiHandle?: string }) {
@@ -142,7 +148,8 @@ const apiClient = {
 
   // Expenses
   async listGroupExpenses(groupId: string) {
-    return fetchApi<Expense[]>(`/expenses?groupId=${groupId}`);
+    const { expenses } = await fetchApi<{ expenses: Expense[] }>(`/expenses?groupId=${groupId}`);
+    return expenses;
   },
 
   async getExpense(expenseId: string) {
@@ -180,7 +187,8 @@ const apiClient = {
 
   // Settlements
   async listGroupSettlements(groupId: string) {
-    return fetchApi<Settlement[]>(`/settlements?groupId=${groupId}`);
+    const { settlements } = await fetchApi<{ settlements: Settlement[] }>(`/settlements?groupId=${groupId}`);
+    return settlements;
   },
 
   async listMemberSettlements(memberId: string) {
@@ -241,55 +249,17 @@ const apiClient = {
     recentExpenses: Expense[];
     pendingSettlements: Settlement[];
   }> {
-    const { groups } = await fetchApi<{ groups: Group[] }>('/auth/me');
-    const groupsData = await Promise.all(
-      groups.map(g => fetchApi<{
-        group: Group;
-        balances: Array<{ memberId: string; netBalance: number }>;
-        currentMember: { id: string } | null;
-        recentExpenses: Expense[];
-      }>(`/groups/${g.id}`))
-    );
-    
-    let totalOwed = 0;
-    let totalOwe = 0;
-    const allExpenses: any[] = [];
-
-    for (const groupData of groupsData) {
-      const myBalance = groupData.balances?.find((b: any) => b.memberId === groupData.currentMember?.id)?.netBalance || 0;
-      
-      if (myBalance > 0) totalOwed += myBalance;
-      else totalOwe += Math.abs(myBalance);
-
-      if (groupData.recentExpenses) {
-        allExpenses.push(...groupData.recentExpenses);
-      }
-    }
-
-    // Sort expenses by date
-    allExpenses
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 5);
-
-    groupsData.map((groupData) => {
-      return {
-        group: groupData.group,
-        memberCount: groupData.balances?.length || 0,
-        totalExpenses: groupData.recentExpenses?.reduce((sum, e) => sum + Number(e.amount), 0) || 0,
-        myBalance: groupData.balances?.find((b: any) => b.memberId === groupData.currentMember?.id)?.netBalance || 0,
-        recentExpenses: groupData.recentExpenses || [],
-      };
-    });
+    const groups = await apiClient.listGroups();
 
     return {
       totalOwed: 0,
       totalOwe: 0,
-      groups: groupsData.map(gd => ({
-        group: gd.group,
-        memberCount: gd.balances?.length || 0,
-        totalExpenses: gd.recentExpenses?.reduce((sum, e) => sum + Number(e.amount), 0) || 0,
-        myBalance: gd.balances?.find((b: any) => b.memberId === gd.currentMember?.id)?.netBalance || 0,
-        recentExpenses: gd.recentExpenses || [],
+      groups: (groups ?? []).map((group: Group) => ({
+        group,
+        memberCount: 0,
+        totalExpenses: 0,
+        myBalance: 0,
+        recentExpenses: [],
       })),
       recentExpenses: [],
       pendingSettlements: [],
@@ -302,15 +272,18 @@ const apiClient = {
 
   // Admin
   async adminListUsers() {
-    return fetchApi<User[]>('/admin/users');
+    const { users } = await fetchApi<{ users: User[] }>('/admin/users');
+    return users;
   },
 
   async adminListAllExpenses() {
-    return fetchApi<Expense[]>('/admin/expenses');
+    const { expenses } = await fetchApi<{ expenses: Expense[] }>('/admin/expenses');
+    return expenses;
   },
 
   async adminListAllSettlements() {
-    return fetchApi<Settlement[]>('/admin/settlements');
+    const { settlements } = await fetchApi<{ settlements: Settlement[] }>('/admin/settlements');
+    return settlements;
   },
 
   async adminSuspendUser(userId: string) {
@@ -326,7 +299,8 @@ const apiClient = {
   },
 
   async adminListGroups() {
-    return fetchApi<Group[]>('/admin/groups');
+    const { groups } = await fetchApi<{ groups: Group[] }>('/admin/groups');
+    return groups;
   },
 
   async adminCreateGroup(data: { name: string; description: string; ownerId: string; memberIds?: string[] }) {
@@ -364,7 +338,7 @@ const apiClient = {
   },
 };
 
-export { apiClient };
+export const apiClient = USE_MOCK ? mockApiClient : realApiClient;
 
 export const tokenStorage = {
   getAccess: () => localStorage.getItem('access_token'),

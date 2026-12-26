@@ -11,6 +11,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { formatCurrency } from '../../utils/format';
 import { EXPENSE_CATEGORIES } from '../../data/mockData';
 import { X, Save, Calculator } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 import type { ExpenseCategory, SplitMethod } from '../../types/domain';
 
 interface GroupMember {
@@ -36,6 +37,7 @@ interface FormData {
 export const AddExpensePage: React.FC = () => {
   const { groupId } = useParams<{ groupId: string }>();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export const AddExpensePage: React.FC = () => {
         const memberList = await apiClient.listGroupMembers(groupId);
         setMembers(memberList);
         // Set current user as default payer
-        const currentMember = memberList.find((m) => m.userId === user?.id);
+        const currentMember = memberList.find((m: { userId: string }) => m.userId === user?.id);
         if (currentMember) {
           setFormData((prev) => ({ ...prev, paidBy: currentMember.id, participants: [currentMember.id] }));
         }
@@ -129,8 +131,7 @@ export const AddExpensePage: React.FC = () => {
       });
       navigate(`/member/groups/${groupId}`);
     } catch (err) {
-      // Error handled by alert
-      alert('Failed to create expense. Please try again.');
+      showToast({ variant: 'error', title: 'Failed to create expense' });
     } finally {
       setSubmitting(false);
     }

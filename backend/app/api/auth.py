@@ -15,6 +15,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.audit_log import AuditLog
+from app.models.group import Group, GroupMembership, GroupRole, MembershipStatus
 from app.models.session import RefreshSession
 from app.models.token import ActionToken, TokenPurpose
 from app.models.user import User
@@ -30,6 +31,7 @@ from app.schemas.auth import (
     UserResponse,
     VerifyEmailRequest,
 )
+from app.schemas.group import GroupResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -96,10 +98,50 @@ def _issue_session_tokens(
 
     _set_refresh_cookie(response, raw_refresh)
     access_token = create_access_token(user.id, user.email)
+
+    # Fetch user's active groups with membership roles
+    rows = (
+        db.query(Group, GroupMembership.role)
+        .join(GroupMembership, GroupMembership.group_id == Group.id)
+        .filter(
+            GroupMembership.user_id == user.id,
+            GroupMembership.status == MembershipStatus.active,
+        )
+        .order_by(Group.created_at.asc())
+        .all()
+    )
+    groups = [
+        GroupResponse(
+            id=group.id,
+            name=group.name,
+            currency=group.currency,
+            description=group.description,
+            allow_member_expenses=group.allow_member_expenses,
+            created_by=group.created_by,
+            my_role=role,
+            created_at=group.created_at,
+            updated_at=group.updated_at,
+        )
+        for group, role in rows
+    ]
+
+    # Compute user role from memberships
+    user_role = "member"
+    for _, role in rows:
+        if role == GroupRole.super_admin:
+            user_role = "super_admin"
+            break
+        if role == GroupRole.group_admin:
+            user_role = "admin"
+
+    user_data = UserResponse.model_validate(user)
+    user_data.role = user_role
+
     return AuthTokenResponse(
         access_token=access_token,
         expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        user=UserResponse.model_validate(user),
+        user=user_data,
+        groups=groups,
     )
 
 

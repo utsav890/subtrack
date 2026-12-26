@@ -12,6 +12,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
 import { CATEGORY_ICONS } from '../../data/mockData';
 import { Edit, Trash2, CheckCircle, Clock, CreditCard, AlertCircle } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 interface Expense {
   id: string;
@@ -45,6 +46,7 @@ export const ExpenseDetailPage: React.FC = () => {
   const { expenseId: expenseIdParam } = useParams<{ expenseId: string }>();
   const expenseId = expenseIdParam!; // Route param is required
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [expense, setExpense] = useState<Expense | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
@@ -94,7 +96,7 @@ export const ExpenseDetailPage: React.FC = () => {
         const updatedExpense = await apiClient.getExpense(expenseId);
         if (updatedExpense) setExpense(updatedExpense);
       } catch (err) {
-        alert('Failed to record payment');
+        showToast({ variant: 'error', title: 'Failed to record payment' });
       } finally {
         setSettlingShareId(null);
       }
@@ -106,9 +108,10 @@ export const ExpenseDetailPage: React.FC = () => {
     const groupId = expense.groupId;
     try {
       await apiClient.deleteExpense(expenseId);
+      showToast({ variant: 'success', title: 'Expense deleted' });
       navigate(`/member/groups/${groupId}`);
     } catch (err) {
-      alert('Failed to delete expense');
+      showToast({ variant: 'error', title: 'Failed to delete expense' });
     }
   };
 

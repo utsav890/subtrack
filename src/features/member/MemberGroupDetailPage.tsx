@@ -10,6 +10,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 type Tab = 'overview' | 'expenses' | 'members' | 'settlements';
 
@@ -285,13 +287,13 @@ export const MemberGroupDetailPage: React.FC = () => {
       {expenses.length > 0 ? (
         <Card>
           <CardContent className="p-0">
-            <div className="space-y-0">
+            <StaggerGroup className="space-y-0">
               {expenses.map((expense) => (
-                <Link
-                  key={expense.id}
-                  to={`/member/expenses/${expense.id}`}
-                  className="block p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
-                >
+                <motion.div key={expense.id} variants={listItemVariants} className="block">
+                  <Link
+                    to={`/member/expenses/${expense.id}`}
+                    className="block p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                  >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-gutter-md min-w-0">
                       <div className="w-12 h-12 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
@@ -316,8 +318,9 @@ export const MemberGroupDetailPage: React.FC = () => {
                     </div>
                   </div>
                 </Link>
+                </motion.div>
               ))}
-            </div>
+            </StaggerGroup>
           </CardContent>
         </Card>
       ) : (
@@ -352,19 +355,19 @@ export const MemberGroupDetailPage: React.FC = () => {
 
       <Card>
         <CardContent className="p-0">
-          <div className="space-y-0">
+          <StaggerGroup className="space-y-0">
             {members.map((member) => (
-              <div
-                key={member.id}
-                className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0"
-              >
-                <div className="flex items-center gap-gutter-md">
-                  <Avatar name={member.name} size="md" />
-                  <div>
-                    <p className="text-body-md font-medium text-on-surface">{member.name}</p>
-                    <p className="text-body-sm text-on-surface-variant">{member.email}</p>
+              <motion.div key={member.id} variants={listItemVariants}>
+                <div
+                  className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0"
+                >
+                  <div className="flex items-center gap-gutter-md">
+                    <Avatar name={member.name} size="md" />
+                    <div>
+                      <p className="text-body-md font-medium text-on-surface">{member.name}</p>
+                      <p className="text-body-sm text-on-surface-variant">{member.email}</p>
+                    </div>
                   </div>
-                </div>
                 <div className="flex items-center gap-gutter-sm">
                   <span
                     className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
@@ -382,8 +385,9 @@ export const MemberGroupDetailPage: React.FC = () => {
                   )}
                 </div>
               </div>
-            ))}
-          </div>
+                </motion.div>
+              ))}
+            </StaggerGroup>
         </CardContent>
       </Card>
     </div>

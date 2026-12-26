@@ -6,7 +6,10 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
+import type { Expense, Settlement } from '../../types/domain';
 import { Users, FolderOpen, CreditCard, TrendingUp, AlertCircle, CheckCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 interface AdminStats {
   totalUsers: number;
@@ -78,9 +81,9 @@ export const AdminDashboardPage: React.FC = () => {
           apiClient.listGroups(),
         ]);
 
-        const totalAmount = allExpenses.reduce((sum, e) => sum + e.amount, 0);
-        const pendingSettlements = allSettlements.filter((s) => s.status !== 'completed').length;
-        const completedSettlements = allSettlements.filter((s) => s.status === 'completed').length;
+        const totalAmount = allExpenses.reduce((sum: number, e: Expense) => sum + e.amount, 0);
+        const pendingSettlements = allSettlements.filter((s: Settlement) => s.status !== 'completed').length;
+        const completedSettlements = allSettlements.filter((s: Settlement) => s.status === 'completed').length;
 
         setStats({
           totalUsers: users.length,
@@ -156,103 +159,115 @@ export const AdminDashboardPage: React.FC = () => {
       />
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Total Users</p>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {stats.totalUsers}
-                </p>
+      <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Total Users</p>
+                  <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
+                    {stats.totalUsers}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
+                  <Users className="h-6 w-6 text-on-surface-variant" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
-                <Users className="h-6 w-6 text-on-surface-variant" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Total Groups</p>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {stats.totalGroups}
-                </p>
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Total Groups</p>
+                  <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
+                    {stats.totalGroups}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
+                  <FolderOpen className="h-6 w-6 text-on-surface-variant" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
-                <FolderOpen className="h-6 w-6 text-on-surface-variant" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Total Expenses</p>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {stats.totalExpenses}
-                </p>
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Total Expenses</p>
+                  <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
+                    {stats.totalExpenses}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
+                  <CreditCard className="h-6 w-6 text-on-surface-variant" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center">
-                <CreditCard className="h-6 w-6 text-on-surface-variant" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Total Volume</p>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {formatCurrency(stats.totalAmount)}
-                </p>
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Total Volume</p>
+                  <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
+                    {formatCurrency(stats.totalAmount)}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center">
+                  <TrendingUp className="h-6 w-6 text-on-accent-tint" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-on-accent-tint" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Pending Settlements</p>
-                <p className="text-3xl font-display text-warning money tabular-nums mt-1">
-                  {stats.pendingSettlements}
-                </p>
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Pending Settlements</p>
+                  <p className="text-3xl font-display text-warning money tabular-nums mt-1">
+                    {stats.pendingSettlements}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-warning-container/20 flex items-center justify-center">
+                  <AlertCircle className="h-6 w-6 text-warning" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-warning-container/20 flex items-center justify-center">
-                <AlertCircle className="h-6 w-6 text-warning" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-label-md font-label text-on-surface-variant">Completed Settlements</p>
-                <p className="text-3xl font-display text-success money tabular-nums mt-1">
-                  {stats.completedSettlements}
-                </p>
+        <motion.div variants={listItemVariants}>
+          <Card>
+            <CardContent className="p-gutter-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-label-md font-label text-on-surface-variant">Completed Settlements</p>
+                  <p className="text-3xl font-display text-success money tabular-nums mt-1">
+                    {stats.completedSettlements}
+                  </p>
+                </div>
+                <div className="w-12 h-12 rounded-xl bg-success-container/20 flex items-center justify-center">
+                  <CheckCircle className="h-6 w-6 text-success" />
+                </div>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-success-container/20 flex items-center justify-center">
-                <CheckCircle className="h-6 w-6 text-success" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </StaggerGroup>
 
       {/* Recent Activity */}
       <Card>

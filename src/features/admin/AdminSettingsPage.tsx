@@ -5,9 +5,11 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input, Toggle } from '../../components/ui/FormControls';
 import { Shield, Bell, Database, Globe, Info } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
 
 export const AdminSettingsPage: React.FC = () => {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [settings, setSettings] = useState({
     appName: 'SubTrack',
     appDescription: 'Private group expenses, simply split.',
@@ -24,7 +26,7 @@ export const AdminSettingsPage: React.FC = () => {
 
   const handleSave = (section: string) => {
     // In real app, save to backend
-    alert(`${section} settings saved!`);
+    showToast({ variant: 'success', title: `${section} settings saved` });
   };
 
   return (

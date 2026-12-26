@@ -72,3 +72,26 @@ def require_group_admin(
             detail="Group administrator privileges are required for this action.",
         )
     return membership
+
+
+def require_super_admin(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    from app.models.group import GroupMembership, GroupRole, MembershipStatus
+
+    is_super_admin = (
+        db.query(GroupMembership)
+        .filter(
+            GroupMembership.user_id == current_user.id,
+            GroupMembership.role == GroupRole.super_admin,
+            GroupMembership.status == MembershipStatus.active,
+        )
+        .first()
+    )
+    if not is_super_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Super administrator privileges are required for this action.",
+        )
+    return current_user

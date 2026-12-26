@@ -44,14 +44,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!refreshed || ignore) return;
         const myGroups = isSuperAdmin
           ? await apiClient.listGroups()
-          : await apiClient.listGroups().then((g) => g.filter((gr) =>
-              gr.ownerId === refreshed.user.id || false // Will be filtered by membership in real app
-            ));
+          : await apiClient.listGroups().then((g: ApiGroup[]) =>
+              g.filter((gr: ApiGroup) =>
+                gr.ownerId === refreshed.user.id || false // Will be filtered by membership in real app
+              )
+            );
         if (ignore) return;
         setUser(refreshed.user);
         setGroups(myGroups);
         setSelectedGroupId((prev) =>
-          prev && myGroups.some((g) => g.id === prev) ? prev : myGroups[0]?.id ?? null
+          prev && myGroups.some((g: ApiGroup) => g.id === prev) ? prev : myGroups[0]?.id ?? null
         );
       } catch {
         if (!ignore) {
@@ -74,7 +76,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const myGroups = await apiClient.listGroups();
     setGroups(myGroups);
     setSelectedGroupId((prev) =>
-      prev && myGroups.some((g) => g.id === prev) ? prev : myGroups[0]?.id ?? null
+      prev && myGroups.some((g: ApiGroup) => g.id === prev) ? prev : myGroups[0]?.id ?? null
     );
     return myGroups;
   }, []);
@@ -85,7 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
     const myGroups = res.user.role === 'super_admin'
       ? await apiClient.listGroups()
-      : res.groups;
+      : (res.groups ?? []);
     setGroups(myGroups);
     setSelectedGroupId(myGroups[0]?.id ?? null);
     return { user: res.user, groups: myGroups };
@@ -102,7 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.user);
       const myGroups = res.user.role === 'super_admin'
         ? await apiClient.listGroups()
-        : res.groups;
+        : (res.groups ?? []);
       setGroups(myGroups);
       setSelectedGroupId(myGroups[0]?.id ?? null);
       return { user: res.user, groups: myGroups };
@@ -122,7 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSelectedGroupId(null);
   }, []);
 
-  const selectedGroup = groups.find((g) => g.id === selectedGroupId) ?? groups[0] ?? null;
+  const selectedGroup = (groups ?? []).find((g) => g.id === selectedGroupId) ?? (groups ?? [])[0] ?? null;
 
   const refreshUnreadCount = useCallback(async () => {
     if (!user || !selectedGroup) {

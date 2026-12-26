@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency } from '../../utils/format';
 import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search } from 'lucide-react';
 import { Input } from '../../components/ui/FormControls';
+import { useToast } from '../../context/ToastContext';
 
 interface Group {
   id: string;
@@ -32,6 +33,7 @@ interface Expense {
 
 export const AdminGroupsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -58,8 +60,8 @@ export const AdminGroupsPage: React.FC = () => {
           };
         });
         setGroups(enhancedGroups);
-      } catch (err) {
-        setError('Failed to load groups');
+      } catch {
+        // Group list load failure is surfaced by the empty state below.
       } finally {
         setLoading(false);
       }
@@ -86,21 +88,21 @@ export const AdminGroupsPage: React.FC = () => {
       const groupList = await apiClient.listGroups();
       setGroups(groupList);
     } catch (err) {
-      alert('Failed to create group');
+      showToast({ variant: 'error', title: 'Failed to create group' });
     } finally {
       setCreating(false);
     }
   };
-
   const handleDeleteGroup = async (groupId: string) => {
     if (!confirm('Are you sure you want to delete this group? This will remove all expenses and settlements.')) {
       return;
     }
     try {
       await apiClient.deleteGroup(groupId);
+      showToast({ variant: 'success', title: 'Group deleted' });
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
     } catch (err) {
-      alert('Failed to delete group');
+      showToast({ variant: 'error', title: 'Failed to delete group' });
     }
   };
 
@@ -261,7 +263,3 @@ export const AdminGroupsPage: React.FC = () => {
     </div>
   );
 };
-
-function setError(message: string) {
-  alert(message);
-}

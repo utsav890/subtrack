@@ -9,6 +9,9 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency } from '../../utils/format';
 import { Plus } from 'lucide-react';
+import { useToast } from '../../context/ToastContext';
+import { motion } from 'framer-motion';
+import { HoverCard, listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 interface GroupSummary {
   group: any;
@@ -19,6 +22,7 @@ interface GroupSummary {
 }
 
 export const MemberGroupsPage: React.FC = () => {
+  const { showToast } = useToast();
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -46,7 +50,7 @@ export const MemberGroupsPage: React.FC = () => {
       const dashboard = await apiClient.getDashboardData();
       setGroups(dashboard.groups);
     } catch (err) {
-      alert('Failed to create group');
+      showToast({ variant: 'error', title: 'Failed to create group' });
     }
   };
 
@@ -71,15 +75,16 @@ export const MemberGroupsPage: React.FC = () => {
       />
 
       {groups.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+        <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
           {groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => (
-            <Link
-              key={group.id}
-              to={`/member/groups/${group.id}`}
-              className="block group"
-            >
-              <Card className="h-full transition-all duration-state-change hover:shadow-md hover:border-accent/30">
-                <CardContent className="p-gutter-lg">
+            <motion.div key={group.id} variants={listItemVariants} className="block group">
+              <Link
+                to={`/member/groups/${group.id}`}
+                className="block"
+              >
+                <HoverCard className="h-full">
+                  <Card className="h-full">
+                    <CardContent className="p-gutter-lg">
                   <div className="flex items-start justify-between gap-gutter-md mb-gutter-md">
                     <div className="flex-1 min-w-0">
                       <h3 className="text-title-md font-title text-on-surface truncate group-hover:text-primary">
@@ -162,9 +167,11 @@ export const MemberGroupsPage: React.FC = () => {
                   )}
                 </CardContent>
               </Card>
+            </HoverCard>
             </Link>
+          </motion.div>
           ))}
-        </div>
+        </StaggerGroup>
       ) : (
         <Card>
           <CardContent className="py-gutter-xl text-center">

@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, computed_field, field_validator
 
 _UPI_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,64}$")
 
@@ -46,6 +46,7 @@ class UserResponse(BaseModel):
     id: str
     email: EmailStr
     display_name: str
+    role: str = "member"
     phone: str | None = None
     upi_id: str | None = None
     upi_qr_code_data_url: str | None = None
@@ -56,6 +57,19 @@ class UserResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+    @computed_field
+    @property
+    def name(self) -> str:
+        return self.display_name
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserResponse
+    groups: list = []
 
 
 class UpdateProfileRequest(BaseModel):
@@ -111,13 +125,6 @@ class UpdateProfileRequest(BaseModel):
                 "QR code image must be a valid PNG, JPG, or WebP data URL."
             )
         return cleaned
-
-
-class AuthTokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    expires_in: int
-    user: UserResponse
 
 
 class MessageResponse(BaseModel):
