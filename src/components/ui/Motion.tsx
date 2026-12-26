@@ -80,4 +80,3 @@ export const PageWrap: React.FC<{
     {children}
   </motion.div>
 );
-
