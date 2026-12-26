@@ -42,16 +42,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-surface-container-lowest/95 backdrop-blur border-b border-outline-variant px-gutter-xl flex items-center justify-between">
+    <header className="sticky top-0 z-30 h-[calc(4rem+env(safe-area-inset-top))] bg-surface-container-lowest/95 backdrop-blur border-b border-outline-variant px-gutter-md pt-[env(safe-area-inset-top)] sm:px-gutter-xl flex items-center justify-between">
       <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
-        <button
-          type="button"
-          onClick={onOpenMobileNav}
-          className="lg:hidden shrink-0 p-gutter-xs rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-[24px]" aria-hidden="true">menu</span>
-          <span className="visually-hidden">Open navigation</span>
-        </button>
+        {user?.role !== 'member' && (
+          <button
+            type="button"
+            onClick={onOpenMobileNav}
+            className="lg:hidden shrink-0 min-h-11 min-w-11 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">menu</span>
+            <span className="visually-hidden">Open navigation</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -70,6 +72,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <Button
             variant="ghost"
             size="icon"
+            className="min-h-11 min-w-11"
             onClick={handleToggleTheme}
             disabled={savingTheme}
             aria-label={`Switch to ${user.themePreference === 'dark' ? 'light' : 'dark'} theme`}
@@ -95,8 +98,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         <Button
           variant="ghost"
           size="icon"
+          className="min-h-11 min-w-11"
           onClick={handleLogout}
           title="Sign out"
+          aria-label="Sign out"
         >
           <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">logout</span>
           <span className="visually-hidden">Sign out</span>

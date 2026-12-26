@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Compass } from 'lucide-react';
+import { Compass, WifiOff } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { memberPageVariants, pageVariants } from './components/ui/Motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -35,6 +35,9 @@ const MemberGroupsPage = lazy(() =>
 );
 const MemberGroupDetailPage = lazy(() =>
   import('./features/member/MemberGroupDetailPage').then((m) => ({ default: m.MemberGroupDetailPage }))
+);
+const AddGroupMemberPage = lazy(() =>
+  import('./features/member/AddGroupMemberPage').then((m) => ({ default: m.AddGroupMemberPage }))
 );
 const AddExpensePage = lazy(() =>
   import('./features/member/AddExpensePage').then((m) => ({ default: m.AddExpensePage }))
@@ -148,6 +151,41 @@ const NotFoundPage: React.FC = () => {
   );
 };
 
+const OnlineOnly: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+
+  useEffect(() => {
+    const handleOffline = () => setIsOnline(false);
+    const handleOnline = () => window.location.reload();
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  return (
+    <>
+      {isOnline ? (
+        children
+      ) : (
+        <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-gutter-md px-gutter-md text-center">
+          <WifiOff className="h-8 w-8 text-on-surface-variant" aria-hidden="true" />
+          <h1 className="text-headline-lg font-headline text-on-surface">Connection required</h1>
+          <p className="max-w-md text-body-md text-on-surface-variant">
+            Connect to the internet to view account data. SubTrack does not keep private account data offline.
+          </p>
+        </main>
+      )}
+      <div role="status" aria-live="polite" className="visually-hidden">
+        {!isOnline ? 'Connection required. Connect to the internet to view account data.' : ''}
+      </div>
+    </>
+  );
+};
+
 const AppRoutes: React.FC = () => {
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
@@ -209,6 +247,7 @@ const AppRoutes: React.FC = () => {
                       {/* Member routes */}
                       <Route path="/member/home" element={<MemberDashboardPage />} />
                       <Route path="/member/groups" element={<MemberGroupsPage />} />
+                      <Route path="/member/groups/:groupId/members/add" element={<AddGroupMemberPage />} />
                       <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
                       <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
                       <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
@@ -243,8 +282,10 @@ export function App() {
       <ToastProvider>
         <AuthProvider>
           <AppStateProvider>
-            <AppRoutes />
-            <ToastContainer />
+            <OnlineOnly>
+              <AppRoutes />
+              <ToastContainer />
+            </OnlineOnly>
           </AppStateProvider>
         </AuthProvider>
       </ToastProvider>

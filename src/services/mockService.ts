@@ -16,6 +16,8 @@ const clone = <T>(data: T): T => JSON.parse(JSON.stringify(data));
 
 const generateId = (prefix: string) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const nowISO = () => new Date().toISOString();
+const mockApiError = (message: string, statusCode: number) =>
+  Object.assign(new Error(message), { statusCode });
 
 const calculateEqualShares = (amount: number, participantCount: number): number[] => {
   const base = Math.floor((amount * 100) / participantCount) / 100;
@@ -153,35 +155,49 @@ export const mockService = {
 
   addMember(
     db: MockDatabase,
-    input: { groupId: string; userId: string; name: string; email: string; upiHandle?: string }
+    input: { groupId: string; email: string }
   ): MockDatabase {
+    const email = input.email.trim().toLowerCase();
+    const user = db.users.find((candidate) => candidate.email.trim().toLowerCase() === email);
+    if (!user) throw mockApiError('No SubTrack account found with that email', 404);
+
     const next = clone(db);
+    const group = next.groups.find((candidate) => candidate.id === input.groupId);
+    if (!group) throw mockApiError('Group not found', 404);
+
     const existing = next.groupMembers.find(
-      (m) => m.groupId === input.groupId && m.userId === input.userId
+      (member) => member.groupId === input.groupId && member.userId === user.id
     );
-    if (existing) {
-      if (existing.status !== 'active') {
-        existing.status = 'active';
-        existing.joinedAt = nowISO();
-      }
-      return next;
+    if (existing?.status === 'active') {
+      throw mockApiError('This account is already a member of the group', 409);
     }
 
-    const member: GroupMember = {
-      id: generateId('mem'),
-      groupId: input.groupId,
-      userId: input.userId,
-      name: input.name.trim(),
-      email: input.email.trim(),
-      avatar: undefined,
-      role: 'member',
-      status: 'active',
-      upiHandle: input.upiHandle?.trim(),
-      joinedAt: nowISO(),
-    };
-    next.groupMembers.push(member);
+    let member: GroupMember;
+    if (existing) {
+      if (existing.status !== 'inactive') {
+        throw mockApiError('This account already has a membership in the group', 409);
+      }
+      existing.status = 'active';
+      existing.joinedAt = nowISO();
+      existing.name = user.name;
+      existing.email = user.email;
+      existing.avatar = user.avatar;
+      member = existing;
+    } else {
+      member = {
+        id: generateId('mem'),
+        groupId: input.groupId,
+        userId: user.id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        role: 'member',
+        status: 'active',
+        joinedAt: nowISO(),
+      };
+      next.groupMembers.push(member);
+    }
 
-    const group = next.groups.find((g) => g.id === input.groupId);
     next.activities.unshift({
       id: generateId('act'),
       groupId: input.groupId,
@@ -191,6 +207,15 @@ export const mockService = {
       target: `${member.name} to ${group?.name || 'group'}`,
       timestamp: nowISO(),
       category: 'member',
+    });
+    next.notifications.unshift({
+      id: generateId('notif'),
+      memberId: member.id,
+      title: `Added to group: ${group.name}`,
+      body: `You've been added to "${group.name}"`,
+      createdAt: nowISO(),
+      read: false,
+      type: 'info',
     });
 
     return next;

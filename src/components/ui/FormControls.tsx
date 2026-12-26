@@ -59,7 +59,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const resolvedType = isPassword ? (showPassword ? 'text' : 'password') : type;
 
     const inputWrapperClass = cn(
-      'flex items-center h-9 rounded-lg border bg-surface-container-lowest transition-colors duration-150',
+      'flex min-h-11 items-center rounded-lg border bg-surface-container-lowest transition-colors duration-150 sm:min-h-0 sm:h-9',
       error && 'border-danger focus-within:ring-2 focus-within:ring-danger/20',
       !error && 'border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15',
       disabled && 'bg-surface-container opacity-60 cursor-not-allowed'
@@ -94,7 +94,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               aria-label="Toggle visibility"
               aria-pressed={showPassword}
               title={showPassword ? 'Hide password' : 'Show password'}
-              className="px-2.5 text-on-surface-variant hover:text-on-surface cursor-pointer focus:outline-none"
+              className="min-h-11 min-w-11 px-2.5 text-on-surface-variant hover:text-on-surface cursor-pointer focus-visible:outline-2 focus-visible:outline-primary sm:min-h-0 sm:min-w-0"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -125,7 +125,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     const selectId = id || generatedId;
 
     const selectWrapperClass = cn(
-      'w-full h-9 appearance-none rounded-lg border bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none transition-colors duration-150',
+      'w-full min-h-11 appearance-none rounded-lg border bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none transition-colors duration-150 sm:min-h-0 sm:h-9',
       error && 'border-danger focus:ring-2 focus:ring-danger/20',
       !error && 'border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/15',
       disabled ? 'bg-surface-container opacity-60 cursor-not-allowed' : 'cursor-pointer',
@@ -170,7 +170,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     const textareaId = id || generatedId;
 
     const textareaClass = cn(
-      'w-full rounded-lg border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none transition-colors duration-150 resize-y',
+      'w-full min-h-11 rounded-lg border bg-surface-container-lowest px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none transition-colors duration-150 resize-y',
       error && 'border-danger focus:ring-2 focus:ring-danger/20',
       !error && 'border-outline-variant focus:border-primary focus:ring-2 focus:ring-primary/15',
       disabled && 'bg-surface-container opacity-60 cursor-not-allowed',

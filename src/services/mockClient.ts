@@ -11,6 +11,8 @@ import { initialMockDatabase, type MockDatabase } from '../data/mockData';
 import { mockService } from './mockService';
 
 const clone = <T>(data: T): T => JSON.parse(JSON.stringify(data));
+const mockApiError = (message: string, statusCode: number) =>
+  Object.assign(new Error(message), { statusCode });
 
 let db: MockDatabase = clone(initialMockDatabase);
 let currentUser: User | null = null;
@@ -158,16 +160,23 @@ export const mockApiClient = {
     return mockService.getGroupMembers(db, groupId);
   },
 
-  async addGroupMember(groupId: string, data: { userId: string; name: string; email: string; upiHandle?: string }) {
+  async addGroupMember(groupId: string, data: { email: string }) {
+    const caller = memberOfGroup(groupId);
+    if (!caller || caller.status !== 'active' || caller.role !== 'admin') {
+      throw mockApiError('Group admin access required', 403);
+    }
+
     const next = mockService.addMember(db, {
       groupId,
-      userId: data.userId,
-      name: data.name,
       email: data.email,
-      upiHandle: data.upiHandle,
     });
     db = next;
-    return mockService.getGroupMembers(db, groupId);
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const member = mockService
+      .getGroupMembers(db, groupId)
+      .find((candidate) => candidate.email.trim().toLowerCase() === normalizedEmail);
+    if (!member) throw new Error('Added member was not found');
+    return member;
   },
 
   async removeGroupMember(memberId: string) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
@@ -14,6 +14,10 @@ import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 type Tab = 'overview' | 'expenses' | 'members' | 'settlements';
+
+function isTab(value: string | null): value is Tab {
+  return value === 'overview' || value === 'expenses' || value === 'members' || value === 'settlements';
+}
 
 interface GroupData {
   group: any;
@@ -31,10 +35,19 @@ export const MemberGroupDetailPage: React.FC = () => {
   const { groupId } = useParams<{ groupId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const tab = searchParams.get('tab');
+    return isTab(tab) ? tab : 'overview';
+  });
   const [data, setData] = useState<GroupData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    setActiveTab(isTab(tab) ? tab : 'overview');
+  }, [searchParams]);
 
   useEffect(() => {
     if (!groupId) return;
@@ -77,7 +90,7 @@ export const MemberGroupDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -85,7 +98,7 @@ export const MemberGroupDetailPage: React.FC = () => {
 
   if (error || !data) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <EmptyState
           icon={<Settings className="h-5 w-5 text-on-surface-variant" />}
           title="Unable to load group"
@@ -97,7 +110,7 @@ export const MemberGroupDetailPage: React.FC = () => {
   }
 
   const { group, members, expenses, settlements, memberCount, totalExpenses, myBalance, recentExpenses, currentMember } = data;
-  const isAdmin = currentMember?.role === 'admin';
+  const isAdmin = String(currentMember?.role).toUpperCase() === 'ADMIN';
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: <Receipt className="h-4 w-4" /> },
@@ -111,7 +124,7 @@ export const MemberGroupDetailPage: React.FC = () => {
     const pendingSettlementsJSX = pendingSettlements.length > 0 ? (
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <span className="text-title-md font-title text-on-surface">Pending Settlements</span>
             <Link to={`/member/groups/${group.id}?tab=settlements`} className="text-label-md font-label text-primary hover:underline">
               View all
@@ -344,12 +357,16 @@ export const MemberGroupDetailPage: React.FC = () => {
 
   const renderMembers = () => (
     <div className="space-y-gutter-lg">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <span className="text-title-md font-title text-on-surface">Members</span>
         {isAdmin && (
-          <Button variant="secondary" leftIcon={<Plus className="h-4 w-4" />}>
-            Invite Member
-          </Button>
+          <Link
+            to={`/member/groups/${group.id}/members/add`}
+            className="inline-flex min-h-11 items-center justify-center gap-gutter-sm whitespace-nowrap rounded-md bg-primary px-gutter-lg text-label-lg font-label text-on-primary transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add member
+          </Link>
         )}
       </div>
 
@@ -359,16 +376,16 @@ export const MemberGroupDetailPage: React.FC = () => {
             {members.map((member) => (
               <motion.div key={member.id} variants={memberListItemVariants}>
                 <div
-                  className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0"
+                  className="flex flex-col gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-gutter-md">
+                  <div className="flex min-w-0 items-center gap-gutter-md">
                     <Avatar name={member.name} size="md" />
-                    <div>
-                      <p className="text-body-md font-medium text-on-surface">{member.name}</p>
-                      <p className="text-body-sm text-on-surface-variant">{member.email}</p>
+                    <div className="min-w-0">
+                      <p className="break-words text-body-md font-medium text-on-surface">{member.name}</p>
+                      <p className="break-all text-body-sm text-on-surface-variant">{member.email}</p>
                     </div>
                   </div>
-                <div className="flex items-center gap-gutter-sm">
+                <div className="flex flex-wrap items-center gap-gutter-sm sm:pl-12">
                   <span
                     className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
                       member.role === 'admin'
@@ -379,7 +396,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                     {member.role === 'admin' ? 'Admin' : 'Member'}
                   </span>
                   {member.upiHandle && (
-                    <span className="text-body-sm text-on-surface-variant font-mono">
+                    <span className="break-all text-body-sm text-on-surface-variant font-mono">
                       {member.upiHandle}
                     </span>
                   )}
@@ -546,11 +563,12 @@ export const MemberGroupDetailPage: React.FC = () => {
       <div className="border-b border-outline-variant">
         <nav className="flex gap-gutter-md overflow-x-auto pb-px" aria-label="Group tabs">
           {tabs.map((tab) => (
-            <button
+            <Link
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              to={{ search: `?tab=${tab.id}` }}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
               className={[
-                'flex items-center gap-gutter-sm px-gutter-sm py-gutter-md border-b-2 font-label text-label-lg whitespace-nowrap transition-colors duration-state-change',
+                'flex min-h-11 items-center gap-gutter-sm px-gutter-sm border-b-2 font-label text-label-lg whitespace-nowrap transition-colors duration-state-change',
                 activeTab === tab.id
                   ? 'border-accent text-on-surface'
                   : 'border-transparent text-on-surface-variant hover:text-on-surface hover:border-on-surface-variant/30',
@@ -563,7 +581,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                   <span className="text-label-md font-label">{tab.count}</span>
                 </span>
               )}
-            </button>
+            </Link>
           ))}
         </nav>
       </div>

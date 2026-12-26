@@ -123,7 +123,7 @@ export const TransactionHistoryPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -140,14 +140,15 @@ export const TransactionHistoryPage: React.FC = () => {
       <Card>
         <CardContent className="p-gutter-md">
           <div className="flex flex-wrap items-center gap-gutter-md">
-            <div className="flex gap-gutter-xs bg-surface-container-lowest rounded-lg p-1">
+            <div className="flex flex-wrap gap-gutter-xs bg-surface-container-lowest rounded-lg p-1">
               {(['all', 'expenses', 'settlements', 'payments'] as FilterType[]).map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
+                  aria-pressed={filter === f}
                   className={[
-                    'px-gutter-md py-gutter-xs rounded-md text-label-sm font-label transition-colors duration-state-change',
+                  'min-h-11 px-gutter-sm rounded-md text-label-sm font-label transition-colors duration-state-change',
                     filter === f
                       ? 'bg-accent text-on-accent'
                       : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
@@ -161,7 +162,7 @@ export const TransactionHistoryPage: React.FC = () => {
               <select
                 value={selectedGroupId || 'all'}
                 onChange={(e) => setSelectedGroupId(e.target.value === 'all' ? null : e.target.value)}
-                className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="min-h-11 rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="all">All Groups</option>
                 {groups.map((group) => (
@@ -191,7 +192,7 @@ export const TransactionHistoryPage: React.FC = () => {
                       {items.map((item) => (
                         <motion.div key={`${item.type}-${item.data.id}`} variants={memberListItemVariants}>
                           <div
-                            className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                            className="flex flex-col items-start gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
                           >
                         <div className="flex items-center gap-gutter-md min-w-0">
                           {item.type === 'expense' ? (
@@ -232,7 +233,7 @@ export const TransactionHistoryPage: React.FC = () => {
                             </p>
                           </div>
                         </div>
-                        <div className="text-right shrink-0 ml-gutter-md">
+                        <div className="text-left sm:ml-gutter-md sm:text-right">
                           <p className={`text-body-lg font-title money tabular-nums ${
                             item.type === 'expense'
                               ? 'text-on-surface'

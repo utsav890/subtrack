@@ -59,7 +59,7 @@ export const MemberDashboardPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -67,7 +67,7 @@ export const MemberDashboardPage: React.FC = () => {
 
   if (error) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <EmptyState
           icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">error</span>}
           title="Unable to load dashboard"

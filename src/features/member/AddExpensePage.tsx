@@ -160,7 +160,7 @@ export const AddExpensePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -243,17 +243,18 @@ export const AddExpensePage: React.FC = () => {
                   key={member.id}
                   type="button"
                   onClick={() => setFormData((prev) => ({ ...prev, paidBy: member.id }))}
+                  aria-pressed={formData.paidBy === member.id}
                   className={[
-                    'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
+                    'flex min-h-11 max-w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
                     formData.paidBy === member.id
                       ? 'border-accent bg-accent-tint text-on-accent-tint'
                       : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
                   ].join(' ')}
                 >
                   <Avatar name={member.name} size="sm" />
-                  <span className="font-medium">{member.name}</span>
+                  <span className="truncate font-medium">{member.name}</span>
                   {formData.paidBy === member.id && (
-                    <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
                   )}
                 </button>
               ))}
@@ -276,17 +277,18 @@ export const AddExpensePage: React.FC = () => {
                   key={member.id}
                   type="button"
                   onClick={() => toggleParticipant(member.id)}
+                  aria-pressed={formData.participants.includes(member.id)}
                   className={[
-                    'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
+                    'flex min-h-11 max-w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
                     formData.participants.includes(member.id)
                       ? 'border-accent bg-accent-tint text-on-accent-tint'
                       : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
                   ].join(' ')}
                 >
                   <Avatar name={member.name} size="sm" />
-                  <span className="font-medium">{member.name}</span>
+                  <span className="truncate font-medium">{member.name}</span>
                   {formData.participants.includes(member.id) && (
-                    <span className="material-symbols-outlined text-[16px]">check</span>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
                   )}
                 </button>
               ))}
@@ -297,7 +299,7 @@ export const AddExpensePage: React.FC = () => {
         {/* Split Method */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col items-start gap-gutter-xs sm:flex-row sm:items-center sm:justify-between">
               <span className="text-title-md font-title text-on-surface">Split Method</span>
               <div className="flex items-center gap-gutter-sm">
                 <Calculator className="h-4 w-4 text-on-surface-variant" />
@@ -314,8 +316,9 @@ export const AddExpensePage: React.FC = () => {
                   key={method}
                   type="button"
                   onClick={() => handleSplitMethodChange(method)}
+                  aria-pressed={formData.splitMethod === method}
                   className={[
-                    'flex-1 flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-md rounded-lg border transition-colors duration-state-change font-label',
+                    'min-h-11 flex-1 flex items-center justify-center gap-gutter-sm px-gutter-sm sm:px-gutter-md rounded-lg border transition-colors duration-state-change font-label',
                     formData.splitMethod === method
                       ? 'border-accent bg-accent-tint text-on-accent-tint'
                       : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',

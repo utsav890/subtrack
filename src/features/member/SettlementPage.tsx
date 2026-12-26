@@ -80,7 +80,7 @@ export const SettlementPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -97,12 +97,12 @@ export const SettlementPage: React.FC = () => {
       {groups.length > 1 && (
         <Card>
           <CardContent className="p-gutter-md">
-            <div className="flex items-center gap-gutter-md">
+            <div className="flex flex-col items-stretch gap-gutter-sm sm:flex-row sm:items-center sm:gap-gutter-md">
               <span className="text-label-md font-label text-on-surface-variant">Filter by group:</span>
               <select
                 value={selectedGroupId || 'all'}
                 onChange={(e) => setSelectedGroupId(e.target.value === 'all' ? null : e.target.value)}
-                className="flex-1 h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="min-h-11 flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="all">All Groups</option>
                 {groups.map((group) => (
@@ -156,7 +156,7 @@ export const SettlementPage: React.FC = () => {
       {pendingSettlements.length > 0 && (
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
               <span className="text-title-md font-title text-on-surface">Pending Settlements</span>
               <span className="text-body-sm text-warning font-medium">{pendingSettlements.length} pending</span>
             </div>
@@ -175,7 +175,7 @@ export const SettlementPage: React.FC = () => {
                       isIOwe ? 'bg-warning-container/10 border-warning/30' : 'bg-surface-container-lowest border-outline-variant'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-gutter-md">
+                    <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between sm:gap-gutter-md">
                       <div className="flex items-center gap-gutter-md min-w-0 flex-1">
                         <div
                           className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
@@ -207,7 +207,7 @@ export const SettlementPage: React.FC = () => {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-gutter-sm shrink-0">
+                      <div className="flex flex-wrap items-center gap-gutter-sm sm:shrink-0">
                         {isIOwe && (
                           <>
                             <Button
@@ -266,7 +266,7 @@ export const SettlementPage: React.FC = () => {
                 return (
                   <div
                     key={settlement.id}
-                    className="flex items-center justify-between p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors"
+                    className="flex flex-col items-start gap-gutter-xs p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
                       <div className="w-2 h-2 rounded-full bg-success shrink-0" />
@@ -279,7 +279,7 @@ export const SettlementPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-gutter-md">
+                    <div className="text-left sm:ml-gutter-md sm:text-right">
                       <p className="text-body-md font-medium text-on-surface money tabular-nums text-success">
                         {formatCurrency(settlement.amount)}
                       </p>

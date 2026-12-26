@@ -18,6 +18,13 @@ import { mockApiClient } from './mockClient';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 
+type ApiGroupMember = Omit<GroupMember, 'avatar' | 'role' | 'status'> & {
+  avatar?: string | null;
+  avatarUrl?: string | null;
+  role: string;
+  status: string;
+};
+
 function createApiError(message: string, statusCode: number = 500, code?: string): Error & { statusCode: number; code?: string } {
   const error = new Error(message) as Error & { statusCode: number; code?: string };
   error.statusCode = statusCode;
@@ -38,6 +45,25 @@ function normalizeUser(user: User): User {
     default:
       throw new Error(`Unsupported user role: ${String(user.role)}`);
   }
+}
+
+function normalizeGroupMember(member: ApiGroupMember): GroupMember {
+  const role = String(member.role).toLowerCase();
+  const status = String(member.status).toLowerCase();
+  if (role !== 'admin' && role !== 'member') {
+    throw new Error(`Unsupported group member role: ${member.role}`);
+  }
+  if (status !== 'active' && status !== 'invited' && status !== 'inactive') {
+    throw new Error(`Unsupported group member status: ${member.status}`);
+  }
+
+  const { avatarUrl, ...memberData } = member;
+  return {
+    ...memberData,
+    avatar: member.avatar ?? avatarUrl ?? undefined,
+    role,
+    status,
+  };
 }
 
 async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
@@ -175,14 +201,16 @@ const realApiClient = {
 
   // Group Members
   async listGroupMembers(groupId: string) {
-    return fetchApiList<GroupMember>(`/groups/${groupId}/members`, 'members');
+    const members = await fetchApiList<ApiGroupMember>(`/groups/${groupId}/members`, 'members');
+    return members.map(normalizeGroupMember);
   },
 
-  async addGroupMember(groupId: string, data: { userId: string; name: string; email: string; upiHandle?: string }) {
-    return fetchApi<GroupMember[]>(`/groups/${groupId}/members`, {
+  async addGroupMember(groupId: string, data: { email: string }) {
+    const result = await fetchApi<{ member: ApiGroupMember }>(`/groups/${groupId}/members`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    return normalizeGroupMember(result.member);
   },
 
   async removeGroupMember(memberId: string) {

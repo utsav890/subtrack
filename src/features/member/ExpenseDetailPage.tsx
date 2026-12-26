@@ -119,7 +119,7 @@ export const ExpenseDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -127,7 +127,7 @@ export const ExpenseDetailPage: React.FC = () => {
 
   if (error || !expense) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <EmptyState
           icon={<AlertCircle className="h-5 w-5 text-on-surface-variant" />}
           title="Expense not found"
@@ -147,7 +147,7 @@ export const ExpenseDetailPage: React.FC = () => {
         subtitle={`${expense.groupName || 'Group'} • ${formatShortDate(expense.date)}`}
         actions={
           canEdit && (
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex flex-wrap items-center gap-gutter-sm">
               <Button variant="secondary" leftIcon={<Edit className="h-4 w-4" />}>
                 Edit
               </Button>
@@ -163,25 +163,25 @@ export const ExpenseDetailPage: React.FC = () => {
       <Card>
         <CardContent className="p-gutter-lg space-y-gutter-lg">
           {/* Header with amount and category */}
-          <div className="flex items-start justify-between">
+          <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-gutter-md">
               <div className="w-14 h-14 rounded-xl bg-accent-tint flex items-center justify-center">
                 <span className="material-symbols-outlined text-[28px] text-on-accent-tint" aria-hidden="true">
                   {CATEGORY_ICONS[expense.category as keyof typeof CATEGORY_ICONS] || 'receipt'}
                 </span>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-headline-md font-headline text-on-surface money tabular-nums">
                   {formatCurrency(expense.amount)}
                 </p>
                 <p className="text-body-sm text-on-surface-variant capitalize">{expense.category}</p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="text-body-sm text-on-surface-variant">Paid by</p>
-              <div className="flex items-center gap-gutter-sm">
+              <div className="flex min-w-0 items-center gap-gutter-sm">
                 <Avatar name={paidByMember?.name || 'Unknown'} size="sm" />
-                <span className="font-medium text-on-surface">{paidByMember?.name || 'Unknown'}</span>
+                <span className="break-words font-medium text-on-surface">{paidByMember?.name || 'Unknown'}</span>
               </div>
             </div>
           </div>
@@ -210,9 +210,9 @@ export const ExpenseDetailPage: React.FC = () => {
                 return (
                   <div
                     key={share.memberId}
-                    className="flex items-center justify-between p-gutter-sm rounded-lg bg-surface-container-lowest"
+                    className="flex flex-col items-start gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-lowest sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex items-center gap-gutter-sm min-w-0">
+                    <div className="flex min-w-0 items-center gap-gutter-sm">
                       <Avatar name={member?.name || 'Unknown'} size="sm" />
                       <div>
                         <p className="text-body-md font-medium text-on-surface">
@@ -223,7 +223,7 @@ export const ExpenseDetailPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-gutter-sm shrink-0 ml-gutter-md">
+                    <div className="flex flex-wrap items-center gap-gutter-sm sm:ml-gutter-md">
                       {isPaid ? (
                         <span className="flex items-center gap-gutter-xs text-success font-medium">
                           <CheckCircle className="h-4 w-4" />
@@ -306,19 +306,19 @@ export const ExpenseDetailPage: React.FC = () => {
               return (
                 <div
                   key={memberId}
-                  className="flex items-center justify-between p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors"
+                  className="flex flex-col items-start gap-gutter-sm p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-gutter-md">
+                  <div className="flex min-w-0 items-center gap-gutter-md">
                     <Avatar name={member?.name || 'Unknown'} size="md" />
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-body-md font-medium text-on-surface">{member?.name || 'Unknown'}</p>
-                      <p className="text-body-sm text-on-surface-variant">
+                      <p className="break-all text-body-sm text-on-surface-variant">
                         {member?.email}
                         {member?.upiHandle && ` • ${member.upiHandle}`}
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-left sm:text-right">
                     <p className="text-body-md font-medium text-on-surface money tabular-nums">
                       {formatCurrency(share?.amount || 0)}
                     </p>

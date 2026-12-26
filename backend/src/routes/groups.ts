@@ -1,7 +1,8 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import type { GroupMember } from '@prisma/client';
 import { prisma } from '../config/prisma';
-import { authenticate, requireSuperAdmin, requireGroupMember, requireGroupAdmin } from '../middleware/auth';
+import { authenticate, requireSuperAdmin, requireGroupMember } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
@@ -9,6 +10,17 @@ import { createNotification } from '../services/notifications';
 import { calculateGroupBalances, getGroupBalanceSummary } from '../services/balance';
 
 const router = Router();
+
+function requireLocalGroupAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.groupRole !== 'ADMIN') {
+    return res.status(403).json({ error: 'Group admin access required' });
+  }
+  next();
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
+}
 
 const createGroupSchema = z.object({
   body: z.object({
@@ -28,10 +40,7 @@ const updateGroupSchema = z.object({
 
 const addMemberSchema = z.object({
   body: z.object({
-    userId: z.string(),
-    name: z.string().min(1).max(100),
-    email: z.string().email(),
-    upiHandle: z.string().optional(),
+    email: z.string().trim().toLowerCase().email().max(254),
   }),
   params: z.object({ groupId: z.string() }),
 });
@@ -111,7 +120,7 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
 router.get('/:groupId/members', authenticate, requireGroupMember(), asyncHandler(async (req: Request, res: Response) => {
   const members = await prisma.groupMember.findMany({
     where: { groupId: req.params.groupId, status: 'ACTIVE' },
-    select: { id: true, userId: true, name: true, email: true, avatarUrl: true, role: true, upiHandle: true, joinedAt: true },
+    select: { id: true, groupId: true, userId: true, name: true, email: true, avatarUrl: true, role: true, status: true, upiHandle: true, joinedAt: true },
     orderBy: { joinedAt: 'asc' },
   });
   res.json({ members });
@@ -216,39 +225,85 @@ router.delete('/:groupId', authenticate, requireSuperAdmin, asyncHandler(async (
   res.json({ success: true });
 }));
 
-router.post('/:groupId/members', authenticate, requireSuperAdmin, validate(addMemberSchema), asyncHandler(async (req: Request, res: Response) => {
-  const { userId, name, email, upiHandle } = req.body;
+router.post('/:groupId/members', authenticate, requireGroupMember(), requireLocalGroupAdmin, validate(addMemberSchema), asyncHandler(async (req: Request, res: Response) => {
+  const { email } = req.body;
   const groupId = req.params.groupId;
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: 'insensitive' } },
+    select: { id: true, name: true, email: true, avatarUrl: true },
+  });
+  if (!user) throw ApiError.notFound('No SubTrack account found with that email');
 
-  const existing = await prisma.groupMember.findUnique({ where: { groupId_userId: { groupId, userId } } });
-  if (existing) {
-    if (existing.status === 'ACTIVE') throw ApiError.conflict('User already a member');
-    await prisma.groupMember.update({ where: { id: existing.id }, data: { status: 'ACTIVE', joinedAt: new Date() } });
-    return res.json({ member: existing });
+  const group = await prisma.group.findUniqueOrThrow({
+    where: { id: groupId },
+    select: { name: true },
+  });
+  const existing = await prisma.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId: user.id } },
+  });
+  if (existing?.status === 'ACTIVE') {
+    throw ApiError.conflict('This account is already a member of the group');
   }
 
-  const member = await prisma.groupMember.create({
-    data: { groupId, userId, name, email, upiHandle, role: 'MEMBER', status: 'ACTIVE' },
-  });
+  let member: GroupMember;
+  if (existing) {
+    if (existing.status !== 'INACTIVE') {
+      throw ApiError.conflict('This account already has a membership in the group');
+    }
+
+    const reactivated = await prisma.groupMember.updateMany({
+      where: { id: existing.id, status: 'INACTIVE' },
+      data: {
+        status: 'ACTIVE',
+        joinedAt: new Date(),
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+      },
+    });
+    if (reactivated.count === 0) {
+      throw ApiError.conflict('This account is already a member of the group');
+    }
+    member = await prisma.groupMember.findUniqueOrThrow({ where: { id: existing.id } });
+  } else {
+    try {
+      member = await prisma.groupMember.create({
+        data: {
+          groupId,
+          userId: user.id,
+          name: user.name,
+          email: user.email,
+          avatarUrl: user.avatarUrl,
+          role: 'MEMBER',
+          status: 'ACTIVE',
+        },
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw ApiError.conflict('This account is already a member of the group');
+      }
+      throw error;
+    }
+  }
 
   await logActivity({
     actorId: req.user!.id,
     actorName: req.user!.name,
     action: 'added member',
-    target: `${member.name} to group`,
+    target: `${member.name} to ${group.name}`,
     category: 'MEMBER',
     groupId,
   });
 
   await createNotification({
-    userId: userId,
-    title: `Added to group`,
-    body: `You've been added to a new group`,
+    userId: user.id,
+    title: `Added to group: ${group.name}`,
+    body: `You've been added to "${group.name}"`,
     type: 'INFO',
     relatedId: groupId,
   });
 
-  res.status(201).json({ member });
+  res.status(existing ? 200 : 201).json({ member });
 }));
 
 router.delete('/:groupId/members/:memberId', authenticate, requireSuperAdmin, asyncHandler(async (req: Request, res: Response) => {

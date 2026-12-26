@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -7,7 +7,12 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { Settings, LogOut, Bell, Shield, Sun } from 'lucide-react';
+import { Settings, LogOut, Bell, Shield, Sun, Download } from 'lucide-react';
+import {
+  getPwaInstallState,
+  promptPwaInstall,
+  subscribeToPwaInstall,
+} from '../../services/pwaInstall';
 
 interface UserProfile {
   id: string;
@@ -28,6 +33,13 @@ export const MemberProfilePage: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
   const [themeError, setThemeError] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
+  const [installMessage, setInstallMessage] = useState<string | null>(null);
+  const installState = useSyncExternalStore(
+    subscribeToPwaInstall,
+    getPwaInstallState,
+    getPwaInstallState,
+  );
 
   const [formData, setFormData] = useState({
     name: '',
@@ -79,9 +91,24 @@ export const MemberProfilePage: React.FC = () => {
     }
   };
 
+  const handleInstall = async () => {
+    setInstalling(true);
+    setInstallMessage(null);
+    try {
+      const outcome = await promptPwaInstall();
+      if (outcome === 'dismissed') {
+        setInstallMessage('Install was dismissed. You can try again from your browser menu.');
+      }
+    } catch (err) {
+      setInstallMessage(err instanceof Error ? err.message : 'SubTrack could not be installed. Please try again.');
+    } finally {
+      setInstalling(false);
+    }
+  };
+
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl mx-auto">
         <LoadingSkeleton variant="overview" />
       </div>
     );
@@ -97,12 +124,12 @@ export const MemberProfilePage: React.FC = () => {
       {/* Profile Header */}
       <Card>
         <CardContent className="p-gutter-lg">
-          <div className="flex items-center gap-gutter-lg">
+          <div className="flex min-w-0 items-center gap-gutter-lg">
             <Avatar name={profile?.name || 'User'} size="lg" />
-            <div className="flex-1">
-              <h2 className="text-headline-md font-headline text-on-surface">{profile?.name}</h2>
-              <p className="text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
-              <div className="flex items-center gap-gutter-md mt-gutter-md">
+            <div className="min-w-0 flex-1">
+              <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
+              <p className="break-all text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
+              <div className="flex flex-wrap items-center gap-gutter-md mt-gutter-md">
                 <span
                   className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
                     profile?.role === 'super_admin'
@@ -214,6 +241,45 @@ export const MemberProfilePage: React.FC = () => {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <Download className="h-5 w-5 text-on-surface-variant" aria-hidden="true" />
+            <span className="text-title-md font-title text-on-surface">Install SubTrack</span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-gutter-md">
+          {installState === 'installable' ? (
+            <>
+              <p className="text-body-sm text-on-surface-variant">
+                Add SubTrack to your home screen for quick access.
+              </p>
+              <Button
+                type="button"
+                onClick={handleInstall}
+                loading={installing}
+                className="w-full sm:w-auto"
+              >
+                Install SubTrack
+              </Button>
+            </>
+          ) : installState === 'ios-instructions' ? (
+            <p className="text-body-sm text-on-surface-variant">
+              In Safari, tap Share, then choose Add to Home Screen.
+            </p>
+          ) : installState === 'installed' ? (
+            <p className="text-body-sm text-on-surface-variant">SubTrack is installed on this device.</p>
+          ) : (
+            <p className="text-body-sm text-on-surface-variant">
+              Install is not available in this browser. You can still use SubTrack here.
+            </p>
+          )}
+          <p role="status" aria-live="polite" className="text-body-sm text-on-surface-variant">
+            {installMessage}
+          </p>
+        </CardContent>
+      </Card>
+
       {/* Preferences */}
       <Card>
         <CardHeader>
@@ -256,14 +322,14 @@ export const MemberProfilePage: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between p-gutter-md bg-danger-container/10 rounded-lg">
+          <div className="flex flex-col items-start gap-gutter-md p-gutter-md bg-danger-container/10 rounded-lg sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-body-md font-medium text-text-danger">Delete Account</p>
               <p className="text-body-sm text-on-surface-variant">
                 Permanently delete your account and all data. This cannot be undone.
               </p>
             </div>
-            <Button variant="destructive">Delete Account</Button>
+            <Button variant="destructive" className="w-full sm:w-auto">Delete Account</Button>
           </div>
         </CardContent>
       </Card>
