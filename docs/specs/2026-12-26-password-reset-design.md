@@ -8,7 +8,7 @@ Make the existing “Forgot password?” entry point provide a secure, working w
 
 - Add public `/forgot-password` and `/reset-password` screens using the existing light `AuthLayout`.
 - Implement the existing backend forgot/reset endpoints.
-- Send one-time reset links through the deployed backend's configured SMTP settings.
+- Send one-time reset links through Resend's HTTP API with a bounded request timeout.
 - Invalidate existing login sessions after a successful password reset.
 - Do not add password display, default admin credentials, or an admin-set-password screen.
 
@@ -42,13 +42,13 @@ Make the existing “Forgot password?” entry point provide a secure, working w
 ## Backend and deployment
 
 - Add the Prisma reset-token model and user token-version field.
-- Use the already-configured SMTP environment variables; add the mailer dependency and a focused email service.
+- Use `RESEND_API_KEY` and `EMAIL_FROM` in the deployed backend; do not commit provider credentials.
 - Validate request bodies and reset tokens at the route boundary.
-- Deploy the schema through the existing `prisma db push` startup process. No SMTP credentials belong in source control.
+- Deploy the schema through the existing `prisma db push` startup process. No Resend credentials belong in source control.
 
 ## Verification
 
-- Backend tests: generic response for known/unknown emails, token expiry and single use, invalid token rejection, password hash update, session-version invalidation, and SMTP failure behavior.
+- Backend tests: generic response for known/unknown emails, token expiry and single use, invalid token rejection, password hash update, session-version invalidation, and Resend failure/timeout behavior.
 - Frontend tests: public routes, form validation, request confirmation, invalid/expired token states, success-to-login flow, and input preservation.
 - Use a mocked mailer in automated tests; never send real reset emails from tests.
 - Run backend and frontend builds, linters, focused tests, and an accessibility scan of both screens.

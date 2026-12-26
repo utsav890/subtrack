@@ -23,12 +23,9 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET!,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
 
-  // Email (optional)
-  smtpHost: process.env.SMTP_HOST,
-  smtpPort: parseInt(process.env.SMTP_PORT || '587', 10),
-  smtpUser: process.env.SMTP_USER,
-  smtpPass: process.env.SMTP_PASS,
-  emailFrom: process.env.EMAIL_FROM || 'SubTrack <noreply@subtrack.app>',
+  // Email
+  resendApiKey: process.env.RESEND_API_KEY?.trim(),
+  emailFrom: process.env.EMAIL_FROM?.trim() || 'onboarding@resend.dev',
 
   // File upload
   maxFileSize: parseInt(process.env.MAX_FILE_SIZE || '5242880', 10), // 5MB

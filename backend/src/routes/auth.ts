@@ -12,8 +12,8 @@ import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
 import { validate } from '../middleware/validation';
 import {
+  assertPasswordResetEmailConfigured,
   sendPasswordResetEmail,
-  verifyPasswordResetEmailTransport,
 } from '../services/passwordResetEmail';
 import {
   createPasswordResetToken,
@@ -71,11 +71,17 @@ const resetRequestMessage = 'If an account exists for that email, reset instruct
 const resetServiceUnavailableMessage = 'Password reset is temporarily unavailable. Please try again later.';
 
 function logPasswordResetMailError(error: unknown) {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-      ? error.code
-      : 'UNKNOWN';
-  console.error('Password reset email delivery failed', { code });
+  const details: { code: string; message: string; status?: number } = {
+    code:
+      typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : 'UNKNOWN',
+    message: error instanceof Error ? error.message : 'Unknown password reset email error',
+  };
+  if (typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number') {
+    details.status = error.status;
+  }
+  console.error('Password reset email delivery failed', details);
 }
 
 function setTokenCookie(res: Response, token: string) {
@@ -316,7 +322,7 @@ router.post(
   validate(forgotPasswordSchema),
   asyncHandler(async (req: Request, res: Response) => {
     try {
-      await verifyPasswordResetEmailTransport();
+      assertPasswordResetEmailConfigured();
     } catch (error) {
       logPasswordResetMailError(error);
       throw new ApiError(resetServiceUnavailableMessage, 503, 'SERVICE_UNAVAILABLE');

@@ -148,12 +148,11 @@ Render reads `render.yaml` from the repository. Set these variables in the Rende
 - `JWT_SECRET`: a strong random production secret
 - `JWT_EXPIRES_IN`: token lifetime (defaults to `7d`)
 - `FRONTEND_URL`: exact Vercel frontend origin
-- `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`: credentials for the SMTP provider used by password recovery
-- `SMTP_PORT`: SMTP port (defaults to `587`; port `465` uses implicit TLS)
-- `EMAIL_FROM`: sender address verified by the SMTP provider
+- `RESEND_API_KEY`: Resend API key used to deliver password-reset emails
+- `EMAIL_FROM`: sender verified by Resend; defaults to `onboarding@resend.dev` for testing
 - `NODE_ENV=production`
 
-Set the SMTP values in the Render dashboard, not in source control or Vercel. Password recovery returns a service-unavailable response until the SMTP transport can verify and send mail. The backend build runs `prisma generate` and `npm run build`. Startup runs `prisma db push` before starting Express.
+Set the Resend API key in the Render dashboard, not in source control or Vercel. Email requests use Resend's HTTP API with a 10-second timeout. Password recovery returns a service-unavailable response until `RESEND_API_KEY` is configured and Resend accepts the request. The backend build runs `prisma generate` and `npm run build`. Startup runs `prisma db push` before starting Express.
 
 ### Supabase PostgreSQL setup
 
