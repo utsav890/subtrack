@@ -279,7 +279,7 @@ export const MemberDashboardPage: React.FC = () => {
           <Card>
             <CardContent className="py-gutter-xl text-center">
               <EmptyState
-                icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">folder_group</span>}
+                icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">folder_shared</span>}
                 title="No groups yet"
                 description="Create or join a group to start splitting expenses with friends."
                 action={

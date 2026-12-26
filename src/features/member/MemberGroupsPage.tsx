@@ -176,7 +176,7 @@ export const MemberGroupsPage: React.FC = () => {
         <Card>
           <CardContent className="py-gutter-xl text-center">
             <EmptyState
-              icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">folder_group</span>}
+              icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">folder_shared</span>}
               title="No groups yet"
               description="Create a group to start splitting expenses with friends."
               action={

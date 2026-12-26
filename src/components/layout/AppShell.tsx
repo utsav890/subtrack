@@ -93,7 +93,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 ].join(' ')
               }
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">folder_group</span>
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">folder_shared</span>
               <span>Groups</span>
             </NavLink>
             <NavLink

@@ -12,14 +12,14 @@ export interface NavItem {
 export const adminNavItems: NavItem[] = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard' },
   { to: '/admin/users', label: 'Users', icon: 'groups' },
-  { to: '/admin/groups', label: 'Groups', icon: 'folder_group' },
+  { to: '/admin/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/admin/expenses', label: 'Expenses', icon: 'receipt_long' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
 
 export const memberNavItems: NavItem[] = [
   { to: '/member/home', label: 'Home', icon: 'home' },
-  { to: '/member/groups', label: 'Groups', icon: 'folder_group' },
+  { to: '/member/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/member/activity', label: 'Activity', icon: 'history' },
   { to: '/member/profile', label: 'Profile', icon: 'person' },
 ];
