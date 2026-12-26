@@ -9,7 +9,7 @@ import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils
 import { CATEGORY_ICONS } from '../../data/mockData';
 import { ArrowRight, CheckCircle, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 interface Expense {
   id: string;
@@ -187,9 +187,9 @@ export const TransactionHistoryPage: React.FC = () => {
               <Card>
                 <CardContent className="p-0">
                   <div className="space-y-0">
-                    <StaggerGroup className="space-y-0">
+                    <StaggerGroup respectReducedMotion className="space-y-0">
                       {items.map((item) => (
-                        <motion.div key={`${item.type}-${item.data.id}`} variants={listItemVariants}>
+                        <motion.div key={`${item.type}-${item.data.id}`} variants={memberListItemVariants}>
                           <div
                             className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                           >

@@ -60,27 +60,27 @@ export const Modal: React.FC<ModalProps> = ({
     return createPortal(
       <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
         <div
-          className="fixed inset-0 bg-[#202522]/30 transition-opacity"
+          className="fixed inset-0 bg-black/30 transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
         <div
           ref={panelRef}
           tabIndex={-1}
-          className="relative z-10 w-full max-w-md bg-white h-full border-l border-[#E8EBE7] shadow-lg flex flex-col outline-none"
+          className="relative z-10 w-full max-w-md bg-surface-container-lowest text-on-surface h-full border-l border-outline-variant shadow-lg flex flex-col outline-none"
         >
-          <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E8EBE7]">
+          <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
             <div>
-              <h2 className="text-base font-semibold text-[#202522] font-display">{title}</h2>
-              {description && <p className="text-xs text-[#59615B] mt-0.5">{description}</p>}
+              <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
+              {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
             </div>
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-              <X className="h-4 w-4 text-[#59615B]" />
+              <X className="h-4 w-4 text-on-surface-variant" />
             </Button>
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {footer && (
-            <div className="px-5 py-3.5 border-t border-[#E8EBE7] bg-[#F6F7F5]/60 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2">
               {footer}
             </div>
           )}
@@ -97,7 +97,7 @@ export const Modal: React.FC<ModalProps> = ({
       aria-modal="true"
     >
       <div
-        className="fixed inset-0 bg-[#202522]/30 transition-opacity"
+        className="fixed inset-0 bg-black/30 transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -105,23 +105,23 @@ export const Modal: React.FC<ModalProps> = ({
         ref={panelRef}
         tabIndex={-1}
         className={[
-          'relative z-10 w-full bg-white border border-[#E8EBE7] shadow-lg flex flex-col max-h-[90vh] outline-none',
+          'relative z-10 w-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-lg flex flex-col max-h-[90vh] outline-none',
           'rounded-t-2xl sm:rounded-xl',
           sizeClasses[size],
         ].join(' ')}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#E8EBE7]">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
           <div>
-            <h2 className="text-base font-semibold text-[#202522] font-display">{title}</h2>
-            {description && <p className="text-xs text-[#59615B] mt-0.5">{description}</p>}
+            <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
+            {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
           </div>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4 text-[#59615B]" />
+            <X className="h-4 w-4 text-on-surface-variant" />
           </Button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
-          <div className="px-5 py-3.5 border-t border-[#E8EBE7] bg-[#F6F7F5]/60 flex items-center justify-end gap-2 rounded-b-xl">
+          <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2 rounded-b-xl">
             {footer}
           </div>
         )}

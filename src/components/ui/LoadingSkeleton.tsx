@@ -6,7 +6,7 @@ export interface LoadingSkeletonProps {
 }
 
 const Bone: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`animate-pulse rounded bg-[#E8EBE7]/80 ${className}`} />
+  <div className={`animate-pulse rounded bg-surface-container-high ${className}`} />
 );
 
 export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
@@ -19,7 +19,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="rounded-xl border border-[#E8EBE7] bg-white p-4 flex flex-col gap-2.5"
+            className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-2.5"
           >
             <Bone className="h-3 w-20" />
             <Bone className="h-6 w-24" />
@@ -35,7 +35,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
       <div className="space-y-6">
         <LoadingSkeleton variant="cards" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 rounded-xl border border-[#E8EBE7] bg-white p-4 space-y-3">
+          <div className="lg:col-span-2 rounded-xl border border-outline-variant bg-surface-container-lowest p-4 space-y-3">
             <Bone className="h-4 w-40" />
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center justify-between py-2">
@@ -50,7 +50,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
               </div>
             ))}
           </div>
-          <div className="rounded-xl border border-[#E8EBE7] bg-white p-4 space-y-3">
+          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 space-y-3">
             <Bone className="h-4 w-32" />
             <Bone className="h-24 w-full" />
             <Bone className="h-9 w-full" />
@@ -62,8 +62,8 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
 
   if (variant === 'table') {
     return (
-      <div className="rounded-xl border border-[#E8EBE7] bg-white overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#E8EBE7] bg-[#F6F7F5] flex gap-6">
+      <div className="rounded-xl border border-outline-variant bg-surface-container-lowest overflow-hidden">
+        <div className="px-4 py-3 border-b border-outline-variant bg-surface-container-low flex gap-6">
           <Bone className="h-3 w-24" />
           <Bone className="h-3 w-28" />
           <Bone className="h-3 w-20" />
@@ -72,7 +72,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
         {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}
-            className="px-4 py-3.5 border-b border-[#E8EBE7] last:border-b-0 flex items-center gap-4"
+            className="px-4 py-3.5 border-b border-outline-variant last:border-b-0 flex items-center gap-4"
           >
             <Bone className="h-8 w-8 rounded-full shrink-0" />
             <div className="flex-1 space-y-1.5">
@@ -88,7 +88,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
   }
 
   return (
-    <div className="rounded-xl border border-[#E8EBE7] bg-white divide-y divide-[#E8EBE7]">
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest divide-y divide-outline-variant">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">

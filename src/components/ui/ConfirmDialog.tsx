@@ -46,7 +46,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </>
       }
     >
-      <p className="text-sm text-[#59615B] leading-relaxed">{description}</p>
+      <p className="text-sm text-on-surface-variant leading-relaxed">{description}</p>
     </Modal>
   );
 };

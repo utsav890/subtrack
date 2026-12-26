@@ -13,20 +13,20 @@ export interface StateBannerProps {
 
 const styles = {
   error: {
-    box: 'bg-[#FBECEB] border-[#F2C7C4] text-[#202522]',
-    icon: <AlertCircle className="h-4 w-4 text-[#D75C54] shrink-0 mt-0.5" />,
+    box: 'bg-danger-container border-danger/30 text-on-danger-container',
+    icon: <AlertCircle className="h-4 w-4 text-danger shrink-0 mt-0.5" />,
   },
   warning: {
-    box: 'bg-[#FDF6E7] border-[#F3DFB4] text-[#202522]',
-    icon: <AlertCircle className="h-4 w-4 text-[#D69B35] shrink-0 mt-0.5" />,
+    box: 'bg-warning-container border-warning/30 text-on-warning-container',
+    icon: <AlertCircle className="h-4 w-4 text-warning shrink-0 mt-0.5" />,
   },
   success: {
-    box: 'bg-[#E6F1E9] border-[#C8E2D0] text-[#202522]',
-    icon: <CheckCircle2 className="h-4 w-4 text-[#26845B] shrink-0 mt-0.5" />,
+    box: 'bg-success-container border-success/30 text-on-success-container',
+    icon: <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />,
   },
   info: {
-    box: 'bg-[#F6F7F5] border-[#E8EBE7] text-[#202522]',
-    icon: <Info className="h-4 w-4 text-[#253D32] shrink-0 mt-0.5" />,
+    box: 'bg-surface-container-low border-outline-variant text-on-surface',
+    icon: <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />,
   },
 };
 
@@ -48,7 +48,7 @@ export const StateBanner: React.FC<StateBannerProps> = ({
         {s.icon}
         <div>
           <p className="text-sm font-medium">{title}</p>
-          {description && <p className="text-xs text-[#59615B] mt-0.5">{description}</p>}
+          {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
         </div>
       </div>
       {actionLabel && onAction && (

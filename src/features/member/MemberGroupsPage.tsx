@@ -11,7 +11,7 @@ import { formatCurrency } from '../../utils/format';
 import { Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { motion } from 'framer-motion';
-import { HoverCard, listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { HoverCard, memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 interface GroupSummary {
   group: any;
@@ -75,9 +75,12 @@ export const MemberGroupsPage: React.FC = () => {
       />
 
       {groups.length > 0 ? (
-        <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+        <StaggerGroup
+          respectReducedMotion
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md"
+        >
           {groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => (
-            <motion.div key={group.id} variants={listItemVariants} className="block group">
+            <motion.div key={group.id} variants={memberListItemVariants} className="block group">
               <Link
                 to={`/member/groups/${group.id}`}
                 className="block"

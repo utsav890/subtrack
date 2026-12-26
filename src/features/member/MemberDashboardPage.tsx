@@ -11,7 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { Plus } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { listItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
+import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 
 interface DashboardData {
   totalOwed: number;
@@ -100,7 +100,7 @@ export const MemberDashboardPage: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-display text-on-surface money tabular-nums text-success">
+            <div className="text-3xl font-display text-on-surface money tabular-nums text-accent">
               {formatCurrency(data?.totalOwed || 0)}
             </div>
             <p className="text-body-sm text-on-surface-variant mt-1">
@@ -179,9 +179,12 @@ export const MemberDashboardPage: React.FC = () => {
         </div>
 
         {data?.groups && data.groups.length > 0 ? (
-          <StaggerGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+          <StaggerGroup
+            respectReducedMotion
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md"
+          >
             {data.groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => (
-              <motion.div key={group.id} variants={listItemVariants} className="block group">
+              <motion.div key={group.id} variants={memberListItemVariants} className="block group">
                 <Link
                   to={`/member/groups/${group.id}`}
                   className="block"

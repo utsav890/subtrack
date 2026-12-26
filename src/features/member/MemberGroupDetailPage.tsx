@@ -11,7 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 type Tab = 'overview' | 'expenses' | 'members' | 'settlements';
 
@@ -287,9 +287,9 @@ export const MemberGroupDetailPage: React.FC = () => {
       {expenses.length > 0 ? (
         <Card>
           <CardContent className="p-0">
-            <StaggerGroup className="space-y-0">
+            <StaggerGroup respectReducedMotion className="space-y-0">
               {expenses.map((expense) => (
-                <motion.div key={expense.id} variants={listItemVariants} className="block">
+                <motion.div key={expense.id} variants={memberListItemVariants} className="block">
                   <Link
                     to={`/member/expenses/${expense.id}`}
                     className="block p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
@@ -355,9 +355,9 @@ export const MemberGroupDetailPage: React.FC = () => {
 
       <Card>
         <CardContent className="p-0">
-          <StaggerGroup className="space-y-0">
+          <StaggerGroup respectReducedMotion className="space-y-0">
             {members.map((member) => (
-              <motion.div key={member.id} variants={listItemVariants}>
+              <motion.div key={member.id} variants={memberListItemVariants}>
                 <div
                   className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0"
                 >

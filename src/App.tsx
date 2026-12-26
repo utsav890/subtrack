@@ -1,8 +1,8 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { pageVariants } from './components/ui/Motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { memberPageVariants, pageVariants } from './components/ui/Motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ToastProvider } from './context/ToastContext';
@@ -143,6 +143,22 @@ const NotFoundPage: React.FC = () => {
 };
 
 const AppRoutes: React.FC = () => {
+  const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
+  const isMemberRoute = location.pathname.startsWith('/member/');
+
+  useLayoutEffect(() => {
+    if (isMemberRoute) {
+      document.documentElement.dataset.theme = 'member-dark';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
+  }, [isMemberRoute]);
+
   return (
     <>
       <RouteRoleSync />
@@ -167,11 +183,15 @@ const AppRoutes: React.FC = () => {
               <ProtectedRoute>
                 <AppShell>
                   <motion.div
-                    key={useLocation().pathname}
-                    variants={pageVariants}
-                    initial="initial"
+                    key={location.pathname}
+                    variants={isMemberRoute ? memberPageVariants : pageVariants}
+                    initial={isMemberRoute && prefersReducedMotion ? false : 'initial'}
                     animate="animate"
-                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    transition={
+                      isMemberRoute && prefersReducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.18, ease: 'easeOut' }
+                    }
                     className="min-w-0"
                   >
                     <Routes>
