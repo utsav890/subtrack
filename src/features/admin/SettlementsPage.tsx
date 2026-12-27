@@ -232,7 +232,7 @@ export const AdminSettlementsPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
         <Card>
           <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Total Volume</p>
+            <p className="text-label-sm font-label text-on-surface-variant">Settlement Volume</p>
             <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
               {formatCurrency(totalAmount)}
             </p>

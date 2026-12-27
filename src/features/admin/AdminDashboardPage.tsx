@@ -198,13 +198,13 @@ export const AdminDashboardPage: React.FC = () => {
           />
         )}
 
-        {/* Hero Stat: Total Volume */}
+        {/* Hero Stat: Expense Volume */}
         <Card>
           <CardContent className="p-gutter-lg">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-gutter-md">
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-gutter-sm">
-                  <p className="text-label-sm font-label text-on-surface-variant">Total Volume</p>
+                  <p className="text-label-sm font-label text-on-surface-variant">Expense Volume</p>
                   <span className="text-body-sm text-success">
                     <TrendingUp className="h-3 w-3" />
                   </span>
@@ -248,8 +248,8 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: 'Total Volume',
-              value: `₹${stats.totalAmount.toLocaleString()}`,
+              label: 'Settlement Volume',
+              value: `₹${stats.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
               icon: <Wallet className="h-5 w-5" />,
               iconBg: 'bg-accent-tint',
               iconColor: 'text-on-accent-tint',

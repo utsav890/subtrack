@@ -382,3 +382,11 @@ html[data-theme='dark'] :focus-visible {
 }
 
 /* Visually hidden utility for accessibility */
+
+/* Hide mobile bottom navigation bar on desktop viewports (>= 1025px) and remove
+   reserved bottom padding so desktop views don't leave empty whitespace */
+@media (min-width: 1025px) {
+  .member-bottom-nav {
+    display: none;
+  }
+}
