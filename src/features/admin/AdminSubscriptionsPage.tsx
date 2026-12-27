@@ -51,7 +51,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
 
   const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (retries = 3) => {
     try {
       setLoading(true);
       const [subResp, groupResp] = await Promise.all([
@@ -60,7 +60,12 @@ export const AdminSubscriptionsPage: React.FC = () => {
       ]);
       setSubscriptions(subResp.subscriptions || []);
       setGroups(groupResp);
+      setLoadError(null);
     } catch (err) {
+      if (retries > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return loadData(retries - 1);
+      }
       setLoadError(err instanceof Error ? err.message : 'Failed to load subscriptions.');
     } finally {
       setLoading(false);

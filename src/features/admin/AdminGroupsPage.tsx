@@ -54,9 +54,9 @@ export const AdminGroupsPage: React.FC = () => {
         const groupList = await apiClient.listGroups();
         // Enhance with stats from balances and recentExpenses
         const enhancedGroups = groupList.map((g: any) => {
-          const memberCount = g.balances?.length || 0;
-          const totalExpenses = g.recentExpenses?.length || 0;
-          const totalAmount = g.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
+          const memberCount = g._count?.members?.members?.length || g.balances?.length || 0;
+          const totalExpenses = g._count?.expenses || g.recentExpenses?.length || 0;
+          const totalAmount = g.expenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
           return {
             ...g,
             memberCount,
@@ -146,7 +146,7 @@ export const AdminGroupsPage: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Group Management"
-        subtitle={`Manage all ${groups.length} groups`}
+        subtitle={groups.length === 1 ? 'Manage 1 group' : `Manage all ${groups.length} groups`}
         actions={
           <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
             Create Group

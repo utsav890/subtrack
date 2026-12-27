@@ -212,6 +212,7 @@ export const AdminFeedbackPage: React.FC = () => {
                 placeholder="Search title, description, member..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
               />
             </div>
             <Select

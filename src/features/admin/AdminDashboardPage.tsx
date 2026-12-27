@@ -26,25 +26,6 @@ interface AdminStats {
   completedSettlements: number;
 }
 
-interface ExpenseWithGroup {
-  id: string;
-  groupId: string;
-  title: string;
-  amount: number;
-  category: string;
-  date: string;
-  paidBy: string;
-  participants: string[];
-  splitMethod: string;
-  shares: Array<{ memberId: string; amount: number; paid: boolean; paidAt?: string }>;
-  description?: string;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  paidByName?: string;
-  groupName?: string;
-}
-
 interface SettlementWithGroup {
   id: string;
   groupId: string;
@@ -60,6 +41,7 @@ interface SettlementWithGroup {
   toMemberName?: string;
   expenseTitle?: string;
   groupName?: string;
+  group?: { id: string; name: string };
 }
 
 interface ActivityItem {
@@ -119,19 +101,19 @@ export const AdminDashboardPage: React.FC = () => {
       });
 
       const activity: ActivityItem[] = [
-        ...allExpenses.slice(0, 5).map((e: ExpenseWithGroup): ActivityItem => ({
+        ...allExpenses.slice(0, 5).map((e: Expense): ActivityItem => ({
           type: 'expense',
           title: e.title,
           amount: e.amount,
           date: e.date,
-          groupName: e.groupName || 'Unknown',
+          groupName: (e as any).group?.name || 'Unknown',
         })),
         ...allSettlements.slice(0, 5).map((s: SettlementWithGroup): ActivityItem => ({
           type: 'settlement',
           title: s.expenseTitle || 'Settlement',
           amount: s.amount,
           date: s.createdAt,
-          groupName: s.groupName || 'Unknown',
+          groupName: s.group?.name || 'Unknown',
           status: s.status,
         })),
       ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
@@ -394,7 +376,7 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="text-title-md font-title text-on-surface">Quick Actions</span>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                 <a
                   href="/admin/users"
                   className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"

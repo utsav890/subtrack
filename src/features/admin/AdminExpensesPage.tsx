@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Card, CardContent } from '../../components/ui/Card';
@@ -42,7 +43,9 @@ export const AdminExpensesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const categories = ['all', 'food', 'transport', 'entertainment', 'shopping', 'bills', 'travel', 'health', 'other'];
 
@@ -72,7 +75,7 @@ export const AdminExpensesPage: React.FC = () => {
         expense.groupName?.toLowerCase().includes(search.toLowerCase()) ||
         expense.paidByName?.toLowerCase().includes(search.toLowerCase());
       const matchesGroup = !selectedGroupId || expense.groupId === selectedGroupId;
-      const matchesCategory = selectedCategory === 'all' || expense.category === selectedCategory;
+      const matchesCategory = selectedCategory === 'all' || expense.category.toUpperCase() === selectedCategory.toUpperCase();
       return matchesSearch && matchesGroup && matchesCategory;
     });
   }, [expenses, search, selectedGroupId, selectedCategory]);
@@ -98,6 +101,19 @@ export const AdminExpensesPage: React.FC = () => {
       showToast({ variant: 'error', title: 'Failed to clear expenses' });
     } finally {
       setClearingExpenses(false);
+    }
+  };
+
+  const handleDeleteExpense = async (expenseId: string) => {
+    if (!confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+      return;
+    }
+    try {
+      await apiClient.deleteExpense(expenseId);
+      showToast({ variant: 'success', title: 'Expense deleted' });
+      setExpenses(expenses.filter((e) => e.id !== expenseId));
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to delete expense' });
     }
   };
 
@@ -217,13 +233,42 @@ export const AdminExpensesPage: React.FC = () => {
                       <p className="text-body-sm text-on-surface-variant">{formatShortDate(expense.date)}</p>
                     </div>
                     <div className="flex items-center gap-gutter-xs">
-                      <button
-                        type="button"
-                        className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
-                        aria-label="More options"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                          aria-label="More options"
+                          onClick={() => setOpenMenuId(openMenuId === expense.id ? null : expense.id)}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+                        {openMenuId === expense.id && (
+                          <div className="absolute right-0 mt-gutter-xs w-48 rounded-md border border-outline-variant bg-surface-container-lowest shadow-lg py-gutter-xs z-50">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                navigate(`/member/expenses/${expense.id}`);
+                              }}
+                              className="w-full text-left p-gutter-sm text-on-surface hover:bg-surface-container-lowest transition-colors text-sm"
+                            >
+                              View Details
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                if (confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+                                  handleDeleteExpense(expense.id);
+                                }
+                              }}
+                              className="w-full text-left p-gutter-sm text-danger hover:bg-danger-container/10 transition-colors text-sm"
+                            >
+                              Delete Expense
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -239,7 +284,7 @@ export const AdminExpensesPage: React.FC = () => {
             <EmptyState
               icon={<CreditCard className="h-5 w-5 text-on-surface-variant" />}
               title="No expenses found"
-              description={search ? 'Try adjusting your search or filters' : 'No expenses in the system yet'}
+              description={search ? 'Try adjusting your search or filters' : selectedCategory !== 'all' ? 'No expenses match your filters' : 'No expenses in the system yet'}
             />
           </CardContent>
         </Card>

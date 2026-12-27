@@ -54,21 +54,21 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       prisma.expense.findMany({ take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
     ]);
 
-    const totalAmount = totalAmountResult._sum.amount || new Decimal(0);
+    const totalAmount = totalAmountResult._sum.amount ? totalAmountResult._sum.amount.toNumber() : 0;
 
     res.json({
       stats: {
         totalUsers,
         totalGroups,
         totalExpenses,
-        totalAmount: formatCurrency(totalAmount),
+        totalAmount,
         pendingSettlements,
         completedSettlements,
       },
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
         ...e,
-        amount: formatCurrency(e.amount),
+        amount: e.amount.toNumber(),
       })),
     });
   } catch (error) {
@@ -198,6 +198,11 @@ router.get('/groups', async (req: Request, res: Response) => {
         include: {
           owner: { select: { id: true, name: true, email: true } },
           _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: true } },
+          expenses: {
+            select: { amount: true },
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+          },
         },
       }),
       prisma.group.count({ where }),
@@ -328,7 +333,7 @@ router.get('/expenses', async (req: Request, res: Response) => {
       prisma.expense.count({ where }),
     ]);
 
-    res.json({ expenses: expenses.map((e) => ({ ...e, amount: formatCurrency(e.amount) })), total });
+    res.json({ expenses: expenses.map((e) => ({ ...e, amount: e.amount.toNumber() })), total });
   } catch (error) {
     console.error('Expenses list error:', error);
     res.status(500).json({ error: 'Failed to load expenses' });
