@@ -10,7 +10,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { formatCurrency, formatRelativeDate } from '../../utils/format';
+import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import type { Expense } from '../../types/domain';
 import { Users, FolderOpen, CreditCard, AlertCircle, CheckCircle, LogOut, Wallet, TrendingUp } from 'lucide-react';
@@ -207,18 +207,18 @@ export const AdminDashboardPage: React.FC = () => {
           <CardContent className="p-gutter-lg">
             <div className="flex items-center justify-between gap-gutter-md">
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-gutter-sm">
+                <div className="flex items-center justify-between gap-gutter-sm">
                   <p className="text-label-sm font-label text-on-surface-variant">Expense Volume</p>
-                  <span className="text-body-sm text-success">
-                    <TrendingUp className="h-3 w-3" />
-                  </span>
+                  <TrendingUp className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
                 </div>
-                <p className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight">
-                  <AnimatedCounter value={stats.totalAmount} prefix="₹" className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight" />
-                </p>
+                <AnimatedCounter
+                  value={stats.totalAmount}
+                  prefix="₹"
+                  className="block text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight"
+                />
               </div>
               <div className="w-10 h-10 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                <TrendingUp className="h-6 w-6 text-on-accent-tint" />
+                <TrendingUp className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
               </div>
             </div>
           </CardContent>
@@ -228,7 +228,7 @@ export const AdminDashboardPage: React.FC = () => {
         <StaggerGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
           {[
             {
-              label: 'Total Users',
+              label: `Total ${pluralize(stats.totalUsers, 'User')}`,
               value: stats.totalUsers,
               icon: <Users className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -236,7 +236,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: 'Total Groups',
+              label: `Total ${pluralize(stats.totalGroups, 'Group')}`,
               value: stats.totalGroups,
               icon: <FolderOpen className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -244,7 +244,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: 'Total Expenses',
+              label: `Total ${pluralize(stats.totalExpenses, 'Expense')}`,
               value: stats.totalExpenses,
               icon: <CreditCard className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -260,7 +260,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: 'Pending Settlements',
+              label: `Pending ${pluralize(stats.pendingSettlements, 'Settlement')}`,
               value: stats.pendingSettlements,
               icon: <AlertCircle className="h-5 w-5" />,
               iconBg: 'bg-warning-container/20',
@@ -268,7 +268,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: 'Completed Settlements',
+              label: `Completed ${pluralize(stats.completedSettlements, 'Settlement')}`,
               value: stats.completedSettlements,
               icon: <CheckCircle className="h-5 w-5" />,
               iconBg: 'bg-success-container/20',
@@ -291,11 +291,11 @@ export const AdminDashboardPage: React.FC = () => {
                       <p className="text-label-sm font-label text-on-surface-variant group-hover:text-on-surface transition-colors">
                         {stat.label}
                       </p>
-                      <p className="text-3xl font-display {stat.color} money tabular-nums mt-1 leading-tight">
+                      <p className={`text-3xl font-display ${stat.color} money tabular-nums mt-1 leading-tight`}>
                         {stat.value}
                       </p>
                     </div>
-                    <div className="w-10 h-10 rounded-xl {stat.iconBg} flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className={`w-10 h-10 rounded-xl ${stat.iconBg} ${stat.iconColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
                       {stat.icon}
                     </div>
                   </div>
@@ -306,7 +306,7 @@ export const AdminDashboardPage: React.FC = () => {
         </StaggerGroup>
 
         {/* Two-column split: Recent Activity + Quick Actions */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-gutter-xl gap-gutter-md">
+        <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-2">
           {/* Recent Activity (full width on mobile, left on desktop) */}
           <div className="lg:col-span-1">
             <Card>

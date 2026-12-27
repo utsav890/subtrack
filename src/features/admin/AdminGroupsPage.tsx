@@ -6,8 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatCurrency } from '../../utils/format';
-import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search, UserPlus } from 'lucide-react';
+import { formatCurrency, pluralize } from '../../utils/format';
+import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search, UserPlus, MoreVertical } from 'lucide-react';
 import { Input, Select } from '../../components/ui/FormControls';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/ui/Modal';
@@ -38,6 +38,7 @@ export const AdminGroupsPage: React.FC = () => {
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -146,7 +147,7 @@ export const AdminGroupsPage: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Group Management"
-        subtitle={groups.length === 1 ? 'Manage 1 group' : `Manage all ${groups.length} groups`}
+        subtitle={groups.length === 1 ? 'Manage 1 group' : `Manage all ${groups.length} ${pluralize(groups.length, 'group')}`}
         actions={
           <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
             Create Group
@@ -177,63 +178,100 @@ export const AdminGroupsPage: React.FC = () => {
               {filteredGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                  className="flex items-start justify-between gap-gutter-md p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                 >
-                  <div className="flex items-center gap-gutter-md min-w-0">
+                  <div className="flex items-start gap-gutter-md min-w-0 flex-1">
                     <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
                       <FolderOpen className="h-6 w-6 text-on-accent-tint" />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="text-body-md font-medium text-on-surface truncate">{group.name}</p>
                       <p className="text-body-sm text-on-surface-variant truncate">{group.description || 'No description'}</p>
-                      <div className="flex items-center gap-gutter-md mt-1 text-body-xs text-on-surface-variant">
-                        <span>{group.memberCount} member{group.memberCount !== 1 ? 's' : ''}</span>
-                        <span>{group.totalExpenses} expense{group.totalExpenses !== 1 ? 's' : ''}</span>
-                        <span>{formatCurrency(group.totalAmount || 0)} total</span>
+                      <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1 mt-1 text-body-xs text-on-surface-variant">
+                        <span className="whitespace-nowrap">{group.memberCount} {pluralize(group.memberCount ?? 0, 'member')}</span>
+                        <span className="whitespace-nowrap">{group.totalExpenses} {pluralize(group.totalExpenses ?? 0, 'expense')}</span>
+                        <span className="whitespace-nowrap">{formatCurrency(group.totalAmount || 0)} total</span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-row items-center gap-gutter-xs shrink-0 whitespace-nowrap overflow-hidden">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      leftIcon={<CreditCard className="h-4 w-4" />}
-                      onClick={() => navigate(`/admin/expenses?group=${group.id}`)}
-                      aria-label="View expenses"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      leftIcon={<Users className="h-4 w-4" />}
-                      onClick={() => navigate(`/member/groups/${group.id}`)}
-                      aria-label="View group"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      leftIcon={<Edit className="h-4 w-4" />}
-                      onClick={() => {}}
-                      aria-label="Edit group"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      leftIcon={<UserPlus className="h-4 w-4" />}
-                      onClick={() => {
-                        setDirectAddGroupId(group.id);
-                        setDirectAddUserId('');
-                        setDirectAddRole('MEMBER');
-                      }}
-                      disabled={directAddLoading}
-                      aria-label="Add member directly"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      leftIcon={<Trash2 className="h-4 w-4 text-danger" />}
-                      onClick={() => handleDeleteGroup(group.id)}
-                      aria-label="Delete group"
-                    />
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                      aria-label="Group actions"
+                      aria-haspopup="menu"
+                      aria-expanded={openMenuId === group.id}
+                      onClick={() => setOpenMenuId(openMenuId === group.id ? null : group.id)}
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                    {openMenuId === group.id && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-gutter-xs w-48 rounded-md border border-outline-variant bg-surface-container-lowest shadow-lg py-gutter-xs z-50"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            navigate(`/admin/expenses?group=${group.id}`);
+                          }}
+                          className="flex w-full items-center gap-gutter-sm text-left px-gutter-sm py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                        >
+                          <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          View expenses
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            navigate(`/member/groups/${group.id}`);
+                          }}
+                          className="flex w-full items-center gap-gutter-sm text-left px-gutter-sm py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                        >
+                          <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          View group
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => setOpenMenuId(null)}
+                          className="flex w-full items-center gap-gutter-sm text-left px-gutter-sm py-2 text-sm text-on-surface hover:bg-surface-container transition-colors"
+                        >
+                          <Edit className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          Edit group
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={directAddLoading}
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setDirectAddGroupId(group.id);
+                            setDirectAddUserId('');
+                            setDirectAddRole('MEMBER');
+                          }}
+                          className="flex w-full items-center gap-gutter-sm text-left px-gutter-sm py-2 text-sm text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50"
+                        >
+                          <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          Add member
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            handleDeleteGroup(group.id);
+                          }}
+                          className="flex w-full items-center gap-gutter-sm text-left px-gutter-sm py-2 text-sm text-danger hover:bg-danger-container/10 transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          Delete group
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

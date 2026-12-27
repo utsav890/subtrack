@@ -5,7 +5,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
+import { formatCurrency, formatRelativeDate, formatShortDate, pluralize } from '../../utils/format';
 import { Search, CreditCard, MoreVertical, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
@@ -102,7 +102,13 @@ export const AdminExpensesPage: React.FC = () => {
       const [expenseList] = await Promise.all([
         apiClient.adminListAllExpenses(),
       ]);
-      setExpenses(expenseList);
+      setExpenses(
+        expenseList.map((e: any) => ({
+          ...e,
+          groupName: e.group?.name || 'Unknown group',
+          paidByName: e.paidBy?.name || 'Unknown',
+        }))
+      );
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to clear expenses' });
     } finally {
@@ -135,11 +141,7 @@ export const AdminExpensesPage: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="All Expenses"
-        subtitle={
-          filteredExpenses.length === 1
-            ? `1 expense • ${formatCurrency(totalAmount)} total`
-            : `${filteredExpenses.length} expenses • ${formatCurrency(totalAmount)} total`
-        }
+        subtitle={`${filteredExpenses.length} ${pluralize(filteredExpenses.length, 'expense')} • ${formatCurrency(totalAmount)} total`}
         actions={
           <div className="flex items-center gap-gutter-sm">
             <span className="text-body-sm text-on-surface-variant">
@@ -210,74 +212,79 @@ export const AdminExpensesPage: React.FC = () => {
                 {filteredExpenses.map((expense) => (
                   <motion.div key={expense.id} variants={listItemVariants}>
                     <div
-                      className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                      className="p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                     >
-                  <div className="flex items-center gap-gutter-md min-w-0">
+                  <div className="flex items-start gap-gutter-md min-w-0">
                     <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
                       <span className="material-symbols-outlined text-[20px] text-on-accent-tint" aria-hidden="true">
                         receipt
                       </span>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
-                      <p className="text-body-sm text-on-surface-variant truncate">
-                        {expense.groupName || 'Unknown group'} • Paid by {expense.paidByName || 'Unknown'} • {formatRelativeDate(expense.date)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-gutter-md shrink-0 ml-gutter-md">
-                    <span
-                      className="inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label bg-surface-container-high text-on-surface-variant"
-                    >
-                      {expense.category}
-                    </span>
-                    <span
-                      className="inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint"
-                    >
-                      {expense.splitMethod === 'equal' ? 'Equal' : 'Custom'}
-                    </span>
-                    <div className="text-right">
-                      <p className="text-body-lg font-title text-on-surface money tabular-nums">
-                        {formatCurrency(expense.amount)}
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant">{formatShortDate(expense.date)}</p>
-                    </div>
-                    <div className="flex items-center gap-gutter-xs">
-                      <div className="relative">
-                        <button
-                          type="button"
-                          className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
-                          aria-label="More options"
-                          onClick={() => setOpenMenuId(openMenuId === expense.id ? null : expense.id)}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-gutter-sm">
+                        <div className="min-w-0">
+                          <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
+                          <p className="text-body-sm text-on-surface-variant truncate">
+                            Paid by {expense.paidByName || 'Unknown'} • {expense.groupName || 'Unknown group'}
+                          </p>
+                        </div>
+                        <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                            aria-label="More options"
+                            onClick={() => setOpenMenuId(openMenuId === expense.id ? null : expense.id)}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
+                          {openMenuId === expense.id && (
+                            <div className="absolute right-0 mt-gutter-xs w-48 rounded-md border border-outline-variant bg-surface-container-lowest shadow-lg py-gutter-xs z-50">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  navigate(`/member/expenses/${expense.id}`);
+                                }}
+                                className="w-full text-left p-gutter-sm text-on-surface hover:bg-surface-container-lowest transition-colors text-sm"
+                              >
+                                View Details
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  if (confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+                                    handleDeleteExpense(expense.id);
+                                  }
+                                }}
+                                className="w-full text-left p-gutter-sm text-danger hover:bg-danger-container/10 transition-colors text-sm"
+                              >
+                                Delete Expense
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-sm mt-gutter-sm">
+                        <span
+                          className="inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label bg-surface-container-high text-on-surface-variant"
                         >
-                          <MoreVertical className="h-4 w-4" />
-                        </button>
-                        {openMenuId === expense.id && (
-                          <div className="absolute right-0 mt-gutter-xs w-48 rounded-md border border-outline-variant bg-surface-container-lowest shadow-lg py-gutter-xs z-50">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                navigate(`/member/expenses/${expense.id}`);
-                              }}
-                              className="w-full text-left p-gutter-sm text-on-surface hover:bg-surface-container-lowest transition-colors text-sm"
-                            >
-                              View Details
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenMenuId(null);
-                                if (confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
-                                  handleDeleteExpense(expense.id);
-                                }
-                              }}
-                              className="w-full text-left p-gutter-sm text-danger hover:bg-danger-container/10 transition-colors text-sm"
-                            >
-                              Delete Expense
-                            </button>
-                          </div>
-                        )}
+                          {expense.category}
+                        </span>
+                        <span
+                          className="inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint"
+                        >
+                          {expense.splitMethod === 'equal' ? 'Equal' : 'Custom'}
+                        </span>
+                        <span className="text-body-sm text-on-surface-variant">
+                          {formatRelativeDate(expense.date)}
+                        </span>
+                        <div className="text-right ml-auto">
+                          <p className="text-body-lg font-title text-on-surface money tabular-nums leading-tight">
+                            {formatCurrency(expense.amount)}
+                          </p>
+                          <p className="text-body-sm text-on-surface-variant">{formatShortDate(expense.date)}</p>
+                        </div>
                       </div>
                     </div>
                   </div>

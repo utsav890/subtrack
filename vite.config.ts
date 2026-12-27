@@ -7,8 +7,16 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8000'
+  const buildDate =
+    env.VITE_BUILD_DATE ||
+    process.env.VITE_BUILD_DATE ||
+    process.env.BUILD_DATE ||
+    new Date().toISOString().slice(0, 10)
 
   return {
+    define: {
+      __BUILD_DATE__: JSON.stringify(buildDate),
+    },
     plugins: [
       react(),
       tailwindcss(),

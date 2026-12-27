@@ -44,9 +44,9 @@ export const AdminSettingsPage: React.FC = () => {
 
   const originalSettingsRef = useRef(settings);
 
-  // Detect environment
-  const isProduction = import.meta.env.PROD;
-  const environment = isProduction ? 'Production' : 'Development';
+  // Environment is injected by Vite at build time (production, development, etc.)
+  const mode = import.meta.env.MODE;
+  const environment = mode.charAt(0).toUpperCase() + mode.slice(1);
 
   // Dirty state: any difference from initial
   const isDirty = useMemo(() => {
@@ -111,9 +111,10 @@ export const AdminSettingsPage: React.FC = () => {
 
   const handleMaintenanceToggle = () => {
     if (settings.maintenanceMode) {
-      // Turning off — just do it
+      // Turning off — take effect immediately
       setSettings((prev) => ({ ...prev, maintenanceMode: false }));
       setShowMaintenanceConfirm(false);
+      showToast({ variant: 'success', title: 'Maintenance mode disabled' });
     } else {
       // Turning on — require confirmation
       setShowMaintenanceConfirm(true);
@@ -306,27 +307,16 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent className="space-y-gutter-md">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-body-sm font-medium text-on-surface">
-                Maintenance mode
-              </p>
-              <p className="text-body-sm text-on-surface-variant">
-                {settings.maintenanceMode
-                  ? 'App is in maintenance mode. Only Super Admin can access.'
-                  : 'App is operational for all users.'}
-              </p>
-            </div>
-            <Button
-              variant={
-                settings.maintenanceMode ? 'destructive' : 'secondary'
-              }
-              onClick={handleMaintenanceToggle}
-              className="w-auto"
-            >
-              {settings.maintenanceMode ? 'Disable' : 'Enable'}
-            </Button>
-          </div>
+          <Toggle
+            checked={settings.maintenanceMode}
+            onChange={handleMaintenanceToggle}
+            label="Maintenance mode"
+            description={
+              settings.maintenanceMode
+                ? 'App is in maintenance mode. Only Super Admin can access.'
+                : 'App is operational for all users.'
+            }
+          />
           <div className="p-gutter-md bg-warning-container/10 rounded-lg border border-warning/30 mt-gutter-md">
             <p className="text-label-sm font-label text-warning">⚠️ Warning</p>
             <p className="text-body-sm text-on-surface-variant mt-1">
@@ -395,7 +385,7 @@ export const AdminSettingsPage: React.FC = () => {
             <div>
               <p className="text-on-surface-variant">Build</p>
               <p className="text-on-surface font-medium">
-                {import.meta.env.VITE_BUILD_DATE || '—'}
+                {__BUILD_DATE__}
               </p>
             </div>
             <div>

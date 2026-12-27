@@ -41,6 +41,11 @@ export function formatRelativeDate(isoDate: string): string {
   return formatShortDate(isoDate);
 }
 
+export function pluralize(count: number, singular: string, plural?: string): string {
+  if (count === 1) return singular;
+  return plural ?? `${singular}s`;
+}
+
 export function getInitials(name?: string | null): string {
   if (!name) return '?';
   const parts = name.trim().split(/\s+/);

@@ -7,7 +7,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, pluralize } from '../../utils/format';
 import { Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { motion } from 'framer-motion';
@@ -134,7 +134,7 @@ export const MemberGroupsPage: React.FC = () => {
                       )}
                     </div>
                     <span className="text-body-sm text-on-surface-variant">
-                      {memberCount} member{memberCount !== 1 ? 's' : ''}
+                      {memberCount} {pluralize(memberCount, 'member')}
                     </span>
                   </div>
 

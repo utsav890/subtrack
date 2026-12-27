@@ -9,7 +9,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../context/ToastContext';
-import { formatCurrency, formatRelativeDate } from '../../utils/format';
+import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
@@ -365,7 +365,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                           {formatCurrency(expense.amount)}
                         </p>
                         <p className="text-body-sm text-on-surface-variant">
-                          {expense.participants?.length || 0} participant{expense.participants?.length !== 1 ? 's' : ''}
+                          {expense.participants?.length || 0} {pluralize(expense.participants?.length || 0, 'participant')}
                         </p>
                         <Button
                           variant="ghost"
