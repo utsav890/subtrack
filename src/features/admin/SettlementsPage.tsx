@@ -15,7 +15,9 @@ import {
   Search,
   Filter,
   ArrowRight,
+  Trash2,
 } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
 
 type SettlementStatus = 'pending' | 'confirmed' | 'rejected' | 'completed';
 
@@ -38,6 +40,7 @@ interface AdminSettlement {
     status: string;
     member: { id: string; name: string };
   }>;
+  canDelete: boolean;
 }
 
 const statusConfig: Record<SettlementStatus, { label: string; color: string; bg: string }> = {
@@ -56,6 +59,10 @@ export const AdminSettlementsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<SettlementStatus | 'all'>('all');
   const [groupFilter, setGroupFilter] = useState<string | 'all'>('all');
   const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([]);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingSettlementId, setDeletingSettlementId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [settlementToDelete, setSettlementToDelete] = useState<AdminSettlement | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -92,6 +99,7 @@ export const AdminSettlementsPage: React.FC = () => {
             status: ((settlement?.status as string)?.toLowerCase() as SettlementStatus) || 'pending',
             notes: settlement?.notes ?? null,
             createdAt: settlement?.createdAt || '',
+            canDelete: Boolean(settlement?.canDelete),
             payments: Array.isArray(settlement?.payments) ? settlement.payments.map((p: any) => {
               const payment = p || {};
               const member = payment?.member || { id: '', name: 'Unknown' };
@@ -145,8 +153,32 @@ export const AdminSettlementsPage: React.FC = () => {
     try {
       await loadData();
       setLoadError(null);
+      setDeleteError(null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to refresh.');
+    }
+  };
+
+  const handleDeleteSettlement = async (settlement: AdminSettlement) => {
+    setSettlementToDelete(settlement);
+    setDeleteModalOpen(true);
+    setDeleteError(null);
+  };
+
+  const confirmDeleteSettlement = async () => {
+    if (!settlementToDelete) return;
+    setDeletingSettlementId(settlementToDelete.id);
+    setDeleteError(null);
+    try {
+      await apiClient.adminDeleteSettlement(settlementToDelete.id);
+      setDeleteModalOpen(false);
+      setSettlementToDelete(null);
+      await refreshData();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Failed to delete settlement.'
+      );
+      setDeletingSettlementId(null);
     }
   };
 
@@ -350,17 +382,34 @@ export const AdminSettlementsPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="p-gutter-sm">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/member/groups/${s.groupId}`);
-                            }}
-                            leftIcon={<ArrowRight className="h-4 w-4" />}
-                          >
-                            View Group
-                          </Button>
+                          <div className="flex items-center gap-gutter-xs">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/member/groups/${s.groupId}`);
+                              }}
+                              leftIcon={<ArrowRight className="h-4 w-4" />}
+                            >
+                              View Group
+                            </Button>
+                            {s.canDelete && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteSettlement(s);
+                                }}
+                                disabled={deletingSettlementId === s.id}
+                                aria-label="Delete settlement"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4 text-danger" />
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -371,6 +420,66 @@ export const AdminSettlementsPage: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={deleteModalOpen}
+        onClose={() => {
+          setDeleteModalOpen(false);
+          setSettlementToDelete(null);
+          setDeleteError(null);
+          setDeletingSettlementId(null);
+        }}
+        title="Delete Settlement"
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDeleteModalOpen(false);
+                setSettlementToDelete(null);
+                setDeleteError(null);
+                setDeletingSettlementId(null);
+              }}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              loading={deletingSettlementId === settlementToDelete?.id}
+              disabled={!settlementToDelete || deletingSettlementId !== null}
+              onClick={confirmDeleteSettlement}
+              className="w-full sm:w-auto"
+            >
+              Delete Settlement
+            </Button>
+          </>
+        }
+      >
+        {settlementToDelete && (
+          <div className="space-y-gutter-md">
+            <p className="text-body-md text-on-surface">
+              Delete settlement from <strong>{settlementToDelete.fromMember.name}</strong> to{' '}
+              <strong>{settlementToDelete.toMember.name}</strong>?
+            </p>
+            <p className="text-body-sm text-on-surface-variant">
+              Amount: {formatCurrency(settlementToDelete.amount)} • Status:{' '}
+              {settlementToDelete.status.charAt(0).toUpperCase() + settlementToDelete.status.slice(1)}
+            </p>
+            <p className="text-body-sm text-on-surface-variant">
+              Any unconfirmed payment records tied to this settlement will also be removed.
+            </p>
+            {deleteError && (
+              <div className="p-gutter-md bg-danger-container/20 rounded-lg text-danger text-body-sm">
+                {deleteError}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

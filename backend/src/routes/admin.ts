@@ -360,17 +360,84 @@ router.get('/settlements', async (req: Request, res: Response) => {
           expense: { select: { id: true, title: true } },
           fromMember: { select: { id: true, name: true, email: true } },
           toMember: { select: { id: true, name: true, email: true } },
+          payments: { select: { id: true, status: true } },
         },
       }),
       prisma.settlement.count({ where }),
     ]);
 
-    res.json({ settlements, total });
+    // Compute canDelete: only PENDING/PARTIAL with no CONFIRMED payments
+    const settlementsWithCanDelete = settlements.map((s) => {
+      const hasConfirmedPayment = s.payments.some((p) => p.status === 'CONFIRMED');
+      return {
+        ...s,
+        canDelete: s.status !== 'COMPLETED' && !hasConfirmedPayment,
+      };
+    });
+
+    res.json({ settlements: settlementsWithCanDelete, total });
   } catch (error) {
     console.error('Settlements list error:', error);
     res.status(500).json({ error: 'Failed to load settlements' });
   }
 });
+
+// DELETE /admin/settlements/:id - Delete a settlement (PENDING/PARTIAL only, no confirmed payments)
+router.delete(
+  '/settlements/:settlementId',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { settlementId } = req.params;
+
+    // Fetch settlement with payments inside transaction
+    const result = await prisma.$transaction(async (tx) => {
+      const settlement = await tx.settlement.findUnique({
+        where: { id: settlementId },
+        include: {
+          payments: { select: { id: true, status: true } },
+        },
+      });
+
+      if (!settlement) {
+        throw ApiError.notFound('Settlement not found');
+      }
+
+      // Guard: refuse COMPLETED settlements or those with CONFIRMED payments
+      const hasConfirmedPayment = settlement.payments.some(
+        (p) => p.status === 'CONFIRMED'
+      );
+      if (settlement.status === 'COMPLETED' || hasConfirmedPayment) {
+        throw ApiError.conflict(
+          'Cannot delete a completed settlement or one with confirmed payments.'
+        );
+      }
+
+      // Delete linked Notification rows
+      const deletedNotifications = await tx.notification.deleteMany({
+        where: { relatedId: settlementId },
+      });
+
+      // Delete the Settlement (Payment rows cascade via onDelete: Cascade)
+      await tx.settlement.delete({
+        where: { id: settlementId },
+      });
+
+      return { deletedNotifications };
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'deleted settlement',
+      target: settlementId,
+      category: 'SETTLEMENT',
+    });
+
+    res.json({
+      deletedSettlementId: settlementId,
+      deletedNotificationCount: result.deletedNotifications.count,
+    });
+  })
+);
 
 // GET /admin/activity - All activity
 router.get('/activity', async (req: Request, res: Response) => {

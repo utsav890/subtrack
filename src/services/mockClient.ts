@@ -472,6 +472,29 @@ export const mockApiClient = {
     return mockService.getAllSettlements(db);
   },
 
+  async adminDeleteSettlement(settlementId: string) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const settlement = db.settlements.find((item) => item.id === settlementId);
+    if (!settlement) throw new Error('Settlement not found');
+    // Guard against COMPLETED or confirmed payments
+    if (settlement.status === 'completed') throw new Error('Cannot delete a completed settlement');
+    const hasConfirmed = db.payments.some(
+      (p) => p.settlementId === settlementId && p.status === 'confirmed'
+    );
+    if (hasConfirmed) throw new Error('Cannot delete a settlement with confirmed payments');
+    // Delete notifications referencing this settlement
+    db.notifications = (db.notifications as any[]).filter((n) => n.relatedId !== settlementId);
+    // Delete payments for this settlement
+    db.payments = db.payments.filter((p) => p.settlementId !== settlementId);
+    // Delete the settlement
+    db.settlements = db.settlements.filter((item) => item.id !== settlementId);
+    return {
+      deletedSettlementId: settlementId,
+      deletedNotificationCount: 0,
+    };
+  },
+
   async adminSuspendUser(userId: string) {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');

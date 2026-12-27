@@ -476,6 +476,13 @@ const realApiClient = {
     return fetchApiList<Settlement>('/admin/settlements', 'settlements');
   },
 
+  async adminDeleteSettlement(settlementId: string) {
+    return fetchApi<{
+      deletedSettlementId: string;
+      deletedNotificationCount: number;
+    }>(`/admin/settlements/${settlementId}`, { method: 'DELETE' });
+  },
+
   async adminSuspendUser(userId: string) {
     return fetchApi(`/admin/users/${userId}/suspend`, { method: 'POST' });
   },
