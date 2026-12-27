@@ -615,6 +615,30 @@ export const mockApiClient = {
     return { feedback };
   },
 
+  async listMyFeedback(filters?: {
+    status?: string;
+    type?: string;
+    search?: string;
+    limit?: string;
+    offset?: string;
+  }) {
+    const u = requireUser();
+    let feedback = [...(db.feedback || [])].filter((f: any) => f.userId === u.id);
+    if (filters?.status) feedback = feedback.filter((f: any) => f.status === filters.status);
+    if (filters?.type) feedback = feedback.filter((f: any) => f.type === filters.type);
+    if (filters?.search) {
+      const s = filters.search.toLowerCase();
+      feedback = feedback.filter((f: any) =>
+        f.title.toLowerCase().includes(s) || f.description.toLowerCase().includes(s)
+      );
+    }
+    const total = feedback.length;
+    const limit = parseInt(filters?.limit || '20');
+    const offset = parseInt(filters?.offset || '0');
+    feedback = feedback.slice(offset, offset + limit);
+    return { feedback, total };
+  },
+
   async adminListFeedback(filters?: {
     status?: string;
     type?: string;

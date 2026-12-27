@@ -7,10 +7,37 @@ import { logActivity } from '../services/activity';
 
 const router = Router();
 
-// All feedback submission routes require authentication
+// All feedback routes require authentication
 router.use(authenticate);
 
-// POST /feedback - Member submits feedback
+// GET /feedback - Member lists their own feedback
+router.get('/', asyncHandler(async (req: Request, res: Response) => {
+  const { status, type, search, limit = '20', offset = '0' } = req.query;
+
+  const where: any = {
+    userId: req.user!.id,
+  };
+  if (status) where.status = status as string;
+  if (type) where.type = type as string;
+  if (search) {
+    where.OR = [
+      { title: { contains: search as string, mode: 'insensitive' } },
+      { description: { contains: search as string, mode: 'insensitive' } },
+    ];
+  }
+
+  const [feedback, total] = await Promise.all([
+    prisma.feedback.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: parseInt(limit as string),
+      skip: parseInt(offset as string),
+    }),
+    prisma.feedback.count({ where }),
+  ]);
+
+  res.json({ feedback, total });
+}));
 const feedbackCreateSchema = z.object({
   body: z.object({
     type: z.enum(['bug', 'feature', 'praise', 'general']),

@@ -17,6 +17,8 @@ import {
   Send,
   ThumbsUp,
   RefreshCw,
+  Search,
+  X,
 } from 'lucide-react';
 
 type FeedbackType = 'bug' | 'feature' | 'praise' | 'general';
@@ -39,13 +41,24 @@ const FEEDBACK_TYPES: { value: FeedbackType; label: string; icon: React.ReactNod
   { value: 'general', label: 'General Feedback', icon: <MessageCircle className="h-4 w-4" /> },
 ];
 
+const STATUS_LABELS: Record<string, string> = {
+  open: 'Open',
+  'in-progress': 'In Progress',
+  resolved: 'Resolved',
+  declined: 'Declined',
+};
+
 export const FeedbackPage: React.FC = () => {
   const { showToast } = useToast();
 
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [filterType, setFilterType] = useState<FeedbackType | 'all'>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [search, setSearch] = useState('');
   const [newFeedback, setNewFeedback] = useState({
     type: 'general' as FeedbackType,
     title: '',
@@ -55,15 +68,22 @@ export const FeedbackPage: React.FC = () => {
   const loadFeedback = useCallback(async () => {
     try {
       setLoading(true);
-      const result = await apiClient.adminListFeedback();
+      const result = await apiClient.listMyFeedback({
+        type: filterType === 'all' ? undefined : filterType,
+        status: filterStatus === 'all' ? undefined : filterStatus,
+        search: search || undefined,
+        limit: '50',
+        offset: '0',
+      });
       setFeedback(result.feedback || []);
+      setTotal(result.total || 0);
     } catch {
-      // If not admin, the endpoint may fail - fall back to empty
       setFeedback([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [apiClient]);
+  }, [filterType, filterStatus, search]);
 
   useEffect(() => {
     loadFeedback();
@@ -95,7 +115,6 @@ export const FeedbackPage: React.FC = () => {
           description: newFeedback.description.trim(),
         });
         setNewFeedback({ type: 'general', title: '', description: '' });
-        setSubmitted(true);
 
         showToast({
           variant: 'success',
@@ -119,7 +138,6 @@ export const FeedbackPage: React.FC = () => {
   );
 
   const handleReset = useCallback(() => {
-    setSubmitted(false);
     setNewFeedback({ type: 'general', title: '', description: '' });
   }, []);
 
@@ -146,10 +164,12 @@ export const FeedbackPage: React.FC = () => {
       case 'open': return 'bg-outline-variant text-on-surface-variant';
       case 'in-progress': return 'bg-primary text-on-primary';
       case 'resolved': return 'bg-success text-on-success';
-      case 'declined': return 'bg-outline-variant text-on-surface-variant';
+      case 'declined': return 'bg-danger text-on-danger';
       default: return 'bg-outline-variant text-on-surface-variant';
     }
   };
+
+  const statusLabel = (status: string) => STATUS_LABELS[status] || status;
 
   if (loading) {
     return (
@@ -162,8 +182,18 @@ export const FeedbackPage: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
-        title="Feedback & Feature Improvement"
+        title="Feedback"
         subtitle="Help us make SubTrack better"
+        actions={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSubmitted(false)}
+            leftIcon={<MessageCircle className="h-4 w-4" />}
+          >
+            New Feedback
+          </Button>
+        }
       />
 
       {submitted && (
@@ -175,80 +205,133 @@ export const FeedbackPage: React.FC = () => {
       )}
 
       {/* Submit Feedback Card */}
-      {!submitted && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-gutter-sm">
-              <MessageCircle className="h-5 w-5 text-on-surface-variant" />
-              <span className="text-title-md font-title text-on-surface">Submit Feedback</span>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-gutter-md">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                <Select
-                  label="Feedback type"
-                  options={FEEDBACK_TYPES.map((t) => ({ value: t.value, label: t.label }))}
-                  value={newFeedback.type}
-                  onChange={(e) =>
-                    handleInputChange('type', e.target.value as FeedbackType)
-                  }
-                />
-                <Input
-                  label="Title"
-                  placeholder="Briefly summarize your feedback"
-                  value={newFeedback.title}
-                  onChange={(e) => handleInputChange('title', e.target.value)}
-                  required
-                />
-              </div>
-
-              <Textarea
-                label="Description"
-                placeholder="Tell us more about your experience, the issue you encountered, or the feature you'd like to see."
-                value={newFeedback.description}
-                onChange={(e) => handleInputChange('description', e.target.value)}
-                rows={5}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-gutter-sm">
+            <MessageCircle className="h-5 w-5 text-on-surface-variant" />
+            <span className="text-title-md font-title text-on-surface">
+              {submitted ? 'Submit Another' : 'Submit Feedback'}
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <Select
+                label="Feedback type"
+                options={FEEDBACK_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+                value={newFeedback.type}
+                onChange={(e) =>
+                  handleInputChange('type', e.target.value as FeedbackType)
+                }
+              />
+              <Input
+                label="Title"
+                placeholder="Briefly summarize your feedback"
+                value={newFeedback.title}
+                onChange={(e) => handleInputChange('title', e.target.value)}
                 required
               />
+            </div>
 
-              <p className="text-body-xs text-on-surface-variant">
-                We read every submission. For urgent support issues, please also contact us directly.
-              </p>
+            <Textarea
+              label="Description"
+              placeholder="Tell us more about your experience, the issue you encountered, or the feature you'd like to see."
+              value={newFeedback.description}
+              onChange={(e) => handleInputChange('description', e.target.value)}
+              rows={5}
+              required
+            />
 
-              <div className="flex flex-wrap gap-gutter-sm">
-                <Button type="submit" loading={submitting} leftIcon={<Send className="h-4 w-4" />}>
-                  Submit Feedback
-                </Button>
-                <Button type="button" variant="ghost" onClick={handleReset}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+            <p className="text-body-xs text-on-surface-variant">
+              We read every submission. For urgent support issues, please also contact us directly.
+            </p>
+
+            <div className="flex flex-wrap gap-gutter-sm">
+              <Button type="submit" loading={submitting} leftIcon={<Send className="h-4 w-4" />}>
+                Submit Feedback
+              </Button>
+              <Button type="button" variant="ghost" onClick={handleReset}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {/* Your Feedback History */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-xs sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-gutter-sm">
               <Star className="h-5 w-5 text-on-surface-variant" />
-              <span className="text-title-md font-title text-on-surface">Your Feedback</span>
+              <span className="text-title-md font-title text-on-surface">Your Feedback ({total})</span>
             </div>
-            <div className="flex gap-gutter-xs">
+            <div className="flex flex-wrap gap-gutter-xs">
+              <Button
+                variant={filterType === 'all' ? 'secondary' : 'ghost'}
+                size="sm"
+                onClick={() => setFilterType('all')}
+                className="hidden sm:flex"
+              >
+                All
+              </Button>
               {FEEDBACK_TYPES.map((t) => (
                 <Button
                   key={t.value}
-                  variant="ghost"
+                  variant={filterType === t.value ? 'secondary' : 'ghost'}
                   size="sm"
-                  onClick={() => {}}
+                  onClick={() => setFilterType(t.value)}
                   className="hidden sm:flex"
                 >
                   {t.label} ({typeCounts[t.value]})
                 </Button>
               ))}
+              <Button
+                variant={filterStatus === 'all' ? 'secondary' : 'ghost'}
+                size="sm"
+                onClick={() => setFilterStatus('all')}
+                className="hidden sm:flex"
+              >
+                All Status
+              </Button>
+              {[
+                { value: 'open', label: 'Open' },
+                { value: 'in-progress', label: 'In Progress' },
+                { value: 'resolved', label: 'Resolved' },
+                { value: 'declined', label: 'Declined' },
+              ].map((s) => (
+                <Button
+                  key={s.value}
+                  variant={filterStatus === s.value ? 'secondary' : 'ghost'}
+                  size="sm"
+                  onClick={() => setFilterStatus(s.value)}
+                  className="hidden sm:flex"
+                >
+                  {s.label}
+                </Button>
+              ))}
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
+                <Input
+                  placeholder="Search feedback..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFilterType('all');
+                  setFilterStatus('all');
+                  setSearch('');
+                }}
+                leftIcon={<X className="h-4 w-4" />}
+              >
+                Clear
+              </Button>
             </div>
           </div>
         </CardHeader>
@@ -257,7 +340,9 @@ export const FeedbackPage: React.FC = () => {
             <EmptyState
               icon={<RefreshCw className="h-5 w-5 text-on-surface-variant" />}
               title="No feedback yet"
-              description="Submit your first piece of feedback above to see it here."
+              description={search || filterType !== 'all' || filterStatus !== 'all'
+                ? 'Try adjusting your search or filters'
+                : 'Submit your first piece of feedback above to see it here.'}
             />
           ) : (
             <div className="space-y-gutter-sm">
@@ -278,7 +363,7 @@ export const FeedbackPage: React.FC = () => {
                           <span
                             className={`inline-flex items-center px-gutter-xs py-0.5 rounded text-label-xs font-label ${statusColor(item.status)}`}
                           >
-                            {item.status}
+                            {statusLabel(item.status)}
                           </span>
                           <span className="text-body-xs text-on-surface-variant ml-gutter-sm">
                             {typeLabel(item.type)}

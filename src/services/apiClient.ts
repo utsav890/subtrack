@@ -540,6 +540,22 @@ const realApiClient = {
     });
   },
 
+  async listMyFeedback(filters?: {
+    status?: string;
+    type?: string;
+    search?: string;
+    limit?: string;
+    offset?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.type) params.set('type', filters.type);
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.limit) params.set('limit', filters.limit);
+    if (filters?.offset) params.set('offset', filters.offset);
+    return fetchApi<{ feedback: any[]; total: number }>(`/feedback?${params.toString()}`);
+  },
+
   async adminListFeedback(filters?: {
     status?: string;
     type?: string;
