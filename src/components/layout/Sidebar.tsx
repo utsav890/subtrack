@@ -20,6 +20,7 @@ export const adminNavItems: NavItem[] = [
 export const memberNavItems: NavItem[] = [
   { to: '/member/home', label: 'Home', icon: 'home' },
   { to: '/member/groups', label: 'Groups', icon: 'folder_shared' },
+  { to: '/member/add-expense', label: 'Add Expense', icon: 'receipt_add' },
   { to: '/member/activity', label: 'Activity', icon: 'history' },
   { to: '/member/profile', label: 'Profile', icon: 'person' },
 ];

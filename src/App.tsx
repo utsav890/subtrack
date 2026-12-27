@@ -10,6 +10,7 @@ import { ToastContainer } from './components/ui/Toast';
 import { EmptyState } from './components/ui/EmptyState';
 import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { Button } from './components/ui/Button';
+import { apiClient } from './services/apiClient';
 import { AppShell } from './components/layout/AppShell';
 
 // Auth pages
@@ -54,6 +55,32 @@ const TransactionHistoryPage = lazy(() =>
 const MemberProfilePage = lazy(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
 );
+
+// Redirects "/member/add-expense" to the user's first group's add-expense page,
+// or to the groups list when the user has no groups.
+const AddExpenseRedirect: React.FC = () => {
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .listGroups()
+      .then((groups) => {
+        if (!active) return;
+        if (groups.length > 0) {
+          navigate(`/member/groups/${groups[0].id}/add-expense`);
+        } else {
+          navigate('/member/groups');
+        }
+      })
+      .catch(() => {
+        if (active) navigate('/member/groups');
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+  return null;
+};
 
 // Admin pages
 const AdminDashboardPage = lazy(() =>
@@ -247,6 +274,7 @@ const AppRoutes: React.FC = () => {
                       {/* Member routes */}
                       <Route path="/member/home" element={<MemberDashboardPage />} />
                       <Route path="/member/groups" element={<MemberGroupsPage />} />
+                      <Route path="/member/add-expense" element={<AddExpenseRedirect />} />
                       <Route path="/member/groups/:groupId/members/add" element={<AddGroupMemberPage />} />
                       <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
                       <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
