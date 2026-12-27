@@ -16,6 +16,7 @@ import type { Expense, Settlement } from '../../types/domain';
 import { Users, FolderOpen, CreditCard, TrendingUp, AlertCircle, CheckCircle, LogOut, Wallet } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { StaggerGroup } from '../../components/ui/Motion';
+import { AnimatedCounter, staggerItem } from '../../components/motion/MotionPrimitives';
 
 interface AdminStats {
   totalUsers: number;
@@ -203,7 +204,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex-1 min-w-0">
               <p className="text-label-sm font-label text-on-surface-variant">Total Volume</p>
               <p className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight">
-                {formatCurrency(stats.totalAmount)}
+                <AnimatedCounter value={stats.totalAmount} prefix="₹" className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight" />
               </p>
               <p className="text-body-sm text-success mt-1">
                 <span className="flex items-center gap-gutter-xs">
@@ -377,30 +378,38 @@ export const AdminDashboardPage: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-                <a
-                  href="/admin/users"
-                  className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                >
-                  <Users className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                  <p className="text-body-md font-medium text-on-surface">Manage Users</p>
-                  <p className="text-body-sm text-on-surface-variant mt-1">View, suspend, activate</p>
-                </a>
-                <a
-                  href="/admin/groups"
-                  className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                >
-                  <FolderOpen className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                  <p className="text-body-md font-medium text-on-surface">Manage Groups</p>
-                  <p className="text-body-sm text-on-surface-variant mt-1">View all groups</p>
-                </a>
-                <a
-                  href="/admin/expenses"
-                  className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                >
-                  <CreditCard className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                  <p className="text-body-md font-medium text-on-surface">All Expenses</p>
-                  <p className="text-body-sm text-on-surface-variant mt-1">Monitor all expenses</p>
-                </a>
+                <StaggerGroup className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                  <motion.div key="action-users" variants={staggerItem}>
+                    <a
+                      href="/admin/users"
+                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
+                    >
+                      <Users className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
+                      <p className="text-body-md font-medium text-on-surface">Manage Users</p>
+                      <p className="text-body-sm text-on-surface-variant mt-1">View, suspend, activate</p>
+                    </a>
+                  </motion.div>
+                  <motion.div key="action-groups" variants={staggerItem}>
+                    <a
+                      href="/admin/groups"
+                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
+                    >
+                      <FolderOpen className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
+                      <p className="text-body-md font-medium text-on-surface">Manage Groups</p>
+                      <p className="text-body-sm text-on-surface-variant mt-1">View all groups</p>
+                    </a>
+                  </motion.div>
+                  <motion.div key="action-expenses" variants={staggerItem}>
+                    <a
+                      href="/admin/expenses"
+                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
+                    >
+                      <CreditCard className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
+                      <p className="text-body-md font-medium text-on-surface">All Expenses</p>
+                      <p className="text-body-sm text-on-surface-variant mt-1">Monitor all expenses</p>
+                    </a>
+                  </motion.div>
+                </StaggerGroup>
               </div>
             </CardContent>
           </Card>

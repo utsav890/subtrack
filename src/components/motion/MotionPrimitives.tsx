@@ -1,4 +1,5 @@
 import { type Variants } from 'motion/react';
+import { useEffect, useState } from 'react';
 
 /** Shared spring config for subtle, natural motion. */
 export const springConfig = { stiffness: 380, damping: 30 };
@@ -77,4 +78,43 @@ export const tapScale: Variants = {
 export const hoverLift: Variants = {
   rest: { y: 0 },
   hover: { y: -2 },
+};
+
+/** Animated counter that counts up from 0 to target value on mount. */
+export const AnimatedCounter: React.FC<{
+  value: number;
+  className?: string;
+  duration?: number;
+  prefix?: string;
+  suffix?: string;
+}> = ({ value, className = '', duration = 1.5, prefix = '', suffix = '' }) => {
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    const start = 0;
+    const end = value;
+    const startTime = performance.now();
+
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / (duration * 1000), 1);
+      const easedProgress = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      const currentValue = Math.floor(start + (end - start) * easedProgress);
+      setDisplayValue(currentValue);
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      }
+    };
+
+    requestAnimationFrame(animate);
+  }, [value, duration]);
+
+  return (
+    <span className={className}>
+      {prefix}
+      {displayValue.toLocaleString()}
+      {suffix}
+    </span>
+  );
 };
