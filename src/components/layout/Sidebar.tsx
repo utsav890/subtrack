@@ -14,7 +14,7 @@ export const adminNavItems: NavItem[] = [
   { to: '/admin/users', label: 'Users', icon: 'groups' },
   { to: '/admin/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/admin/expenses', label: 'Expenses', icon: 'receipt_long' },
-  { to: '/admin/settlements', label: 'Settlements', icon: 'receipt_add' },
+  { to: '/admin/settlements', label: 'Settlements', icon: 'payment' },
   { to: '/admin/subscriptions', label: 'Subscriptions', icon: 'credit_card' },
   { to: '/admin/feedback', label: 'Feedback', icon: 'feedback' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
