@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -46,6 +47,7 @@ const statusConfig: Record<SettlementStatus, { label: string; color: string; bg:
 };
 
 export const AdminSettlementsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [settlements, setSettlements] = useState<AdminSettlement[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -279,7 +281,8 @@ export const AdminSettlementsPage: React.FC = () => {
                     return (
                       <tr
                         key={s.id}
-                        className="border-b border-outline-variant/50 hover:bg-surface-container-lowest transition-colors"
+                        onClick={() => navigate(`/member/groups/${s.groupId}`)}
+                        className="border-b border-outline-variant/50 hover:bg-surface-container-lowest transition-colors cursor-pointer"
                       >
                         <td className="p-gutter-md">
                           <div className="flex items-center gap-gutter-sm">
