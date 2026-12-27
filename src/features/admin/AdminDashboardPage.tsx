@@ -205,7 +205,7 @@ export const AdminDashboardPage: React.FC = () => {
         {/* Hero Stat: Expense Volume */}
         <Card>
           <CardContent className="p-gutter-lg">
-            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-md">
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-gutter-sm">
                   <p className="text-label-sm font-label text-on-surface-variant">Expense Volume</p>
@@ -217,7 +217,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <AnimatedCounter value={stats.totalAmount} prefix="₹" className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight" />
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
                 <TrendingUp className="h-6 w-6 text-on-accent-tint" />
               </div>
             </div>
@@ -306,7 +306,7 @@ export const AdminDashboardPage: React.FC = () => {
         </StaggerGroup>
 
         {/* Two-column split: Recent Activity + Quick Actions */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-gutter-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-gutter-xl gap-gutter-md">
           {/* Recent Activity (full width on mobile, left on desktop) */}
           <div className="lg:col-span-1">
             <Card>
