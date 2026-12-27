@@ -176,7 +176,7 @@ export const MemberGroupDetailPage: React.FC = () => {
               />
             </div>
 
-            <div className="mt-gutter-lg grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
+            <div className="mt-gutter-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
               <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
                 <p className="text-label-sm font-label text-on-surface-variant">Members</p>
                 <p className="text-title-lg font-title text-on-surface money tabular-nums">{memberCount}</p>

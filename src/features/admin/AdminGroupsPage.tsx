@@ -10,6 +10,7 @@ import { formatCurrency } from '../../utils/format';
 import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search } from 'lucide-react';
 import { Input } from '../../components/ui/FormControls';
 import { useToast } from '../../context/ToastContext';
+import { Modal } from '../../components/ui/Modal';
 
 interface Group {
   id: string;
@@ -165,7 +166,7 @@ export const AdminGroupsPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-gutter-sm shrink-0">
+                  <div className="flex flex-col sm:flex-row items-center gap-gutter-sm shrink-0">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -220,46 +221,39 @@ export const AdminGroupsPage: React.FC = () => {
       )}
 
       {/* Create Group Dialog */}
-      {showCreateDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-primary/30">
-          <div className="w-full max-w-md bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-lg shadow-xl">
-            <div className="flex items-center justify-between mb-gutter-md">
-              <h2 className="text-title-lg font-title text-on-surface">Create Group</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreateDialog(false)}
-                className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
-              >
-                <span className="material-symbols-outlined text-[24px]">close</span>
-              </button>
-            </div>
-            <form onSubmit={handleCreateGroup} className="space-y-gutter-md">
-              <Input
-                label="Group Name"
-                placeholder="e.g. Weekend Crew"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                required
-                autoFocus
-              />
-              <Input
-                label="Description (optional)"
-                placeholder="e.g. Dinner, drinks, and weekend trips"
-                value={newGroupDesc}
-                onChange={(e) => setNewGroupDesc(e.target.value)}
-              />
-              <div className="flex gap-gutter-md pt-gutter-md">
-                <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="flex-1">
-                  Cancel
-                </Button>
-                <Button type="submit" loading={creating} className="flex-1">
-                  Create Group
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={showCreateDialog}
+        onClose={() => setShowCreateDialog(false)}
+        title="Create Group"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button type="submit" loading={creating} className="w-full sm:w-auto">
+              Create Group
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleCreateGroup} className="space-y-gutter-md">
+          <Input
+            label="Group Name"
+            placeholder="e.g. Weekend Crew"
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+            required
+            autoFocus
+          />
+          <Input
+            label="Description (optional)"
+            placeholder="e.g. Dinner, drinks, and weekend trips"
+            value={newGroupDesc}
+            onChange={(e) => setNewGroupDesc(e.target.value)}
+          />
+        </form>
+      </Modal>
     </div>
   );
 };

@@ -12,6 +12,8 @@ import { Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { motion } from 'framer-motion';
 import { HoverCard, memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { Modal } from '../../components/ui/Modal';
+import { Input } from '../../components/ui/FormControls';
 
 interface GroupSummary {
   group: any;
@@ -25,6 +27,10 @@ export const MemberGroupsPage: React.FC = () => {
   const { showToast } = useToast();
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupDesc, setNewGroupDesc] = useState('');
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -41,16 +47,21 @@ export const MemberGroupsPage: React.FC = () => {
     fetchGroups();
   }, []);
 
-  const handleCreateGroup = async () => {
-    const name = prompt('Enter group name:');
-    if (!name?.trim()) return;
-    const description = prompt('Enter description (optional):') || '';
+  const handleCreateGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGroupName.trim()) return;
+    setCreating(true);
     try {
-      await apiClient.createGroup({ name: name.trim(), description: description.trim() });
+      await apiClient.createGroup({ name: newGroupName.trim(), description: newGroupDesc.trim() });
+      setShowCreateDialog(false);
+      setNewGroupName('');
+      setNewGroupDesc('');
       const dashboard = await apiClient.getDashboardData();
       setGroups(dashboard.groups);
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to create group' });
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -191,6 +202,41 @@ export const MemberGroupsPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+      
+      {/* Create Group Dialog */}
+      <Modal
+        open={showCreateDialog}
+        onClose={() => setShowCreateDialog(false)}
+        title="Create Group"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button type="submit" loading={creating} className="w-full sm:w-auto">
+              Create Group
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleCreateGroup} className="space-y-gutter-md">
+          <Input
+            label="Group Name"
+            placeholder="e.g. Weekend Crew"
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+            required
+            autoFocus
+          />
+          <Input
+            label="Description (optional)"
+            placeholder="e.g. Dinner, drinks, and weekend trips"
+            value={newGroupDesc}
+            onChange={(e) => setNewGroupDesc(e.target.value)}
+          />
+        </form>
+      </Modal>
     </div>
   );
 };
