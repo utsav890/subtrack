@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: {
         '/auth': apiTarget,
+        '/feedback': apiTarget,
         '/groups': apiTarget,
         '/expenses': apiTarget,
         '/settlements': apiTarget,
