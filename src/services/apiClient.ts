@@ -59,12 +59,17 @@ function normalizeGroupMember(member: ApiGroupMember): GroupMember {
     throw new Error(`Unsupported group member status: ${member.status}`);
   }
 
-  const { avatarUrl, ...memberData } = member;
   return {
-    ...memberData,
-    avatar: member.avatar ?? avatarUrl ?? undefined,
+    id: (member as any).membership_id ?? member.id,
+    groupId: (member as any).group_id ?? '',
+    userId: (member as any).user_id ?? (member as any).userId,
+    name: (member as any).display_name ?? member.name,
+    email: member.email,
+    avatar: member.avatar ?? member.avatarUrl ?? undefined,
     role,
     status,
+    upiHandle: (member as any).upi_handle ?? member.upiHandle,
+    joinedAt: (member as any).joined_at ?? member.joinedAt,
   };
 }
 
