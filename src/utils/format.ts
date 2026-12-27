@@ -1,7 +1,10 @@
 export function formatCurrency(amount: number): string {
+  const abs = Math.abs(amount);
+  const hasFraction = abs % 1 !== 0;
   const formatted = new Intl.NumberFormat('en-IN', {
-    maximumFractionDigits: 0,
-  }).format(Math.abs(amount));
+    maximumFractionDigits: hasFraction ? 2 : 0,
+    minimumFractionDigits: hasFraction ? 2 : 0,
+  }).format(abs);
   return amount < 0 ? `-₹${formatted}` : `₹${formatted}`;
 }
 

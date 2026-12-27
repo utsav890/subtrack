@@ -139,6 +139,7 @@ export const AdminSettlementsPage: React.FC = () => {
   const totalAmount = filteredSettlements.reduce((sum, s) => sum + Number(s.amount), 0);
   const pendingCount = filteredSettlements.filter((s) => s.status === 'pending').length;
   const confirmedCount = filteredSettlements.filter((s) => s.status === 'confirmed').length;
+  const completedCount = filteredSettlements.filter((s) => s.status === 'completed').length;
 
   const refreshData = async () => {
     try {
@@ -165,7 +166,7 @@ export const AdminSettlementsPage: React.FC = () => {
         actions={
           <div className="flex items-center gap-gutter-sm">
             <span className="text-body-sm text-on-surface-variant">
-              {pendingCount} pending • {confirmedCount} confirmed
+              {pendingCount} pending • {confirmedCount} confirmed • {completedCount} completed
             </span>
           </div>
         }
@@ -256,7 +257,7 @@ export const AdminSettlementsPage: React.FC = () => {
           <CardContent className="p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Completed</p>
             <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {confirmedCount}
+              {completedCount}
             </p>
           </CardContent>
         </Card>
@@ -285,7 +286,7 @@ export const AdminSettlementsPage: React.FC = () => {
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Reference</th>
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Status</th>
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Group</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Date</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant whitespace-nowrap">Date</th>
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Action</th>
                   </tr>
                 </thead>
@@ -342,7 +343,7 @@ export const AdminSettlementsPage: React.FC = () => {
                             {s.group?.name || 'Unknown Group'}
                           </span>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-md whitespace-nowrap">
                           <span className="text-body-sm text-on-surface-variant">
                             {formatRelativeDate(s.createdAt)}
                           </span>
