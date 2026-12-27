@@ -366,3 +366,19 @@ html[data-theme='dark'] :focus-visible {
   ring: 2px;
   ring-color: var(--color-primary) / 20%;
 }
+
+/* Shimmer animation for skeleton placeholders */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.shimmer {
+  animation: shimmer 1.5s infinite linear;
+}
+
+/* Visually hidden utility for accessibility */

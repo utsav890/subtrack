@@ -19,7 +19,7 @@ export const Card: React.FC<CardProps> = ({
   };
 
   return (
-    <div className={`${baseClasses} ${variantClasses[variant]} ${className}`}>
+    <div className={`${baseClasses} ${variantClasses[variant]} ${className} hover:border-accent hover:shadow-lg hover:bg-surface-container-low`}>
       {children}
     </div>
   );

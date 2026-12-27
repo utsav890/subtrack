@@ -2,6 +2,8 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/domain';
+import { AnimatePresence, motion } from 'motion/react';
+import { slideInRight } from '../motion/MotionPrimitives';
 
 export interface NavItem {
   to: string;
@@ -162,14 +164,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-primary/30"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-64 h-full shadow-xl">{navContent}</div>
-        </div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            variants={slideInRight}
+            className="fixed inset-0 z-50 flex lg:hidden"
+          >
+            <div
+              className="fixed inset-0 bg-black/30 transition-opacity"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+            <div className="relative z-10 w-64 h-full shadow-xl">{navContent}</div>
+          </motion.div>
+        </AnimatePresence>
       )}
     </>
   );

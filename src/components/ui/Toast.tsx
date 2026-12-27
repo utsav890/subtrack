@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useToast, type ToastVariant } from '../../context/ToastContext';
 
 const iconMap: Record<ToastVariant, React.ReactNode> = {
@@ -20,8 +21,12 @@ export const ToastContainer: React.FC = () => {
       className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] lg:bottom-5 right-4 z-50 flex flex-col gap-2 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
     >
       {toasts.map((t) => (
-        <div
+        <motion.div
           key={t.id}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 16 }}
+          transition={{ duration: 0.2 }}
           className="pointer-events-auto rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 shadow-md flex items-start gap-3"
         >
           <div className="mt-0.5">{iconMap[t.variant]}</div>
@@ -39,7 +44,7 @@ export const ToastContainer: React.FC = () => {
           >
             <X className="h-3.5 w-3.5" />
           </button>
-        </div>
+        </motion.div>
       ))}
     </div>
   );

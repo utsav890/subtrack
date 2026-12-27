@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass, WifiOff } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { memberPageVariants, pageVariants } from './components/ui/Motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
@@ -334,11 +334,13 @@ export function App() {
       <ToastProvider>
         <AuthProvider>
           <AppStateProvider>
-            <OnlineOnly>
-              <AppRoutes />
-              <ToastContainer />
-              <UpdateNotification />
-            </OnlineOnly>
+            <MotionConfig reducedMotion="user">
+              <OnlineOnly>
+                <AppRoutes />
+                <ToastContainer />
+                <UpdateNotification />
+              </OnlineOnly>
+            </MotionConfig>
           </AppStateProvider>
         </AuthProvider>
       </ToastProvider>

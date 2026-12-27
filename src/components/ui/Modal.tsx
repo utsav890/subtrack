@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { AnimatePresence, motion } from 'motion/react';
+import { fadeInScale, slideInRight } from '../motion/MotionPrimitives';
 
 export interface ModalProps {
   open: boolean;
@@ -58,7 +60,57 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (variant === 'drawer') {
     return createPortal(
-      <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
+      <AnimatePresence>
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          exit="exit"
+          variants={slideInRight}
+          className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true"
+        >
+          <div
+            className="fixed inset-0 bg-black/30 transition-opacity"
+            onClick={onClose}
+            aria-hidden="true"
+          />
+          <div
+            ref={panelRef}
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-md bg-surface-container-lowest text-on-surface h-full border-l border-outline-variant shadow-lg flex flex-col outline-none"
+          >
+            <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
+              <div>
+                <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
+                {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
+              </div>
+              <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+                <X className="h-4 w-4 text-on-surface-variant" />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            {footer && (
+              <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2">
+                {footer}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </AnimatePresence>,
+      document.body
+    );
+  }
+
+  return createPortal(
+    <AnimatePresence>
+      <motion.div
+        initial="hidden"
+        animate="visible"
+        exit="exit"
+        variants={fadeInScale}
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        role="dialog"
+        aria-modal="true"
+      >
         <div
           className="fixed inset-0 bg-black/30 transition-opacity"
           onClick={onClose}
@@ -67,7 +119,11 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           ref={panelRef}
           tabIndex={-1}
-          className="relative z-10 w-full max-w-md bg-surface-container-lowest text-on-surface h-full border-l border-outline-variant shadow-lg flex flex-col outline-none"
+          className={[
+            'relative z-10 w-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-lg flex flex-col max-h-[90vh] outline-none',
+            'rounded-t-2xl sm:rounded-xl',
+            sizeClasses[size],
+          ].join(' ')}
         >
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
             <div>
@@ -80,53 +136,13 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {footer && (
-            <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2 rounded-b-xl">
               {footer}
             </div>
           )}
         </div>
-      </div>,
-      document.body
-    );
-  }
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="fixed inset-0 bg-black/30 transition-opacity"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className={[
-          'relative z-10 w-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-lg flex flex-col max-h-[90vh] outline-none',
-          'rounded-t-2xl sm:rounded-xl',
-          sizeClasses[size],
-        ].join(' ')}
-      >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
-          <div>
-            <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
-            {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
-          </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-            <X className="h-4 w-4 text-on-surface-variant" />
-          </Button>
-        </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && (
-          <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2 rounded-b-xl">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>,
+      </motion.div>
+    </AnimatePresence>,
     document.body
   );
 };

@@ -6,7 +6,14 @@ export interface LoadingSkeletonProps {
 }
 
 const Bone: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`animate-pulse rounded bg-surface-container-high ${className}`} />
+  <div
+    className={`rounded bg-surface-container-high shimmer ${className}`}
+    style={{
+      background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+      backgroundSize: '200% 100%',
+      animation: 'shimmer 1.5s infinite',
+    }}
+  />
 );
 
 export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
@@ -17,10 +24,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-2.5"
-          >
+          <div key={i} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-2.5">
             <Bone className="h-3 w-20" />
             <Bone className="h-6 w-24" />
             <Bone className="h-3 w-28" />
@@ -70,10 +74,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
           <Bone className="h-3 w-16 ml-auto" />
         </div>
         {Array.from({ length: rows }).map((_, i) => (
-          <div
-            key={i}
-            className="px-4 py-3.5 border-b border-outline-variant last:border-b-0 flex items-center gap-4"
-          >
+          <div key={i} className="px-4 py-3.5 border-b border-outline-variant last:border-b-0 flex items-center gap-4">
             <Bone className="h-8 w-8 rounded-full shrink-0" />
             <div className="flex-1 space-y-1.5">
               <Bone className="h-3.5 w-36" />
