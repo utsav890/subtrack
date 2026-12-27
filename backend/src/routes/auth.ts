@@ -144,6 +144,7 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
         role: true,
         avatarUrl: true,
         themePreference: true,
+        createdAt: true,
       },
     });
 
@@ -212,6 +213,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
         role: user.role,
         avatarUrl: user.avatarUrl,
         themePreference: user.themePreference,
+        createdAt: user.createdAt,
       },
       groups,
     });
@@ -260,6 +262,7 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
         avatarUrl: true,
         tokenVersion: true,
         themePreference: true,
+        createdAt: true,
       },
     });
     if (!user) throw ApiError.unauthorized('User not found');
@@ -278,6 +281,7 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
         role: user.role,
         avatarUrl: user.avatarUrl,
         themePreference: user.themePreference,
+        createdAt: user.createdAt,
       },
     });
   } catch (error) {
@@ -306,6 +310,7 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
         role: req.user!.role,
         avatarUrl: req.user!.avatarUrl,
         themePreference: req.user!.themePreference,
+        createdAt: req.user!.createdAt,
       },
       groups,
     });

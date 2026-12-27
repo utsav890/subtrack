@@ -192,6 +192,7 @@ export const AdminSettlementsPage: React.FC = () => {
                 placeholder="Search members, expense, reference"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                className="pl-10"
               />
             </div>
             <Select
@@ -280,14 +281,14 @@ export const AdminSettlementsPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant">
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Payer → Payee</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Amount</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Method</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Reference</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Status</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Group</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant whitespace-nowrap">Date</th>
-                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Action</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Payer → Payee</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Amount</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Method</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Reference</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Status</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Group</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Date</th>
+                    <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -301,7 +302,7 @@ export const AdminSettlementsPage: React.FC = () => {
                         onClick={() => navigate(`/member/groups/${s.groupId}`)}
                         className="border-b border-outline-variant/50 hover:bg-surface-container-lowest transition-colors cursor-pointer"
                       >
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <div className="flex items-center gap-gutter-sm">
                             <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
                               <Users className="h-4 w-4 text-on-surface-variant" />
@@ -316,39 +317,39 @@ export const AdminSettlementsPage: React.FC = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <p className="text-body-sm font-medium text-on-surface money tabular-nums">
                             {formatCurrency(Number(s.amount))}
                           </p>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <span className="text-body-sm text-on-surface-variant">
                             {latestPayment?.method?.replace('_', ' ') || '—'}
                           </span>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <span className="text-body-sm text-on-surface-variant truncate max-w-[120px]">
                             {latestPayment?.reference || '—'}
                           </span>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <span
                             className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
                           >
                             {cfg.label}
                           </span>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <span className="text-body-sm text-on-surface-variant truncate">
                             {s.group?.name || 'Unknown Group'}
                           </span>
                         </td>
-                        <td className="p-gutter-md whitespace-nowrap">
+                        <td className="p-gutter-sm whitespace-nowrap">
                           <span className="text-body-sm text-on-surface-variant">
                             {formatRelativeDate(s.createdAt)}
                           </span>
                         </td>
-                        <td className="p-gutter-md">
+                        <td className="p-gutter-sm">
                           <Button
                             variant="ghost"
                             size="sm"

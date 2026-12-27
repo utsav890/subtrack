@@ -879,4 +879,38 @@ router.post(
   })
 );
 
+// ===== ORPHANED SETTLEMENTS CLEANUP =====
+router.delete('/settlements/orphaned', asyncHandler(async (req: Request, res: Response) => {
+  // Find all existing expense IDs, then delete settlements referencing non-existent expenses
+  const existingExpenseIds = await prisma.expense.findMany({
+    select: { id: true },
+  });
+  const existingIds = new Set(existingExpenseIds.map((e) => e.id));
+
+  // Get orphaned settlement IDs first (for logging)
+  const orphaned = await prisma.settlement.findMany({
+    where: {
+      expenseId: { not: null },
+    },
+    select: { id: true, expenseId: true },
+  });
+  const orphanedIds = orphaned
+    .filter((s) => s.expenseId && !existingIds.has(s.expenseId))
+    .map((s) => s.id);
+
+  const result = await prisma.settlement.deleteMany({
+    where: { id: { in: orphanedIds } },
+  });
+
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'cleaned orphaned settlements',
+    target: `${result.count} settlements`,
+    category: 'SETTLEMENT',
+  });
+
+  res.json({ success: true, deletedCount: result.count });
+}));
+
 export default router;

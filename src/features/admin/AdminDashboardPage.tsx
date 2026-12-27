@@ -12,7 +12,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
-import type { Expense, Settlement } from '../../types/domain';
+import type { Expense } from '../../types/domain';
 import { Users, FolderOpen, CreditCard, AlertCircle, CheckCircle, LogOut, Wallet, TrendingUp } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { StaggerGroup } from '../../components/ui/Motion';
@@ -79,8 +79,12 @@ export const AdminDashboardPage: React.FC = () => {
       const usersArray = Array.isArray(users) ? users : [];
 
       const totalAmount = expensesArray.reduce((sum: number, e: Expense) => sum + e.amount, 0);
-      const pendingSettlements = settlementsArray.filter((s: Settlement) => s.status !== 'completed').length;
-      const completedSettlements = settlementsArray.filter((s: Settlement) => s.status === 'completed').length;
+      const normalizedSettlements = settlementsArray.map((s) => ({
+        ...s,
+        status: (s.status ?? 'pending').toLowerCase(),
+      }));
+      const pendingSettlements = normalizedSettlements.filter((s) => s.status === 'pending').length;
+      const completedSettlements = normalizedSettlements.filter((s) => s.status === 'completed').length;
 
       setStats({
         totalUsers: usersArray.length,
