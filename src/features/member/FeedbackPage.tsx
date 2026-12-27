@@ -56,6 +56,7 @@ export const FeedbackPage: React.FC = () => {
     title: '',
     description: '',
   });
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const loadFeedback = useCallback(async () => {
     try {
@@ -83,6 +84,8 @@ export const FeedbackPage: React.FC = () => {
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
+      setSubmitError(null);
+
       if (!newFeedback.title.trim() || !newFeedback.description.trim()) {
         showToast({
           variant: 'error',
@@ -108,10 +111,15 @@ export const FeedbackPage: React.FC = () => {
         });
         await loadFeedback();
       } catch (err: any) {
+        const msg =
+          err?.response?.data?.error ||
+          err?.message ||
+          'Server not reachable. Please check your connection and try again.';
+        setSubmitError(msg);
         showToast({
           variant: 'error',
           title: 'Failed to submit',
-          description: err.message || 'Please try again later.',
+          description: msg.length > 80 ? msg.slice(0, 80) + '…' : msg,
         });
       } finally {
         setSubmitting(false);
@@ -130,14 +138,14 @@ export const FeedbackPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto min-h-screen flex flex-col items-center justify-center">
         <LoadingSkeleton variant="overview" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg">
+    <div className="max-w-4xl mx-auto space-y-gutter-lg pb-gutter-xl min-h-[calc(100vh-4rem)]">
       <PageHeading
         title="Feedback"
         subtitle="Help us make SubTrack better"
@@ -204,6 +212,12 @@ export const FeedbackPage: React.FC = () => {
                 rows={5}
                 required
               />
+
+              {submitError && (
+                <div className="p-gutter-md rounded-lg bg-danger-container/20 border border-danger/30 text-danger text-body-sm">
+                  {submitError}
+                </div>
+              )}
 
               <div className="flex items-center justify-between">
                 <p className="text-body-xs text-on-surface-variant">

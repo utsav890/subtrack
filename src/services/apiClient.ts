@@ -118,11 +118,20 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
     ...options.headers,
   };
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch (err) {
+    throw createApiError(
+      'Unable to connect to the server. Please check your internet connection and try again.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
