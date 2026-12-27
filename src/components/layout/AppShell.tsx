@@ -36,7 +36,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         <main
           className={[
-            'flex-1 w-full max-w-5xl mx-auto px-gutter-md pt-gutter-md pb-[calc(5rem+env(safe-area-inset-bottom))] lg:px-gutter-xl lg:py-gutter-xl lg:pb-gutter-xl',
+            'main-content flex-1 w-full max-w-5xl mx-auto px-gutter-md pt-gutter-md pb-[calc(5rem+env(safe-area-inset-bottom))] lg:px-gutter-xl lg:py-gutter-xl lg:pb-gutter-xl',
           ].join(' ')}
         >
           {error && (

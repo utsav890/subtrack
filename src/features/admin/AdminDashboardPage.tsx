@@ -24,6 +24,7 @@ interface AdminStats {
   totalGroups: number;
   totalExpenses: number;
   totalAmount: number;
+  settlementVolume: number;
   pendingSettlements: number;
   completedSettlements: number;
 }
@@ -55,6 +56,7 @@ export const AdminDashboardPage: React.FC = () => {
     totalGroups: 0,
     totalExpenses: 0,
     totalAmount: 0,
+    settlementVolume: 0,
     pendingSettlements: 0,
     completedSettlements: 0,
   });
@@ -79,6 +81,7 @@ export const AdminDashboardPage: React.FC = () => {
       const usersArray = Array.isArray(users) ? users : [];
 
       const totalAmount = expensesArray.reduce((sum: number, e: Expense) => sum + e.amount, 0);
+      const settlementVolume = settlementsArray.reduce((sum: number, s: any) => sum + Number(s.amount ?? 0), 0);
       const normalizedSettlements = settlementsArray.map((s) => ({
         ...s,
         status: (s.status ?? 'pending').toLowerCase(),
@@ -91,6 +94,7 @@ export const AdminDashboardPage: React.FC = () => {
         totalGroups: groupsArray.length,
         totalExpenses: expensesArray.length,
         totalAmount,
+        settlementVolume,
         pendingSettlements,
         completedSettlements,
       });
@@ -249,7 +253,7 @@ export const AdminDashboardPage: React.FC = () => {
             },
             {
               label: 'Settlement Volume',
-              value: `₹${stats.totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+              value: formatCurrency(stats.settlementVolume),
               icon: <Wallet className="h-5 w-5" />,
               iconBg: 'bg-accent-tint',
               iconColor: 'text-on-accent-tint',
