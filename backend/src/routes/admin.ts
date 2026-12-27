@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../config/prisma';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -28,7 +29,6 @@ router.use((req, res, next) => {
     return res.status(403).json({ error: 'Super Admin access required' });
   }
   next();
-});
 });
 
 // GET /admin/dashboard - Admin dashboard stats
@@ -465,10 +465,413 @@ router.patch('/feedback/:id', validate(feedbackUpdateSchema), asyncHandler(async
     action: 'updated feedback',
     target: existing.title,
     category: 'SETTINGS',
-    metadata: { status, priority, adminNotes },
+    
   });
 
   res.json({ feedback });
 }));
+
+// ===== ADMIN PASSWORD RESET =====
+const adminResetPasswordSchema = z.object({
+  params: z.object({
+    userId: z.string(),
+  }),
+  body: z.object({
+    password: z.string().min(8).max(128),
+  }),
+});
+
+router.post(
+  '/users/:userId/reset-password',
+  validate(adminResetPasswordSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = req.params;
+    const { password } = req.body;
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!targetUser) {
+      throw ApiError.notFound('User not found');
+    }
+    if (targetUser.role === 'SUPER_ADMIN') {
+      throw ApiError.forbidden('Cannot reset Super Admin password');
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'reset password',
+      target: targetUser.name,
+      category: 'MEMBER',
+    });
+
+    res.json({ success: true, message: 'Password reset successful' });
+  })
+);
+
+// ===== ADMIN DIRECT MEMBER ADD =====
+const adminDirectAddMemberSchema = z.object({
+  params: z.object({
+    groupId: z.string(),
+  }),
+  body: z.object({
+    userId: z.string(),
+    role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
+  }),
+});
+
+router.post(
+  '/groups/:groupId/members/direct-add',
+  validate(adminDirectAddMemberSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { groupId } = req.params;
+    const { userId, role } = req.body;
+
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+    });
+    if (!group) {
+      throw ApiError.notFound('Group not found');
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!targetUser) {
+      throw ApiError.notFound('User not found');
+    }
+    if (!targetUser.emailVerified) {
+      throw ApiError.badRequest('User email is not verified');
+    }
+
+    // Check if already a member
+    const existing = await prisma.groupMember.findUnique({
+      where: { groupId_userId: { groupId, userId } },
+    });
+    if (existing) {
+      if (existing.status === 'ACTIVE') {
+        throw ApiError.badRequest('User is already an active member');
+      }
+      // Reactivate
+      await prisma.groupMember.update({
+        where: { id: existing.id },
+        data: { status: 'ACTIVE', role },
+      });
+    } else {
+      await prisma.groupMember.create({
+        data: {
+          groupId,
+          userId,
+          name: targetUser.name,
+          email: targetUser.email,
+          role,
+          status: 'ACTIVE',
+        },
+      });
+    }
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'direct add member',
+      target: targetUser.name,
+      category: 'MEMBER',
+    });
+
+    res.json({ success: true, message: 'Member added to group' });
+  })
+);
+
+// ===== CLEAR ALL EXPENSES IN GROUP =====
+router.delete(
+  '/groups/:groupId/expenses/clear',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { groupId } = req.params;
+
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+    });
+    if (!group) {
+      throw ApiError.notFound('Group not found');
+    }
+
+    // Delete settlements first (they reference expenses)
+    await prisma.settlement.deleteMany({ where: { groupId } });
+
+    // Delete expense shares
+    await prisma.expenseShare.deleteMany({
+      where: { expense: { groupId } },
+    });
+
+    // Delete expenses
+    const deletedExpenses = await prisma.expense.deleteMany({
+      where: { groupId },
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'clear expenses',
+      target: group.name,
+      category: 'EXPENSE',
+    });
+
+    res.json({
+      success: true,
+      message: `Cleared ${deletedExpenses.count} expenses`,
+    });
+  })
+);
+
+// ===== SUBSCRIPTIONS =====
+const subscriptionCreateSchema = z.object({
+  body: z.object({
+    groupId: z.string(),
+    name: z.string().min(1).max(200),
+    amount: z.number().positive(),
+    currency: z.string().default('INR'),
+    billingCycle: z.string().default('monthly'),
+    nextRenewalDate: z.string().datetime(),
+  }),
+});
+
+const subscriptionUpdateSchema = z.object({
+  params: z.object({
+    id: z.string(),
+  }),
+  body: z.object({
+    name: z.string().min(1).max(200).optional(),
+    amount: z.number().positive().optional(),
+    currency: z.string().optional(),
+    billingCycle: z.string().optional(),
+    nextRenewalDate: z.string().datetime().optional(),
+    isActive: z.boolean().optional(),
+  }),
+});
+
+// GET /admin/subscriptions - List all subscriptions
+router.get('/subscriptions', asyncHandler(async (req: Request, res: Response) => {
+  const { groupId, isActive } = req.query;
+
+  const where: any = {};
+  if (groupId) where.groupId = groupId as string;
+  if (isActive !== undefined) where.isActive = isActive === 'true';
+
+  const subscriptions = await prisma.subscription.findMany({
+    where,
+    orderBy: { nextRenewalDate: 'asc' },
+    include: {
+      group: { select: { id: true, name: true } },
+      creator: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  res.json({ subscriptions });
+}));
+
+// POST /admin/subscriptions - Create subscription
+router.post(
+  '/subscriptions',
+  validate(subscriptionCreateSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { groupId, name, amount, currency, billingCycle, nextRenewalDate } = req.body;
+
+    const group = await prisma.group.findUnique({
+      where: { id: groupId },
+    });
+    if (!group) {
+      throw ApiError.notFound('Group not found');
+    }
+
+    const subscription = await prisma.subscription.create({
+      data: {
+        groupId,
+        name,
+        amount,
+        currency,
+        billingCycle,
+        nextRenewalDate: new Date(nextRenewalDate),
+        createdBy: req.user!.id,
+      },
+      include: {
+        group: { select: { id: true, name: true } },
+        creator: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'create subscription',
+      target: name,
+      category: 'SETTINGS',
+    });
+
+    res.status(201).json({ subscription });
+  })
+);
+
+// PATCH /admin/subscriptions/:id - Update/cancel subscription
+router.patch(
+  '/subscriptions/:id',
+  validate(subscriptionUpdateSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { name, amount, currency, billingCycle, nextRenewalDate, isActive } = req.body;
+
+    const existing = await prisma.subscription.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw ApiError.notFound('Subscription not found');
+    }
+
+    const subscription = await prisma.subscription.update({
+      where: { id },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(amount !== undefined && { amount }),
+        ...(currency !== undefined && { currency }),
+        ...(billingCycle !== undefined && { billingCycle }),
+        ...(nextRenewalDate !== undefined && { nextRenewalDate: new Date(nextRenewalDate) }),
+        ...(isActive !== undefined && { isActive }),
+      },
+      include: {
+        group: { select: { id: true, name: true } },
+        creator: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'update subscription',
+      target: existing.name,
+      category: 'SETTINGS',
+    });
+
+    res.json({ subscription });
+  })
+);
+
+// POST /admin/subscriptions/:id/renew - Manually trigger renewal
+router.post(
+  '/subscriptions/:id/renew',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+
+    const subscription = await prisma.subscription.findUnique({
+      where: { id },
+      include: {
+        group: {
+          include: {
+            members: {
+              where: { status: 'ACTIVE' },
+              include: { user: { select: { id: true, name: true, email: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    if (!subscription) {
+      throw ApiError.notFound('Subscription not found');
+    }
+    if (!subscription.isActive) {
+      throw ApiError.badRequest('Subscription is not active');
+    }
+
+    const activeMembers: Array<{ id: string; name: string; email: string }> = subscription.group.members;
+    if (activeMembers.length === 0) {
+      throw ApiError.badRequest('No active members in group to split with');
+    }
+
+    const shareAmount = subscription.amount.toNumber() / activeMembers.length;
+
+    // Create expense for the subscription
+    const expense = await prisma.expense.create({
+      data: {
+        groupId: subscription.groupId,
+        title: `${subscription.name} - Renewal`,
+        amount: subscription.amount,
+        category: 'BILLS',
+        date: new Date(),
+        paidById: subscription.createdBy,
+        participants: activeMembers.map((m) => m.id),
+        splitMethod: 'EQUAL',
+        description: `Subscription renewal: ${subscription.name}`,
+        createdById: subscription.createdBy,
+        shares: {
+          create: activeMembers.map((member: { id: string; name: string; email: string }) => ({
+            memberId: member.id,
+            amount: shareAmount,
+            paid: member.id === subscription.createdBy,
+            paidAt: member.id === subscription.createdBy ? new Date() : null,
+          })),
+        },
+      },
+      include: {
+        shares: { include: { member: true } },
+        paidBy: true,
+      },
+    });
+
+    // Create settlements for each non-payer member
+    for (const member of activeMembers) {
+      if (member.id !== subscription.createdBy) {
+        await prisma.settlement.create({
+          data: {
+            groupId: subscription.groupId,
+            expenseId: expense.id,
+            fromMemberId: member.id,
+            toMemberId: subscription.createdBy,
+            amount: shareAmount,
+            status: 'PENDING',
+            notes: `For "${subscription.name}" subscription renewal`,
+          },
+        });
+      }
+    }
+
+    // Update next renewal date
+    const nextRenewalDate = new Date(subscription.nextRenewalDate);
+    if (subscription.billingCycle === 'monthly') {
+      nextRenewalDate.setMonth(nextRenewalDate.getMonth() + 1);
+    } else if (subscription.billingCycle === 'quarterly') {
+      nextRenewalDate.setMonth(nextRenewalDate.getMonth() + 3);
+    } else if (subscription.billingCycle === 'yearly') {
+      nextRenewalDate.setFullYear(nextRenewalDate.getFullYear() + 1);
+    }
+
+    await prisma.subscription.update({
+      where: { id },
+      data: { nextRenewalDate },
+    });
+
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'renew subscription',
+      target: subscription.name,
+      category: 'EXPENSE',
+    });
+
+    res.json({
+      success: true,
+      expense,
+      message: `Subscription renewed. Expense created and split among ${activeMembers.length} members.`,
+    });
+  })
+);
 
 export default router;

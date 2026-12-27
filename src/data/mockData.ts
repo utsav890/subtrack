@@ -21,6 +21,21 @@ export interface MockDatabase {
   activities: ActivityEvent[];
   notifications: MemberNotification[];
   feedback: MockFeedback[];
+  subscriptions: MockSubscription[];
+}
+
+export interface MockSubscription {
+  id: string;
+  groupId: string;
+  name: string;
+  amount: number;
+  currency: string;
+  billingCycle: string;
+  nextRenewalDate: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface MockFeedback {
@@ -780,6 +795,7 @@ export const initialMockDatabase: MockDatabase = {
     },
   ],
   feedback: [],
+  subscriptions: [],
 };
 
 export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; icon: string }[] = [

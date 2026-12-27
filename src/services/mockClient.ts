@@ -641,4 +641,177 @@ export const mockApiClient = {
     db = next;
     return { feedback: next.feedback[idx] };
   },
+
+  async adminResetPassword(_userId: string, _password: string) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const targetUser = next.users.find((user) => user.id === _userId);
+    if (!targetUser) throw new Error('User not found');
+    if (targetUser.role === 'super_admin') throw new Error('Cannot reset Super Admin password');
+    db = next;
+    return { success: true, message: 'Password reset successful' };
+  },
+
+  async adminDirectAddMember(groupId: string, data: { userId: string; role: 'ADMIN' | 'MEMBER' }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const group = next.groups.find((g) => g.id === groupId);
+    if (!group) throw new Error('Group not found');
+    const targetUser = next.users.find((user) => user.id === data.userId);
+    if (!targetUser) throw new Error('User not found');
+    const existing = next.groupMembers.find(
+      (m) => m.groupId === groupId && m.userId === data.userId
+    );
+    if (existing) {
+      existing.status = 'active';
+      existing.role = data.role.toLowerCase() as 'admin' | 'member';
+    } else {
+      next.groupMembers.push({
+        id: `mem_${Date.now()}`,
+        groupId,
+        userId: data.userId,
+        name: targetUser.name,
+        email: targetUser.email,
+        role: data.role.toLowerCase() as 'admin' | 'member',
+        status: 'active',
+        joinedAt: new Date().toISOString(),
+      });
+    }
+    db = next;
+    return { success: true, message: 'Member added to group' };
+  },
+
+  async adminClearGroupExpenses(groupId: string) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const group = next.groups.find((g) => g.id === groupId);
+    if (!group) throw new Error('Group not found');
+    const deletedCount = next.expenses.filter((e) => e.groupId === groupId).length;
+    next.expenses = next.expenses.filter((e) => e.groupId !== groupId);
+    next.settlements = next.settlements.filter((s) => s.groupId !== groupId);
+    db = next;
+    return { success: true, message: `Cleared ${deletedCount} expenses`, deletedCount };
+  },
+
+  async adminListSubscriptions(filters?: { groupId?: string; isActive?: boolean }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    let subscriptions = [...(next.subscriptions || [])];
+    if (filters?.groupId) subscriptions = subscriptions.filter((s: any) => s.groupId === filters.groupId);
+    if (filters?.isActive !== undefined) subscriptions = subscriptions.filter((s: any) => s.isActive === filters.isActive);
+    return { subscriptions };
+  },
+
+  async adminCreateSubscription(data: {
+    groupId: string;
+    name: string;
+    amount: number;
+    currency?: string;
+    billingCycle?: string;
+    nextRenewalDate: string;
+  }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const id = `sub_${Date.now()}`;
+    const subscription = {
+      id,
+      groupId: data.groupId,
+      name: data.name,
+      amount: data.amount,
+      currency: data.currency || 'INR',
+      billingCycle: data.billingCycle || 'monthly',
+      nextRenewalDate: data.nextRenewalDate,
+      isActive: true,
+      createdBy: u.id,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    if (!next.subscriptions) next.subscriptions = [];
+    next.subscriptions.push(subscription);
+    db = next;
+    return { subscription };
+  },
+
+  async adminUpdateSubscription(id: string, data: {
+    name?: string;
+    amount?: number;
+    currency?: string;
+    billingCycle?: string;
+    nextRenewalDate?: string;
+    isActive?: boolean;
+  }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const idx = next.subscriptions?.findIndex((s: any) => s.id === id);
+    if (idx === undefined || idx < 0) throw new Error('Subscription not found');
+    next.subscriptions[idx] = { ...next.subscriptions[idx], ...data, updatedAt: new Date().toISOString() };
+    db = next;
+    return { subscription: next.subscriptions[idx] };
+  },
+
+  async adminRenewSubscription(id: string) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const sub = next.subscriptions?.find((s: any) => s.id === id);
+    if (!sub) throw new Error('Subscription not found');
+    if (!sub.isActive) throw new Error('Subscription is not active');
+    const groupMembers = next.groupMembers.filter(
+      (m: any) => m.groupId === sub.groupId && m.status === 'active'
+    );
+    if (groupMembers.length === 0) throw new Error('No active members in group');
+    const shareAmount = sub.amount / groupMembers.length;
+    const expenseId = `exp_${Date.now()}`;
+    next.expenses.push({
+      id: expenseId,
+      groupId: sub.groupId,
+      title: `${sub.name} - Renewal`,
+      amount: sub.amount,
+      category: 'bills',
+      date: new Date().toISOString(),
+      paidBy: sub.createdBy,
+      participants: groupMembers.map((m: any) => m.id),
+      splitMethod: 'equal',
+      description: `Subscription renewal: ${sub.name}`,
+      createdBy: u.id,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      shares: groupMembers.map((m: any) => ({
+        memberId: m.id,
+        amount: shareAmount,
+        paid: m.id === u.id,
+        paidAt: m.id === u.id ? new Date().toISOString() : undefined,
+      })),
+    });
+    // Create settlements for non-payer members
+    for (const member of groupMembers) {
+      if (member.id !== u.id) {
+        next.settlements.push({
+          id: `set_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          groupId: sub.groupId,
+          expenseId,
+          fromMemberId: member.id,
+          toMemberId: sub.createdBy,
+          amount: shareAmount,
+          status: 'pending',
+          notes: `For "${sub.name}" subscription renewal`,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+    // Update next renewal date
+    const nextRenewalDate = new Date(sub.nextRenewalDate);
+    if (sub.billingCycle === 'monthly') nextRenewalDate.setMonth(nextRenewalDate.getMonth() + 1);
+    else if (sub.billingCycle === 'quarterly') nextRenewalDate.setMonth(nextRenewalDate.getMonth() + 3);
+    else if (sub.billingCycle === 'yearly') nextRenewalDate.setFullYear(nextRenewalDate.getFullYear() + 1);
+    sub.nextRenewalDate = nextRenewalDate.toISOString();
+    db = next;
+    return { success: true, expenseId, message: `Subscription renewed. Split among ${groupMembers.length} members.` };
+  },
 };

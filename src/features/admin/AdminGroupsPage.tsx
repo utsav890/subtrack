@@ -7,8 +7,8 @@ import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency } from '../../utils/format';
-import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search } from 'lucide-react';
-import { Input } from '../../components/ui/FormControls';
+import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search, UserPlus } from 'lucide-react';
+import { Input, Select } from '../../components/ui/FormControls';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/ui/Modal';
 
@@ -42,6 +42,10 @@ export const AdminGroupsPage: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDesc, setNewGroupDesc] = useState('');
+  const [directAddGroupId, setDirectAddGroupId] = useState<string | null>(null);
+  const [directAddUserId, setDirectAddUserId] = useState('');
+  const [directAddRole, setDirectAddRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
+  const [directAddLoading, setDirectAddLoading] = useState(false);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -94,6 +98,29 @@ export const AdminGroupsPage: React.FC = () => {
       setCreating(false);
     }
   };
+
+  const handleDirectAddMember = async () => {
+    if (!directAddGroupId || !directAddUserId) return;
+    setDirectAddLoading(true);
+    try {
+      await apiClient.adminDirectAddMember(directAddGroupId, {
+        userId: directAddUserId,
+        role: directAddRole,
+      });
+      setDirectAddGroupId(null);
+      setDirectAddUserId('');
+      setDirectAddRole('MEMBER');
+      showToast({ variant: 'success', title: 'Member added to group' });
+      // Refresh groups to get updated member counts
+      const groupList = await apiClient.listGroups();
+      setGroups(groupList);
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to add member' });
+    } finally {
+      setDirectAddLoading(false);
+    }
+  };
+
   const handleDeleteGroup = async (groupId: string) => {
     if (!confirm('Are you sure you want to delete this group? This will remove all expenses and settlements.')) {
       return;
@@ -191,6 +218,18 @@ export const AdminGroupsPage: React.FC = () => {
                     <Button
                       variant="ghost"
                       size="icon"
+                      leftIcon={<UserPlus className="h-4 w-4" />}
+                      onClick={() => {
+                        setDirectAddGroupId(group.id);
+                        setDirectAddUserId('');
+                        setDirectAddRole('MEMBER');
+                      }}
+                      disabled={directAddLoading}
+                      aria-label="Add member directly"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       leftIcon={<Trash2 className="h-4 w-4 text-danger" />}
                       onClick={() => handleDeleteGroup(group.id)}
                       aria-label="Delete group"
@@ -252,6 +291,65 @@ export const AdminGroupsPage: React.FC = () => {
             value={newGroupDesc}
             onChange={(e) => setNewGroupDesc(e.target.value)}
           />
+        </form>
+      </Modal>
+
+      {/* Direct Add Member Modal */}
+      <Modal
+        open={directAddGroupId !== null}
+        onClose={() => {
+          setDirectAddGroupId(null);
+          setDirectAddUserId('');
+          setDirectAddRole('MEMBER');
+        }}
+        title="Add Member Directly"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => {
+              setDirectAddGroupId(null);
+              setDirectAddUserId('');
+              setDirectAddRole('MEMBER');
+            }} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              loading={directAddLoading}
+              disabled={!directAddUserId}
+              className="w-full sm:w-auto"
+            >
+              Add Member
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (directAddGroupId && directAddUserId) {
+            handleDirectAddMember();
+          }
+        }} className="space-y-gutter-md">
+          <Input
+            label="User ID or Email"
+            placeholder="Enter user ID or email address"
+            value={directAddUserId}
+            onChange={(e) => setDirectAddUserId(e.target.value)}
+            required
+            autoFocus
+          />
+          <Select
+            label="Role"
+            options={[
+              { value: 'ADMIN', label: 'Admin' },
+              { value: 'MEMBER', label: 'Member' },
+            ]}
+            value={directAddRole}
+            onChange={(e) => setDirectAddRole(e.target.value as 'ADMIN' | 'MEMBER')}
+          />
+          <p className="text-body-xs text-on-surface-variant">
+            The user will be added to this group immediately without an invitation.
+          </p>
         </form>
       </Modal>
     </div>

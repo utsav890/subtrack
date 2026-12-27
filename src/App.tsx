@@ -65,6 +65,9 @@ const AdminSettlementsPage = lazy(() =>
 const AdminFeedbackPage = lazy(() =>
   import('./features/admin/FeedbackPage').then((m) => ({ default: m.AdminFeedbackPage }))
 );
+const AdminSubscriptionsPage = lazy(() =>
+  import('./features/admin/AdminSubscriptionsPage').then((m) => ({ default: m.AdminSubscriptionsPage }))
+);
 
 // Redirects "/member/add-expense" to the user's first group's add-expense page,
 // or to the groups list when the user has no groups.
@@ -301,6 +304,7 @@ const AppRoutes: React.FC = () => {
                       <Route path="/admin/expenses" element={<AdminRoute><AdminExpensesPage /></AdminRoute>} />
                       <Route path="/admin/settlements" element={<AdminRoute><AdminSettlementsPage /></AdminRoute>} />
                       <Route path="/admin/feedback" element={<AdminRoute><AdminFeedbackPage /></AdminRoute>} />
+                      <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptionsPage /></AdminRoute>} />
                       <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
 
                       {/* Fallback */}

@@ -522,6 +522,72 @@ const realApiClient = {
       body: JSON.stringify(data),
     });
   },
+
+  async adminResetPassword(userId: string, password: string) {
+    return fetchApi<{ success: true; message: string }>(`/admin/users/${userId}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  async adminDirectAddMember(groupId: string, data: { userId: string; role: 'ADMIN' | 'MEMBER' }) {
+    return fetchApi<{ success: true; message: string }>(
+      `/admin/groups/${groupId}/members/direct-add`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    );
+  },
+
+  async adminClearGroupExpenses(groupId: string) {
+    return fetchApi<{ success: true; message: string; deletedCount: number }>(
+      `/admin/groups/${groupId}/expenses/clear`,
+      { method: 'DELETE' }
+    );
+  },
+
+  async adminListSubscriptions(filters?: { groupId?: string; isActive?: boolean }) {
+    const params = new URLSearchParams();
+    if (filters?.groupId) params.set('groupId', filters.groupId);
+    if (filters?.isActive !== undefined) params.set('isActive', filters.isActive.toString());
+    return fetchApi<{ subscriptions: any[] }>(`/admin/subscriptions?${params.toString()}`);
+  },
+
+  async adminCreateSubscription(data: {
+    groupId: string;
+    name: string;
+    amount: number;
+    currency?: string;
+    billingCycle?: string;
+    nextRenewalDate: string;
+  }) {
+    return fetchApi<{ subscription: any }>('/admin/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async adminUpdateSubscription(id: string, data: {
+    name?: string;
+    amount?: number;
+    currency?: string;
+    billingCycle?: string;
+    nextRenewalDate?: string;
+    isActive?: boolean;
+  }) {
+    return fetchApi<{ subscription: any }>(`/admin/subscriptions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async adminRenewSubscription(id: string) {
+    return fetchApi<{ success: true; expense: any; message: string }>(
+      `/admin/subscriptions/${id}/renew`,
+      { method: 'POST' }
+    );
+  },
 };
 
 export const apiClient = USE_MOCK ? mockApiClient : realApiClient;

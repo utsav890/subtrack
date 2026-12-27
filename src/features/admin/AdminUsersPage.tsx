@@ -7,8 +7,10 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Modal } from '../../components/ui/Modal';
+import { Input } from '../../components/ui/FormControls';
 import { formatRelativeDate } from '../../utils/format';
-import { Search, UserX, UserCheck, Shield } from 'lucide-react';
+import { Search, UserX, UserCheck, Shield, Key } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 
 interface User {
@@ -29,6 +31,9 @@ export const AdminUsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [resetPasswordUserId, setResetPasswordUserId] = useState<string | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -81,6 +86,20 @@ export const AdminUsersPage: React.FC = () => {
       showToast({ variant: 'error', title: 'Failed to activate user' });
     } finally {
       setActionLoading(null);
+    }
+  };
+
+  const handleResetPassword = async (userId: string, password: string) => {
+    setResetLoading(true);
+    try {
+      await apiClient.adminResetPassword(userId, password);
+      setResetPasswordUserId(null);
+      setResetPassword('');
+      showToast({ variant: 'success', title: 'Password reset successful' });
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to reset password' });
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -188,6 +207,17 @@ export const AdminUsersPage: React.FC = () => {
                               aria-label="Activate user"
                             />
                           )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            leftIcon={<Key className="h-4 w-4" />}
+                            onClick={() => {
+                              setResetPasswordUserId(u.id);
+                              setResetPassword('');
+                            }}
+                            disabled={resetLoading}
+                            aria-label="Reset password"
+                          />
                         </>
                       )}
                     </div>
@@ -224,6 +254,55 @@ export const AdminUsersPage: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Reset Password Modal */}
+      <Modal
+        open={resetPasswordUserId !== null}
+        onClose={() => {
+          setResetPasswordUserId(null);
+          setResetPassword('');
+        }}
+        title="Reset Password"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => {
+              setResetPasswordUserId(null);
+              setResetPassword('');
+            }} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              loading={resetLoading}
+              disabled={!resetPassword || resetPassword.length < 8}
+              className="w-full sm:w-auto"
+            >
+              Reset Password
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (resetPasswordUserId && resetPassword) {
+            handleResetPassword(resetPasswordUserId, resetPassword);
+          }
+        }} className="space-y-gutter-md">
+          <Input
+            label="New Password"
+            type="password"
+            placeholder="Enter new password (min 8 characters)"
+            value={resetPassword}
+            onChange={(e) => setResetPassword(e.target.value)}
+            required
+            autoFocus
+          />
+          <p className="text-body-xs text-on-surface-variant">
+            The user will need to log in again with the new password.
+          </p>
+        </form>
+      </Modal>
     </div>
   );
 };

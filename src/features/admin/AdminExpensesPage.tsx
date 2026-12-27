@@ -5,9 +5,11 @@ import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
-import { Search, CreditCard, MoreVertical } from 'lucide-react';
+import { Search, CreditCard, MoreVertical, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { Button } from '../../components/ui/Button';
+import { useToast } from '../../context/ToastContext';
 
 interface Expense {
   id: string;
@@ -40,6 +42,7 @@ export const AdminExpensesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const { showToast } = useToast();
 
   const categories = ['all', 'food', 'transport', 'entertainment', 'shopping', 'bills', 'travel', 'health', 'other'];
 
@@ -76,6 +79,28 @@ export const AdminExpensesPage: React.FC = () => {
 
   const totalAmount = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
 
+  const [clearingExpenses, setClearingExpenses] = useState(false);
+
+  const handleClearExpenses = async (groupId: string) => {
+    if (!confirm('Are you sure you want to delete ALL expenses in this group? This cannot be undone.')) {
+      return;
+    }
+    setClearingExpenses(true);
+    try {
+      await apiClient.adminClearGroupExpenses(groupId);
+      showToast({ variant: 'success', title: 'Expenses cleared' });
+      // Refresh
+      const [expenseList] = await Promise.all([
+        apiClient.adminListAllExpenses(),
+      ]);
+      setExpenses(expenseList);
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to clear expenses' });
+    } finally {
+      setClearingExpenses(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-4xl mx-auto p-6">
@@ -94,6 +119,18 @@ export const AdminExpensesPage: React.FC = () => {
             <span className="text-body-sm text-on-surface-variant">
               Showing {filteredExpenses.length} of {expenses.length}
             </span>
+            {selectedGroupId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<Trash2 className="h-4 w-4 text-danger" />}
+                onClick={() => handleClearExpenses(selectedGroupId)}
+                disabled={clearingExpenses}
+                aria-label="Clear all expenses in group"
+              >
+                Clear All Expenses
+              </Button>
+            )}
           </div>
         }
       />
