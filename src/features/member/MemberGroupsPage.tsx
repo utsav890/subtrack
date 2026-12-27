@@ -79,7 +79,7 @@ export const MemberGroupsPage: React.FC = () => {
         title="Groups"
         subtitle="All your expense groups"
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleCreateGroup}>
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
             Create Group
           </Button>
         }
@@ -194,7 +194,7 @@ export const MemberGroupsPage: React.FC = () => {
               title="No groups yet"
               description="Create a group to start splitting expenses with friends."
               action={
-                <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleCreateGroup}>
+                <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
                   Create Your First Group
                 </Button>
               }

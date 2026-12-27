@@ -215,10 +215,13 @@ export const MemberProfilePage: React.FC = () => {
                   {profile?.role === 'super_admin' ? 'Super Admin' : 'Member'}
                 </span>
                 <span className="text-body-sm text-on-surface-variant">
-                  Member since {new Date(profile?.createdAt || '').toLocaleDateString('en-IN', {
-                    month: 'long',
-                    year: 'numeric',
-                  })}
+                  Member since{' '}
+                  {profile?.createdAt
+                    ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                    : '—'}
                 </span>
               </div>
             </div>

@@ -59,7 +59,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {role === 'member' && (
         <nav
           aria-label="Member mobile navigation"
-          className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] grid grid-cols-4 items-center lg:hidden"
+          className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-center lg:hidden"
         >
             <NavLink
               to="/member/home"

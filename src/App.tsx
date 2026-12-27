@@ -13,6 +13,7 @@ import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { Button } from './components/ui/Button';
 import { apiClient } from './services/apiClient';
 import { AppShell } from './components/layout/AppShell';
+import { useToast } from './context/ToastContext';
 
 // Auth pages
 const LoginPage = lazy(() =>
@@ -73,6 +74,7 @@ const AdminSubscriptionsPage = lazy(() =>
 // or to the groups list when the user has no groups.
 const AddExpenseRedirect: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   useEffect(() => {
     let active = true;
     apiClient
@@ -82,6 +84,11 @@ const AddExpenseRedirect: React.FC = () => {
         if (groups.length > 0) {
           navigate(`/member/groups/${groups[0].id}/add-expense`);
         } else {
+          showToast({
+            variant: 'info',
+            title: 'Create or join a group first',
+            description: 'Add an expense only after you have a group.',
+          });
           navigate('/member/groups');
         }
       })
@@ -91,7 +98,7 @@ const AddExpenseRedirect: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [navigate, showToast]);
   return null;
 };
 

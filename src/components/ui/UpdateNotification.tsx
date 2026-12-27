@@ -79,7 +79,10 @@ export const UpdateNotification: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-4 left-4 right-4 z-50 flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg"
+      className="fixed left-4 right-4 z-50 flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg"
+      style={{
+        bottom: 'calc(4rem + env(safe-area-inset-bottom) + 1rem)',
+      }}
       role="status"
       aria-live="polite"
     >
