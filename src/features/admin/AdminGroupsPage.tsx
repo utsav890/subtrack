@@ -54,8 +54,8 @@ export const AdminGroupsPage: React.FC = () => {
         const groupList = await apiClient.listGroups();
         // Enhance with stats from balances and recentExpenses
         const enhancedGroups = groupList.map((g: any) => {
-          const memberCount = g._count?.members?.members?.length || g.balances?.length || 0;
-          const totalExpenses = g._count?.expenses || g.recentExpenses?.length || 0;
+          const memberCount = g._count?.members?.count || 0;
+          const totalExpenses = g._count?.expenses || g.expenses?.length || 0;
           const totalAmount = g.expenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
           return {
             ...g,

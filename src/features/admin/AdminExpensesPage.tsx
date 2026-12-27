@@ -57,7 +57,13 @@ export const AdminExpensesPage: React.FC = () => {
           apiClient.adminListAllExpenses(),
           apiClient.listGroups(),
         ]);
-        setExpenses(expenseList);
+        setExpenses(
+          expenseList.map((e: any) => ({
+            ...e,
+            groupName: e.group?.name || 'Unknown group',
+            paidByName: e.paidBy?.name || 'Unknown',
+          }))
+        );
         setGroups(groupList.map((g: any) => ({ id: g.id, name: g.name })));
       } catch (err) {
         // Error handled by empty state
