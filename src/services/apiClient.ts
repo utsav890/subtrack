@@ -408,19 +408,54 @@ const realApiClient = {
     pendingSettlements: Settlement[];
   }> {
     const groups = await apiClient.listGroups();
+    const groupSummaries: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }> = [];
+    let totalOwed = 0;
+    let totalOwe = 0;
+    const allRecentExpenses: Expense[] = [];
+    const allPendingSettlements: Settlement[] = [];
+
+    for (const group of groups ?? []) {
+      try {
+        const detail = await apiClient.getGroup(String(group.id));
+        const memberCount = (group as any).memberCount ?? (detail.group as any).memberCount ?? detail.balances?.length ?? 0;
+        const allExpenses = await apiClient.listGroupExpenses(String(group.id));
+        const totalExpenses = allExpenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
+        const currentMemberId = detail.currentMember?.id || '';
+        const myBalance = detail.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance ?? 0;
+
+        if (myBalance > 0) totalOwed += myBalance;
+        else totalOwe += Math.abs(myBalance);
+
+        groupSummaries.push({
+          group: detail.group,
+          memberCount: Number(memberCount),
+          totalExpenses,
+          myBalance,
+          recentExpenses: detail.recentExpenses || [],
+        });
+
+        allRecentExpenses.push(...(detail.recentExpenses || []));
+      } catch {
+        groupSummaries.push({
+          group,
+          memberCount: 0,
+          totalExpenses: 0,
+          myBalance: 0,
+          recentExpenses: [],
+        });
+      }
+    }
+
+    const recentExpenses = allRecentExpenses
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
 
     return {
-      totalOwed: 0,
-      totalOwe: 0,
-      groups: (groups ?? []).map((group: Group) => ({
-        group,
-        memberCount: 0,
-        totalExpenses: 0,
-        myBalance: 0,
-        recentExpenses: [],
-      })),
-      recentExpenses: [],
-      pendingSettlements: [],
+      totalOwed,
+      totalOwe,
+      groups: groupSummaries,
+      recentExpenses,
+      pendingSettlements: allPendingSettlements.slice(0, 5),
     };
   },
 

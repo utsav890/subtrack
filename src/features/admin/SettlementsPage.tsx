@@ -61,50 +61,57 @@ export const AdminSettlementsPage: React.FC = () => {
     try {
       setLoading(true);
       const [settlementResp, groupResp] = await Promise.all([
-        apiClient.adminListAllSettlements(),
-        apiClient.listGroups(),
+        apiClient.adminListAllSettlements().catch(() => [] as any[]),
+        apiClient.listGroups().catch(() => [] as any[]),
       ]);
       const settlementsArray = Array.isArray(settlementResp) ? settlementResp : [];
       const mapped: AdminSettlement[] = settlementsArray.map((s) => {
-        const from = s?.fromMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
-        const to = s?.toMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
-        const group = s?.group || { id: s?.groupId || '', name: 'Unknown Group' };
-        return {
-          id: s?.id || '',
-          groupId: s?.groupId || '',
-          group: { id: group.id || s?.groupId || '', name: group.name || 'Unknown Group' },
-          expense: s?.expense ? { id: s.expense.id, title: s.expense.title } : null,
-          fromMember: {
-            id: from.id,
-            name: from.name,
-            email: from.email ?? '',
-            upiHandle: from.upiHandle ?? null,
-          },
-          toMember: {
-            id: to.id,
-            name: to.name,
-            email: to.email ?? '',
-            upiHandle: to.upiHandle ?? null,
-          },
-          amount: Number(s?.amount) || 0,
-          status: ((s?.status as SettlementStatus) || 'pending'),
-          notes: s?.notes ?? null,
-          createdAt: s?.createdAt || '',
-          payments: Array.isArray(s?.payments) ? s.payments.map((p) => {
-            const member = p?.member || { id: '', name: 'Unknown' };
-            return {
-              id: p?.id || '',
-              amount: Number(p?.amount) || 0,
-              method: p?.method,
-              reference: p?.reference ?? null,
-              status: p?.status ?? 'pending',
-              member: { id: member.id, name: member.name },
-            };
-          }) : [],
-        };
-      });
+        try {
+          const settlement = s || {};
+          const from = settlement?.fromMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+          const to = settlement?.toMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+          const group = settlement?.group || { id: settlement?.groupId || '', name: 'Unknown Group' };
+          return {
+            id: settlement?.id || '',
+            groupId: settlement?.groupId || '',
+            group: { id: group?.id || settlement?.groupId || '', name: group?.name || 'Unknown Group' },
+            expense: settlement?.expense ? { id: settlement.expense.id, title: settlement.expense.title } : null,
+            fromMember: {
+              id: from.id,
+              name: from.name || 'Unknown',
+              email: from.email ?? '',
+              upiHandle: from.upiHandle ?? null,
+            },
+            toMember: {
+              id: to.id,
+              name: to.name || 'Unknown',
+              email: to.email ?? '',
+              upiHandle: to.upiHandle ?? null,
+            },
+            amount: Number(settlement?.amount) || 0,
+            status: ((settlement?.status as SettlementStatus) || 'pending'),
+            notes: settlement?.notes ?? null,
+            createdAt: settlement?.createdAt || '',
+            payments: Array.isArray(settlement?.payments) ? settlement.payments.map((p: any) => {
+              const payment = p || {};
+              const member = payment?.member || { id: '', name: 'Unknown' };
+              return {
+                id: payment?.id || '',
+                amount: Number(payment?.amount) || 0,
+                method: payment?.method || '',
+                reference: payment?.reference ?? null,
+                status: payment?.status ?? 'pending',
+                member: { id: member.id, name: member.name || 'Unknown' },
+              };
+            }) : [],
+          };
+        } catch {
+          return null;
+        }
+      }).filter(Boolean) as AdminSettlement[];
       setSettlements(mapped);
-      setGroups(groupResp || []);
+      setGroups(Array.isArray(groupResp) ? groupResp : []);
+      setLoadError(null);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load settlements.');
     } finally {

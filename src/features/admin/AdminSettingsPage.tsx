@@ -205,7 +205,7 @@ export const AdminSettingsPage: React.FC = () => {
           <div className="pt-gutter-md border-t border-outline-variant">
             <p className="text-body-sm text-on-surface-variant">
               SubTrack is a private group expense sharing application designed for simplicity and privacy.
-              Built with React, TypeScript, and Tailwind CSS.
+              Built with React, TypeScript, and Vanilla CSS.
             </p>
           </div>
         </CardContent>

@@ -68,7 +68,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               variants={slideInRight}
               className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-center lg:hidden"
             >
-              <nav aria-label="Member mobile navigation">
+              <nav
+                aria-label="Member mobile navigation"
+                className="flex flex-row justify-around items-center h-full gap-1"
+              >
                 <NavLink
                   to="/member/home"
                   className={({ isActive }) =>

@@ -51,12 +51,12 @@ export const AdminGroupsPage: React.FC = () => {
     const fetchGroups = async () => {
       try {
         setLoading(true);
-        const groupList = await apiClient.listGroups();
+        const groupList = await apiClient.adminListGroups();
         // Enhance with stats from balances and recentExpenses
         const enhancedGroups = groupList.map((g: any) => {
-          const memberCount = (g._count?.members?.count) ?? (g._count?.members ?? 0);
-          const totalExpenses = (g._count?.expenses ?? g.expenses?.length) || 0;
-          const totalAmount = g.expenses?.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0) || 0;
+          const memberCount = (g as any).memberCount ?? (g as any)._count?.members ?? 0;
+          const totalExpenses = (g as any).expenseCount ?? (g as any)._count?.expenses ?? 0;
+          const totalAmount = (g as any).expenses?.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0) || 0;
           return {
             ...g,
             memberCount,
