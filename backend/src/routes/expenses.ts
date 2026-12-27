@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../config/prisma';
 import { Decimal } from '@prisma/client/runtime/library';
+import { SettlementStatus, PaymentStatus } from '@prisma/client';
 import { authenticate, requireGroupMember, requireGroupAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
@@ -332,9 +333,19 @@ router.patch('/:expenseId', authenticate, requireGroupAdmin(), validate(updateEx
 }));
 
 router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res: Response) => {
+  // Load expense with linked settlements and their payments (status check)
   const expense = await prisma.expense.findUniqueOrThrow({
     where: { id: req.params.expenseId },
-    include: { group: true },
+    include: {
+      group: true,
+      settlements: {
+        include: {
+          payments: { select: { id: true, status: true } },
+          fromMember: { select: { id: true, name: true } },
+          toMember: { select: { id: true, name: true } },
+        },
+      },
+    },
   });
 
   const membership = await prisma.groupMember.findUnique({
@@ -349,12 +360,44 @@ router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res
     throw ApiError.forbidden('Only the expense creator or group admin can delete this expense');
   }
 
+  const linkedSettlementIds = expense.settlements.map((s) => s.id);
+
+  // Safety check: refuse to delete if any linked settlement is COMPLETED
+  // or has a CONFIRMED payment (ledger-safe: never wipe settled amounts)
+  const hasCompletedSettlement = expense.settlements.some(
+    (s) => s.status === SettlementStatus.COMPLETED
+  );
+  const hasConfirmedPayment = expense.settlements.some((s) =>
+    s.payments.some((p) => p.status === PaymentStatus.CONFIRMED)
+  );
+
+  if (hasCompletedSettlement || hasConfirmedPayment) {
+    throw ApiError.conflict(
+      'Cannot delete expense with completed settlements or confirmed payments. ' +
+      'Settle or reverse those settlements first.'
+    );
+  }
+
+  let deletedSettlementCount = 0;
+
   await prisma.$transaction(async (tx) => {
-    // Delete settlements associated with this expense first (orphan prevention)
-    await tx.settlement.deleteMany({ where: { expenseId: expense.id } });
-    // Delete expense shares
-    await tx.expenseShare.deleteMany({ where: { expenseId: expense.id } });
-    // Delete the expense
+    // 1. Delete Notification rows referencing this expense or its settlements
+    await tx.notification.deleteMany({
+      where: {
+        relatedId: { in: [expense.id, ...linkedSettlementIds] },
+      },
+    });
+
+    // 2. Delete linked PENDING/PARTIAL settlements (cascades their Payment rows via onDelete: Cascade)
+    const result = await tx.settlement.deleteMany({
+      where: {
+        id: { in: linkedSettlementIds },
+        status: { not: SettlementStatus.COMPLETED },
+      },
+    });
+    deletedSettlementCount = result.count;
+
+    // 3. Delete the expense (cascades its ExpenseShare rows via onDelete: Cascade)
     await tx.expense.delete({ where: { id: expense.id } });
   });
 
@@ -367,7 +410,11 @@ router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res
     groupId: expense.groupId,
   });
 
-  res.json({ success: true });
+  res.json({
+    success: true,
+    deletedExpenseId: expense.id,
+    deletedSettlementCount,
+  });
 }));
 
 export default router;
