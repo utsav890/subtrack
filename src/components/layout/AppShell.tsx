@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { History, Home, UserRound, UsersRound } from 'lucide-react';
+import { History, Home, UserRound, UsersRound, MessageCircle } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
 import { AppHeader } from './AppHeader';
 import { Sidebar } from './Sidebar';
@@ -111,6 +111,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <UserRound className="h-5 w-5" aria-hidden="true" />
               <span>Profile</span>
+            </NavLink>
+            <NavLink
+              to="/member/feedback"
+              className={({ isActive }) =>
+                [
+                  'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                  isActive ? 'text-on-surface' : 'text-on-surface-variant',
+                ].join(' ')
+              }
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
+              <span>Feedback</span>
             </NavLink>
         </nav>
       )}
