@@ -20,6 +20,27 @@ export interface MockDatabase {
   paymentProfiles: MockPaymentProfile[];
   activities: ActivityEvent[];
   notifications: MemberNotification[];
+  feedback: MockFeedback[];
+}
+
+export interface MockFeedback {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: string;
+  adminNotes: string | null;
+  adminId: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
 }
 
 export interface MockPayment {
@@ -758,6 +779,7 @@ export const initialMockDatabase: MockDatabase = {
       type: 'settlement',
     },
   ],
+  feedback: [],
 };
 
 export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string; icon: string }[] = [

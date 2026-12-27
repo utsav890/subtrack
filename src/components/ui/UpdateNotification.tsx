@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
+import { APP_VERSION } from '../../lib/appVersion';
 
+const STORAGE_KEY = 'subtrack_app_version';
 const SW_UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
 
 export const UpdateNotification: React.FC = () => {
@@ -10,7 +12,6 @@ export const UpdateNotification: React.FC = () => {
 
   const handleRefresh = () => {
     setShow(false);
-    // Tell the waiting service worker to activate immediately
     registrationRef.current?.waiting?.postMessage({ type: 'SKIP_WAITING' });
     window.location.reload();
   };
@@ -19,7 +20,6 @@ export const UpdateNotification: React.FC = () => {
     (registration: ServiceWorkerRegistration) => {
       registrationRef.current = registration;
 
-      // If a worker is already waiting (e.g., user left tab open), show update
       if (registration.waiting) {
         setShow(true);
       }
@@ -54,6 +54,15 @@ export const UpdateNotification: React.FC = () => {
     }
   }, [setupUpdateListeners]);
 
+  // Detect version change: if APP_VERSION differs from stored version, show update
+  useEffect(() => {
+    const storedVersion = localStorage.getItem(STORAGE_KEY);
+    if (storedVersion && storedVersion !== APP_VERSION) {
+      setShow(true);
+    }
+    localStorage.setItem(STORAGE_KEY, APP_VERSION);
+  }, [APP_VERSION]);
+
   useEffect(() => {
     checkForUpdates();
 
@@ -76,7 +85,7 @@ export const UpdateNotification: React.FC = () => {
     >
       <div className="flex-1 min-w-0">
         <p className="text-body-sm font-medium text-on-surface">
-          New version available
+          New version {APP_VERSION} available
         </p>
         <p className="text-body-xs text-on-surface-variant">
           Refresh to load the latest changes.

@@ -566,4 +566,79 @@ export const mockApiClient = {
     const d = await this.adminDashboard();
     return d.stats;
   },
+
+  async submitFeedback(data: { type: string; title: string; description: string }) {
+    const u = requireUser();
+    const next = clone(db);
+    const id = `fb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const feedback = {
+      id,
+      type: data.type,
+      title: data.title.trim(),
+      description: data.description.trim(),
+      status: 'open',
+      priority: 'medium',
+      adminNotes: null,
+      adminId: null,
+      userId: u.id,
+      resolvedAt: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      user: { id: u.id, name: u.name, email: u.email },
+    };
+    if (!next.feedback) next.feedback = [];
+    next.feedback.unshift(feedback);
+    db = next;
+    return { feedback };
+  },
+
+  async adminListFeedback(filters?: {
+    status?: string;
+    type?: string;
+    priority?: string;
+    search?: string;
+    limit?: string;
+    offset?: string;
+  }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    let feedback = [...(db.feedback || [])];
+    if (filters?.status) feedback = feedback.filter((f: any) => f.status === filters.status);
+    if (filters?.type) feedback = feedback.filter((f: any) => f.type === filters.type);
+    if (filters?.priority) feedback = feedback.filter((f: any) => f.priority === filters.priority);
+    if (filters?.search) {
+      const s = filters.search.toLowerCase();
+      feedback = feedback.filter((f: any) =>
+        f.title.toLowerCase().includes(s) ||
+        f.description.toLowerCase().includes(s) ||
+        f.user.name.toLowerCase().includes(s) ||
+        f.user.email.toLowerCase().includes(s)
+      );
+    }
+    const total = feedback.length;
+    const limit = parseInt(filters?.limit || '50');
+    const offset = parseInt(filters?.offset || '0');
+    feedback = feedback.slice(offset, offset + limit);
+    return { feedback, total };
+  },
+
+  async adminUpdateFeedback(id: string, data: { status?: string; priority?: string; adminNotes?: string }) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const next = clone(db);
+    const idx = next.feedback?.findIndex((f: any) => f.id === id);
+    if (idx === undefined || idx < 0) throw new Error('Feedback not found');
+    const existing = next.feedback[idx];
+    const updateData: any = {};
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.priority !== undefined) updateData.priority = data.priority;
+    if (data.adminNotes !== undefined) updateData.adminNotes = data.adminNotes;
+    if (data.status === 'resolved' && existing.status !== 'resolved') {
+      updateData.resolvedAt = new Date().toISOString();
+      updateData.adminId = u.id;
+    }
+    next.feedback[idx] = { ...existing, ...updateData, updatedAt: new Date().toISOString() };
+    db = next;
+    return { feedback: next.feedback[idx] };
+  },
 };

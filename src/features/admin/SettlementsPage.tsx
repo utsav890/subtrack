@@ -1,0 +1,342 @@
+import React, { useCallback, useMemo, useState } from 'react';
+import { apiClient } from '../../services/apiClient';
+import { PageHeading } from '../../components/layout/PageHeading';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
+import { Input, Select } from '../../components/ui/FormControls';
+import { formatCurrency, formatRelativeDate } from '../../utils/format';
+import {
+  Users,
+  Wallet,
+  Search,
+  Filter,
+} from 'lucide-react';
+
+type SettlementStatus = 'pending' | 'confirmed' | 'rejected' | 'completed';
+
+interface AdminSettlement {
+  id: string;
+  groupId: string;
+  group: { id: string; name: string };
+  expense?: { id: string; title: string } | null;
+  fromMember: { id: string; name: string; email: string; upiHandle?: string | null };
+  toMember: { id: string; name: string; email: string; upiHandle?: string | null };
+  amount: number;
+  status: SettlementStatus;
+  notes?: string | null;
+  createdAt: string;
+  payments: Array<{
+    id: string;
+    amount: number | string;
+    method: string | null;
+    reference: string | null;
+    status: string;
+    member: { id: string; name: string };
+  }>;
+}
+
+const statusConfig: Record<SettlementStatus, { label: string; color: string; bg: string }> = {
+  pending: { label: 'Pending', color: 'text-warning', bg: 'bg-warning-container/20' },
+  confirmed: { label: 'Confirmed', color: 'text-success', bg: 'bg-success-container/20' },
+  rejected: { label: 'Rejected', color: 'text-danger', bg: 'bg-danger-container/20' },
+  completed: { label: 'Completed', color: 'text-success', bg: 'bg-success-container/20' },
+};
+
+export const AdminSettlementsPage: React.FC = () => {
+  const [settlements, setSettlements] = useState<AdminSettlement[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<SettlementStatus | 'all'>('all');
+  const [groupFilter, setGroupFilter] = useState<string | 'all'>('all');
+  const [groups, setGroups] = useState<Array<{ id: string; name: string }>>([]);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [settlementResp, groupResp] = await Promise.all([
+        apiClient.adminListAllSettlements(),
+        apiClient.listGroups(),
+      ]);
+      const mapped: AdminSettlement[] = settlementResp.map((s) => {
+        const from = s.fromMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+        const to = s.toMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+        return {
+          id: s.id,
+          groupId: s.groupId,
+          group: s.group || { id: s.groupId, name: 'Unknown Group' },
+          expense: s.expense ? { id: s.expense.id, title: s.expense.title } : null,
+          fromMember: {
+            id: from.id,
+            name: from.name,
+            email: from.email ?? '',
+            upiHandle: from.upiHandle ?? null,
+          },
+          toMember: {
+            id: to.id,
+            name: to.name,
+            email: to.email ?? '',
+            upiHandle: to.upiHandle ?? null,
+          },
+          amount: Number(s.amount),
+          status: (s.status as SettlementStatus) || 'pending',
+          notes: s.notes ?? null,
+          createdAt: s.createdAt,
+          payments: (s.payments || []).map((p) => {
+            const member = p.member || { id: '', name: 'Unknown' };
+            return {
+              id: p.id,
+              amount: Number(p.amount),
+              method: p.method,
+              reference: p.reference ?? null,
+              status: p.status,
+              member: { id: member.id, name: member.name },
+            };
+          }),
+        };
+      });
+      setSettlements(mapped);
+      setGroups(groupResp);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load settlements.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const filteredSettlements = useMemo(() => {
+    return settlements.filter((s) => {
+      const matchesSearch =
+        s.fromMember.name.toLowerCase().includes(search.toLowerCase()) ||
+        s.toMember.name.toLowerCase().includes(search.toLowerCase()) ||
+        s.expense?.title.toLowerCase().includes(search.toLowerCase()) ||
+        (s.payments.some((p) => p.reference && p.reference.toLowerCase().includes(search.toLowerCase())));
+      const matchesStatus = statusFilter === 'all' || s.status === statusFilter;
+      const matchesGroup = groupFilter === 'all' || s.groupId === groupFilter;
+      return matchesSearch && matchesStatus && matchesGroup;
+    });
+  }, [settlements, search, statusFilter, groupFilter]);
+
+  const totalAmount = filteredSettlements.reduce((sum, s) => sum + Number(s.amount), 0);
+  const pendingCount = filteredSettlements.filter((s) => s.status === 'pending').length;
+  const confirmedCount = filteredSettlements.filter((s) => s.status === 'confirmed').length;
+
+  const refreshData = async () => {
+    try {
+      await loadData();
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to refresh.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto p-6">
+        <LoadingSkeleton variant="overview" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-gutter-lg">
+      <PageHeading
+        title="Settlement Management"
+        subtitle="View and manage all group settlements"
+        actions={
+          <div className="flex items-center gap-gutter-sm">
+            <span className="text-body-sm text-on-surface-variant">
+              {pendingCount} pending • {confirmedCount} confirmed
+            </span>
+          </div>
+        }
+      />
+
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load settlements"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={refreshData}
+        />
+      )}
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="p-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-md">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
+              <Input
+                placeholder="Search members, expense, reference"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Select
+              label="Status"
+              options={[
+                { value: 'all', label: 'All Status' },
+                { value: 'pending', label: 'Pending' },
+                { value: 'confirmed', label: 'Confirmed' },
+                { value: 'rejected', label: 'Rejected' },
+                { value: 'completed', label: 'Completed' },
+              ]}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as SettlementStatus | 'all')}
+            />
+            <Select
+              label="Group"
+              options={[
+                { value: 'all', label: 'All Groups' },
+                ...groups.map((g) => ({ value: g.id, label: g.name })),
+              ]}
+              value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value as string | 'all')}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshData}
+              leftIcon={<Filter className="h-4 w-4" />}
+            >
+              Refresh
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Stats summary */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Total Volume</p>
+            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
+              {formatCurrency(totalAmount)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Total Settlements</p>
+            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
+              {filteredSettlements.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Pending</p>
+            <p className="text-2xl font-display text-warning money tabular-nums mt-1">
+              {pendingCount}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Completed</p>
+            <p className="text-2xl font-display text-success money tabular-nums mt-1">
+              {confirmedCount}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Settlements table */}
+      <Card>
+        <CardHeader>
+          <span className="text-title-md font-title text-on-surface">All Settlements</span>
+        </CardHeader>
+        <CardContent>
+          {filteredSettlements.length === 0 ? (
+            <EmptyState
+              icon={<Wallet className="h-5 w-5 text-on-surface-variant" />}
+              title={search ? 'No settlements found' : 'No settlements yet'}
+              description={search ? 'Try adjusting your search or filters' : 'Settlements will appear here as users report payments.'}
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-outline-variant">
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Payer → Payee</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Amount</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Method</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Reference</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Status</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Group</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSettlements.map((s) => {
+                    const cfg = statusConfig[s.status];
+                    const latestPayment = s.payments[0];
+                    return (
+                      <tr
+                        key={s.id}
+                        className="border-b border-outline-variant/50 hover:bg-surface-container-lowest transition-colors"
+                      >
+                        <td className="p-gutter-md">
+                          <div className="flex items-center gap-gutter-sm">
+                            <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
+                              <Users className="h-4 w-4 text-on-surface-variant" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-body-sm font-medium text-on-surface truncate">
+                                {s.fromMember.name}
+                              </p>
+                              <p className="text-body-xs text-on-surface-variant truncate">
+                                → {s.toMember.name}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-gutter-md">
+                          <p className="text-body-sm font-medium text-on-surface money tabular-nums">
+                            {formatCurrency(Number(s.amount))}
+                          </p>
+                        </td>
+                        <td className="p-gutter-md">
+                          <span className="text-body-sm text-on-surface-variant">
+                            {latestPayment?.method?.replace('_', ' ') || '—'}
+                          </span>
+                        </td>
+                        <td className="p-gutter-md">
+                          <span className="text-body-sm text-on-surface-variant truncate max-w-[120px]">
+                            {latestPayment?.reference || '—'}
+                          </span>
+                        </td>
+                        <td className="p-gutter-md">
+                          <span
+                            className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
+                          >
+                            {cfg.label}
+                          </span>
+                        </td>
+                        <td className="p-gutter-md">
+                          <span className="text-body-sm text-on-surface-variant truncate">
+                            {s.group.name}
+                          </span>
+                        </td>
+                        <td className="p-gutter-md">
+                          <span className="text-body-sm text-on-surface-variant">
+                            {formatRelativeDate(s.createdAt)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

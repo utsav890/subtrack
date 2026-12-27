@@ -7,6 +7,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
+import { APP_VERSION, APP_NAME } from '../../lib/appVersion';
 import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2 } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import {
@@ -484,7 +485,7 @@ export const MemberProfilePage: React.FC = () => {
 
       {/* App Info */}
       <div className="text-center text-body-sm text-on-surface-variant">
-        <p>SubTrack v1.0.0</p>
+        <p>{`${APP_NAME} v${APP_VERSION}`}</p>
         <p>Private group expenses, simply split.</p>
       </div>
     </div>

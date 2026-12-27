@@ -1,0 +1,474 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiClient } from '../../services/apiClient';
+import { PageHeading } from '../../components/layout/PageHeading';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
+import { Input, Select, Textarea } from '../../components/ui/FormControls';
+import { formatRelativeDate } from '../../utils/format';
+import { useToast } from '../../context/ToastContext';
+import {
+  MessageCircle,
+  Lightbulb,
+  AlertCircle,
+  ThumbsUp,
+  Star,
+  Edit,
+  Search,
+  Filter,
+} from 'lucide-react';
+
+type FeedbackType = 'bug' | 'feature' | 'praise' | 'general';
+type FeedbackStatus = 'open' | 'in-progress' | 'resolved' | 'declined';
+type FeedbackPriority = 'low' | 'medium' | 'high';
+
+interface AdminFeedback {
+  id: string;
+  userId: string;
+  type: FeedbackType;
+  title: string;
+  description: string;
+  status: FeedbackStatus;
+  priority: FeedbackPriority;
+  adminNotes: string | null;
+  adminId: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user: { id: string; name: string; email: string };
+  admin: { id: string; name: string; email: string } | null;
+}
+
+const typeConfig: Record<FeedbackType, { label: string; icon: React.ReactNode }> = {
+  bug: { label: 'Bug Report', icon: <AlertCircle className="h-4 w-4" /> },
+  feature: { label: 'Feature Request', icon: <Lightbulb className="h-4 w-4" /> },
+  praise: { label: 'Praise / Thank You', icon: <ThumbsUp className="h-4 w-4" /> },
+  general: { label: 'General Feedback', icon: <MessageCircle className="h-4 w-4" /> },
+};
+
+const statusConfig: Record<FeedbackStatus, { label: string; color: string; bg: string }> = {
+  open: { label: 'Open', color: 'text-on-surface-variant', bg: 'bg-outline-variant' },
+  'in-progress': { label: 'In Progress', color: 'text-primary', bg: 'bg-primary' },
+  resolved: { label: 'Resolved', color: 'text-success', bg: 'bg-success' },
+  declined: { label: 'Declined', color: 'text-danger', bg: 'bg-danger' },
+};
+
+const priorityConfig: Record<FeedbackPriority, { label: string; color: string; bg: string }> = {
+  low: { label: 'Low', color: 'text-on-surface-variant', bg: 'bg-outline-variant' },
+  medium: { label: 'Medium', color: 'text-warning', bg: 'bg-warning-container/20' },
+  high: { label: 'High', color: 'text-danger', bg: 'bg-danger-container/20' },
+};
+
+export const AdminFeedbackPage: React.FC = () => {
+  const { showToast } = useToast();
+
+  const [feedback, setFeedback] = useState<AdminFeedback[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState<FeedbackType | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<FeedbackStatus | 'all'>('all');
+  const [priorityFilter, setPriorityFilter] = useState<FeedbackPriority | 'all'>('all');
+
+  // Selected feedback for detail view
+  const [selectedFeedback, setSelectedFeedback] = useState<AdminFeedback | null>(null);
+  const [adminNotes, setAdminNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      const result = await apiClient.adminListFeedback({
+        status: statusFilter === 'all' ? undefined : statusFilter,
+        type: typeFilter === 'all' ? undefined : typeFilter,
+        priority: priorityFilter === 'all' ? undefined : priorityFilter,
+        search: search || undefined,
+      });
+      setFeedback(result.feedback);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load feedback.');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, typeFilter, statusFilter, priorityFilter, apiClient]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const filteredFeedback = useMemo(() => {
+    return feedback.filter((f) => {
+      const matchesSearch =
+        f.title.toLowerCase().includes(search.toLowerCase()) ||
+        f.description.toLowerCase().includes(search.toLowerCase()) ||
+        f.user.name.toLowerCase().includes(search.toLowerCase());
+      const matchesType = typeFilter === 'all' || f.type === typeFilter;
+      const matchesStatus = statusFilter === 'all' || f.status === statusFilter;
+      const matchesPriority = priorityFilter === 'all' || f.priority === priorityFilter;
+      return matchesSearch && matchesType && matchesStatus && matchesPriority;
+    });
+  }, [feedback, search, typeFilter, statusFilter, priorityFilter]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<FeedbackStatus, number> = { open: 0, 'in-progress': 0, resolved: 0, declined: 0 };
+    feedback.forEach((f) => {
+      counts[f.status] = (counts[f.status] || 0) + 1;
+    });
+    return counts;
+  }, [feedback]);
+
+  const handleUpdateFeedback = async () => {
+    if (!selectedFeedback) return;
+    setSaving(true);
+    try {
+      await apiClient.adminUpdateFeedback(selectedFeedback.id, {
+        status: selectedFeedback.status,
+        priority: selectedFeedback.priority,
+        adminNotes: adminNotes.trim() || undefined,
+      });
+      showToast({ variant: 'success', title: 'Feedback updated' });
+      await loadData();
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to update feedback' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSelectFeedback = (item: AdminFeedback) => {
+    setSelectedFeedback(item);
+    setAdminNotes(item.adminNotes || '');
+  };
+
+  const handleStatusChange = (status: FeedbackStatus) => {
+    if (selectedFeedback) {
+      setSelectedFeedback({ ...selectedFeedback, status });
+    }
+  };
+
+  const handlePriorityChange = (priority: FeedbackPriority) => {
+    if (selectedFeedback) {
+      setSelectedFeedback({ ...selectedFeedback, priority });
+    }
+  };
+
+  const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setAdminNotes(e.target.value);
+    if (selectedFeedback) {
+      setSelectedFeedback({ ...selectedFeedback, adminNotes: e.target.value });
+    }
+  };
+
+  const refreshData = async () => {
+    try {
+      await loadData();
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to refresh.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto p-6">
+        <LoadingSkeleton variant="overview" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-gutter-lg">
+      <PageHeading
+        title="Feedback Management"
+        subtitle="Review and manage user feedback"
+        actions={
+          <div className="flex items-center gap-gutter-sm">
+            <span className="text-body-sm text-on-surface-variant">
+              {statusCounts.open} open • {statusCounts['in-progress']} in progress
+            </span>
+          </div>
+        }
+      />
+
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load feedback"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={refreshData}
+        />
+      )}
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="p-gutter-md">
+          <div className="flex flex-wrap items-center gap-gutter-md">
+            <div className="relative flex-1 min-w-[240px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
+              <Input
+                placeholder="Search title, description, member..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Select
+              label="Type"
+              options={[
+                { value: 'all', label: 'All Types' },
+                { value: 'bug', label: 'Bug Report' },
+                { value: 'feature', label: 'Feature Request' },
+                { value: 'praise', label: 'Praise' },
+                { value: 'general', label: 'General' },
+              ]}
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as FeedbackType | 'all')}
+            />
+            <Select
+              label="Status"
+              options={[
+                { value: 'all', label: 'All Status' },
+                { value: 'open', label: 'Open' },
+                { value: 'in-progress', label: 'In Progress' },
+                { value: 'resolved', label: 'Resolved' },
+                { value: 'declined', label: 'Declined' },
+              ]}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as FeedbackStatus | 'all')}
+            />
+            <Select
+              label="Priority"
+              options={[
+                { value: 'all', label: 'All Priorities' },
+                { value: 'low', label: 'Low' },
+                { value: 'medium', label: 'Medium' },
+                { value: 'high', label: 'High' },
+              ]}
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value as FeedbackPriority | 'all')}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={refreshData}
+              leftIcon={<Filter className="h-4 w-4" />}
+            >
+              Refresh
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Stats summary */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Total Feedback</p>
+            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
+              {filteredFeedback.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Open</p>
+            <p className="text-2xl font-display text-warning money tabular-nums mt-1">
+              {statusCounts.open}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">In Progress</p>
+            <p className="text-2xl font-display text-primary money tabular-nums mt-1">
+              {statusCounts['in-progress']}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-gutter-lg text-center">
+            <p className="text-label-sm font-label text-on-surface-variant">Resolved</p>
+            <p className="text-2xl font-display text-success money tabular-nums mt-1">
+              {statusCounts.resolved}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
+        {/* Feedback list (left, 7 columns) */}
+        <div className="lg:col-span-7">
+          <Card>
+            <CardHeader>
+              <span className="text-title-md font-title text-on-surface">Feedback List</span>
+            </CardHeader>
+            <CardContent>
+              {filteredFeedback.length === 0 ? (
+                <EmptyState
+                  icon={<Star className="h-5 w-5 text-on-surface-variant" />}
+                  title={search ? 'No feedback found' : 'No feedback yet'}
+                  description={search ? 'Try adjusting your search or filters' : 'User feedback will appear here.'}
+                />
+              ) : (
+                <div className="space-y-0">
+                  {filteredFeedback.map((item) => {
+                    const cfg = statusConfig[item.status];
+                    const tcfg = typeConfig[item.type];
+                    const pcfg = priorityConfig[item.priority];
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleSelectFeedback(item)}
+                        className={`p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors cursor-pointer ${
+                          selectedFeedback?.id === item.id ? 'bg-accent-tint/20 border-accent/30' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-gutter-sm min-w-0">
+                            <div className="flex-shrink-0">{tcfg.icon}</div>
+                            <div className="min-w-0">
+                              <p className="text-body-sm font-medium text-on-surface truncate">
+                                {item.title}
+                              </p>
+                              <p className="text-body-xs text-on-surface-variant truncate">
+                                {item.description}
+                              </p>
+                              <p className="text-body-xs text-on-surface-variant mt-0.5">
+                                {item.user.name} • {item.user.email}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-gutter-xs">
+                            <span
+                              className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
+                            >
+                              {cfg.label}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-xs font-label ${pcfg.bg} ${pcfg.color}`}
+                            >
+                              {pcfg.label}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Feedback detail + admin actions (right, 5 columns) */}
+        <div className="lg:col-span-5 space-y-gutter-lg">
+          {selectedFeedback ? (
+            <>
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <span className="text-title-md font-title text-on-surface">Feedback Detail</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setSelectedFeedback(null)}
+                      aria-label="Close detail"
+                    >
+                      <AlertCircle className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-gutter-md">
+                  <div className="space-y-gutter-md">
+                    <div className="flex items-center gap-gutter-sm">
+                      <div className="flex-shrink-0">{typeConfig[selectedFeedback.type].icon}</div>
+                      <div>
+                        <p className="text-body-md font-medium text-on-surface">{selectedFeedback.title}</p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          {typeConfig[selectedFeedback.type].label} • {selectedFeedback.user.name}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
+                      <p className="text-body-sm text-on-surface whitespace-pre-wrap">
+                        {selectedFeedback.description}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-gutter-sm text-body-sm text-on-surface-variant">
+                      <span className="text-label-sm font-label">Submitted:</span>
+                      <span>{formatRelativeDate(selectedFeedback.createdAt)}</span>
+                    </div>
+                    {selectedFeedback.resolvedAt && (
+                      <div className="flex items-center gap-gutter-sm text-body-sm text-on-surface-variant">
+                        <span className="text-label-sm font-label">Resolved:</span>
+                        <span>{formatRelativeDate(selectedFeedback.resolvedAt)}</span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card variant="outlined">
+                <CardHeader>
+                  <span className="text-title-md font-title text-on-surface">Admin Actions</span>
+                </CardHeader>
+                <CardContent className="space-y-gutter-md">
+                  <div className="space-y-gutter-md">
+                    <Select
+                      label="Status"
+                      options={[
+                        { value: 'open', label: 'Open' },
+                        { value: 'in-progress', label: 'In Progress' },
+                        { value: 'resolved', label: 'Resolved' },
+                        { value: 'declined', label: 'Declined' },
+                      ]}
+                      value={selectedFeedback.status}
+                      onChange={(e) => handleStatusChange(e.target.value as FeedbackStatus)}
+                    />
+                    <Select
+                      label="Priority"
+                      options={[
+                        { value: 'low', label: 'Low' },
+                        { value: 'medium', label: 'Medium' },
+                        { value: 'high', label: 'High' },
+                      ]}
+                      value={selectedFeedback.priority}
+                      onChange={(e) => handlePriorityChange(e.target.value as FeedbackPriority)}
+                    />
+                    <Textarea
+                      label="Admin Notes"
+                      placeholder="Add internal notes..."
+                      value={adminNotes}
+                      onChange={handleNotesChange}
+                      rows={4}
+                    />
+                    <Button
+                      type="button"
+                      onClick={handleUpdateFeedback}
+                      loading={saving}
+                      className="w-full"
+                    >
+                      Save Changes
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          ) : (
+            <Card>
+              <CardContent className="py-gutter-xl text-center">
+                <EmptyState
+                  icon={<Edit className="h-5 w-5 text-on-surface-variant" />}
+                  title="Select a feedback item"
+                  description="Click on a feedback item in the list to view details and manage its status."
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

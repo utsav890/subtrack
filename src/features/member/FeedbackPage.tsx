@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -27,6 +27,7 @@ interface FeedbackItem {
   title: string;
   description: string;
   status: 'open' | 'in-progress' | 'resolved' | 'declined';
+  priority: string;
   createdAt: string;
   userId?: string;
 }
@@ -38,10 +39,7 @@ const FEEDBACK_TYPES: { value: FeedbackType; label: string; icon: React.ReactNod
   { value: 'general', label: 'General Feedback', icon: <MessageCircle className="h-4 w-4" /> },
 ];
 
-const STORAGE_KEY = 'subtrack_feedback';
-
 export const FeedbackPage: React.FC = () => {
-  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
@@ -54,23 +52,22 @@ export const FeedbackPage: React.FC = () => {
     description: '',
   });
 
-  useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        setFeedback(JSON.parse(stored));
-      } catch {
-        setFeedback([]);
-      }
+  const loadFeedback = useCallback(async () => {
+    try {
+      setLoading(true);
+      const result = await apiClient.adminListFeedback();
+      setFeedback(result.feedback || []);
+    } catch {
+      // If not admin, the endpoint may fail - fall back to empty
+      setFeedback([]);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }, []);
+  }, [apiClient]);
 
   useEffect(() => {
-    if (!loading) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(feedback));
-    }
-  }, [feedback, loading]);
+    loadFeedback();
+  }, [loadFeedback]);
 
   const handleInputChange = useCallback(
     (field: keyof typeof newFeedback, value: string) => {
@@ -92,17 +89,11 @@ export const FeedbackPage: React.FC = () => {
 
       setSubmitting(true);
       try {
-        const item: FeedbackItem = {
-          id: `fb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        await apiClient.submitFeedback({
           type: newFeedback.type,
           title: newFeedback.title.trim(),
           description: newFeedback.description.trim(),
-          status: 'open',
-          createdAt: new Date().toISOString(),
-          userId: user?.id,
-        };
-
-        setFeedback((prev) => [item, ...prev]);
+        });
         setNewFeedback({ type: 'general', title: '', description: '' });
         setSubmitted(true);
 
@@ -111,6 +102,9 @@ export const FeedbackPage: React.FC = () => {
           title: 'Feedback submitted',
           description: 'Thank you for helping us improve SubTrack.',
         });
+
+        // Refresh feedback list
+        await loadFeedback();
       } catch {
         showToast({
           variant: 'error',
@@ -121,7 +115,7 @@ export const FeedbackPage: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [newFeedback, user?.id, showToast],
+    [newFeedback, showToast, apiClient, loadFeedback],
   );
 
   const handleReset = useCallback(() => {

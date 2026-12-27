@@ -490,6 +490,38 @@ const realApiClient = {
   async adminDashboardStats() {
     return fetchApi('/admin/dashboard');
   },
+
+  async submitFeedback(data: { type: string; title: string; description: string }) {
+    return fetchApi<{ feedback: any }>('/feedback', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async adminListFeedback(filters?: {
+    status?: string;
+    type?: string;
+    priority?: string;
+    search?: string;
+    limit?: string;
+    offset?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.type) params.set('type', filters.type);
+    if (filters?.priority) params.set('priority', filters.priority);
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.limit) params.set('limit', filters.limit);
+    if (filters?.offset) params.set('offset', filters.offset);
+    return fetchApi<{ feedback: any[]; total: number }>(`/admin/feedback?${params.toString()}`);
+  },
+
+  async adminUpdateFeedback(id: string, data: { status?: string; priority?: string; adminNotes?: string }) {
+    return fetchApi<{ feedback: any }>(`/admin/feedback/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
 };
 
 export const apiClient = USE_MOCK ? mockApiClient : realApiClient;

@@ -1,8 +1,23 @@
 import { Router, Request, Response } from 'express';
+import { z } from 'zod';
 import { prisma } from '../config/prisma';
 import { Decimal } from '@prisma/client/runtime/library';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
+import { asyncHandler, validate } from '../middleware';
+import { ApiError } from '../utils/errors';
 import { formatCurrency } from '../utils/currency';
+import { logActivity } from '../services/activity';
+
+const feedbackUpdateSchema = z.object({
+  params: z.object({
+    id: z.string(),
+  }),
+  body: z.object({
+    status: z.enum(['open', 'in-progress', 'resolved', 'declined']).optional(),
+    priority: z.enum(['low', 'medium', 'high']).optional(),
+    adminNotes: z.string().optional(),
+  }),
+});
 
 const router = Router();
 
@@ -13,6 +28,7 @@ router.use((req, res, next) => {
     return res.status(403).json({ error: 'Super Admin access required' });
   }
   next();
+});
 });
 
 // GET /admin/dashboard - Admin dashboard stats
@@ -376,5 +392,83 @@ router.get('/activity', async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Failed to load activity' });
   }
 });
+
+// GET /admin/feedback - List all feedback with filters
+router.get('/feedback', asyncHandler(async (req: Request, res: Response) => {
+  const { limit = '50', offset = '0', status, type, priority, search } = req.query;
+
+  const where: any = {};
+  if (status) where.status = status as string;
+  if (type) where.type = type as string;
+  if (priority) where.priority = priority as string;
+  if (search) {
+    where.OR = [
+      { title: { contains: search as string } },
+      { description: { contains: search as string } },
+      { user: { name: { contains: search as string } } },
+      { user: { email: { contains: search as string } } },
+    ];
+  }
+
+  const [feedback, total] = await Promise.all([
+    prisma.feedback.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: parseInt(limit as string),
+      skip: parseInt(offset as string),
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        admin: { select: { id: true, name: true, email: true } },
+      },
+    }),
+    prisma.feedback.count({ where }),
+  ]);
+
+  res.json({ feedback, total });
+}));
+
+// PATCH /admin/feedback/:id - Update feedback status/priority/notes
+router.patch('/feedback/:id', validate(feedbackUpdateSchema), asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { status, priority, adminNotes } = req.body;
+
+  const existing = await prisma.feedback.findUnique({
+    where: { id },
+    include: { user: true },
+  });
+
+  if (!existing) {
+    throw ApiError.notFound('Feedback not found');
+  }
+
+  const updateData: any = {};
+  if (status !== undefined) updateData.status = status;
+  if (priority !== undefined) updateData.priority = priority;
+  if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
+  if (status === 'resolved' && existing.status !== 'resolved') {
+    updateData.resolvedAt = new Date();
+    updateData.adminId = req.user!.id;
+  }
+
+  const feedback = await prisma.feedback.update({
+    where: { id },
+    data: updateData,
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+      admin: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'updated feedback',
+    target: existing.title,
+    category: 'SETTINGS',
+    metadata: { status, priority, adminNotes },
+  });
+
+  res.json({ feedback });
+}));
 
 export default router;

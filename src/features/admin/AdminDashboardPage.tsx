@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { apiClient } from '../../services/apiClient';
+import { APP_VERSION } from '../../lib/appVersion';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -430,7 +431,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="flex items-center justify-between p-gutter-md bg-surface-container-lowest rounded-lg">
                 <div>
                   <p className="text-label-sm font-label text-on-surface-variant">Platform</p>
-                  <p className="text-body-sm font-medium text-on-surface">SubTrack v1.0.0</p>
+                  <p className="text-body-sm font-medium text-on-surface">SubTrack v{APP_VERSION}</p>
                 </div>
                 <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container text-label-xs font-label">
                   <span className="w-1.5 h-1.5 rounded-full bg-success" />

@@ -14,6 +14,7 @@ import settlementsRoutes from './routes/settlements';
 import usersRoutes from './routes/users';
 import notificationsRoutes from './routes/notifications';
 import adminRoutes from './routes/admin';
+import feedbackRoutes from './routes/feedback';
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use('/settlements', settlementsRoutes);
 app.use('/users', usersRoutes);
 app.use('/notifications', notificationsRoutes);
 app.use('/admin', adminRoutes);
+app.use('/feedback', feedbackRoutes);
 
 // 404 handler
 app.use((_req, res) => {
