@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
@@ -9,9 +9,19 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { Input, Select } from '../../components/ui/FormControls';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
 import { CATEGORY_ICONS } from '../../data/mockData';
-import { Edit, Trash2, CheckCircle, Clock, CreditCard, AlertCircle } from 'lucide-react';
+import {
+  Edit,
+  Trash2,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+  Smartphone,
+  Copy,
+  Wallet,
+} from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 
 interface Expense {
@@ -25,6 +35,13 @@ interface Expense {
   participants: string[];
   splitMethod: string;
   shares: Array<{ memberId: string; amount: number; paid: boolean; paidAt?: string }>;
+  settlements?: Array<{
+    id: string;
+    fromMemberId: string;
+    toMemberId: string;
+    amount: number;
+    status: string;
+  }>;
   description?: string;
   createdBy: string;
   createdAt: string;
@@ -42,6 +59,22 @@ interface GroupMember {
   userId: string;
 }
 
+function getPaymentLink(
+  handle: string,
+  amount: number,
+  receiverName: string,
+  note: string,
+): string {
+  const params = new URLSearchParams({
+    pa: handle,
+    pn: receiverName,
+    am: amount.toFixed(2),
+    cu: 'INR',
+    tn: note,
+  });
+  return `upi://pay?${params.toString()}`;
+}
+
 export const ExpenseDetailPage: React.FC = () => {
   const { expenseId: expenseIdParam } = useParams<{ expenseId: string }>();
   const expenseId = expenseIdParam!; // Route param is required
@@ -53,6 +86,41 @@ export const ExpenseDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  // Inline "settle your share" form state
+  const [showSettleForm, setShowSettleForm] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cash' | 'bank_transfer'>('upi');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
+  const [reporting, setReporting] = useState(false);
+
+  const currentMemberId = useMemo(() => {
+    return members.find((m) => m.userId === user?.id)?.id ?? null;
+  }, [members, user?.id]);
+
+  const currentUserShare = useMemo(() => {
+    if (!expense || !currentMemberId) return null;
+    return expense.shares.find((s) => s.memberId === currentMemberId) ?? null;
+  }, [expense, currentMemberId]);
+
+  const currentUserSettlement = useMemo(() => {
+    if (!expense || !currentMemberId) return null;
+    return (
+      expense.settlements?.find((s) => s.fromMemberId === currentMemberId) ?? null
+    );
+  }, [expense, currentMemberId]);
+
+  const canSettleOwnShare = Boolean(
+    currentUserShare && !currentUserShare.paid && currentUserSettlement,
+  );
+
+  const payeeMember = useMemo(() => {
+    if (!expense) return null;
+    return members.find((m) => m.id === expense.paidBy) ?? null;
+  }, [expense, members]);
+
+  const upiHandle = useMemo(() => payeeMember?.upiHandle ?? null, [payeeMember]);
 
   useEffect(() => {
     if (!expenseId) return;
@@ -85,6 +153,61 @@ export const ExpenseDetailPage: React.FC = () => {
       navigate(`/member/groups/${groupId}`);
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to delete expense' });
+    }
+  };
+
+  const handleReportExpensePayment = async () => {
+    if (!expense || !currentUserShare || !currentUserSettlement) return;
+    const amount = Number(paymentAmount);
+    const shareAmount = Number(currentUserShare.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > shareAmount) {
+      showToast({
+        variant: 'error',
+        title: 'Enter an amount within your share',
+      });
+      return;
+    }
+    if (paymentMethod === 'upi' && !upiHandle) {
+      showToast({
+        variant: 'error',
+        title: 'Recipient has no UPI ID. Choose cash or bank transfer.',
+      });
+      return;
+    }
+
+    setReporting(true);
+    try {
+      await apiClient.reportPayment(expense.groupId, {
+        settlementId: currentUserSettlement.id,
+        amount,
+        method: paymentMethod,
+        reference: paymentReference.trim() || undefined,
+        notes: paymentNote.trim() || undefined,
+      });
+      setReporting(false);
+      showToast({
+        variant: 'success',
+        title: 'Payment reported',
+        description:
+          'The recipient must confirm receipt before your share is cleared.',
+      });
+      setShowSettleForm(false);
+      setPaymentAmount(String(shareAmount));
+      setPaymentReference('');
+      setPaymentNote('');
+      // Reflect the newly reported payment on this page
+      const updated = await apiClient.getExpense(expenseId);
+      if (updated) {
+        const memberList = await apiClient.listGroupMembers(updated.groupId);
+        setExpense(updated);
+        setMembers(memberList);
+      }
+    } catch (err) {
+      setReporting(false);
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to report payment',
+      });
     }
   };
 
@@ -132,8 +255,7 @@ export const ExpenseDetailPage: React.FC = () => {
         }
       />
 
-      {/* Main Info Card */}
-      <Card>
+      {/* Main Info Card */}      <Card>
         <CardContent className="p-gutter-lg space-y-gutter-lg">
           {/* Header with amount and category */}
           <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-start sm:justify-between">
@@ -211,10 +333,10 @@ export const ExpenseDetailPage: React.FC = () => {
                         <Button
                           size="sm"
                           variant="primary"
-                          leftIcon={<CreditCard className="h-4 w-4" />}
-                          onClick={() => navigate('/member/settlements')}
+                          leftIcon={<Wallet className="h-4 w-4" />}
+                          onClick={() => setShowSettleForm(true)}
                         >
-                          Pay / Report
+                          Settle your share
                         </Button>
                       ) : (
                         <span className="flex items-center gap-gutter-xs text-warning font-medium">
@@ -257,6 +379,125 @@ export const ExpenseDetailPage: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Inline "Settle your share" form */}
+      {showSettleForm && canSettleOwnShare && currentUserShare && payeeMember && (
+        <Card variant="outlined">
+          <CardHeader>
+            <span className="text-title-md font-title text-on-surface">Settle your share</span>
+          </CardHeader>
+          <CardContent className="space-y-gutter-md">
+            <div className="flex items-start gap-gutter-md">
+              <div className="flex items-center gap-gutter-sm shrink-0">
+                <Wallet className="h-5 w-5 text-on-surface-variant" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface">
+                  Pay {payeeMember.name}
+                </p>
+                <p className="text-body-sm text-on-surface-variant">
+                  Your share for "{expense.title}"
+                </p>
+              </div>
+            </div>
+
+            <Select
+              label="Payment method"
+              options={[
+                { value: 'upi', label: 'UPI' },
+                { value: 'cash', label: 'Cash' },
+                { value: 'bank_transfer', label: 'Bank transfer' },
+              ].filter((m) => m.value !== 'upi' || Boolean(upiHandle))}
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value as 'upi' | 'cash' | 'bank_transfer')}
+            />
+
+            {paymentMethod === 'upi' && upiHandle && (
+              <div className="rounded-lg bg-surface-container-low p-gutter-md space-y-gutter-sm">
+                <p className="text-body-sm text-on-surface">
+                  Pay {payeeMember.name} using UPI ID <strong>{upiHandle}</strong>.
+                </p>
+                <a
+                  href={getPaymentLink(
+                    upiHandle,
+                    Number(paymentAmount) || Number(currentUserShare.amount),
+                    payeeMember.name,
+                    expense.title,
+                  )}
+                  className="inline-flex min-h-11 items-center gap-gutter-sm rounded-lg bg-accent px-gutter-md text-sm font-medium text-on-accent"
+                >
+                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                  Open UPI app
+                </a>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Copy className="h-4 w-4" />}
+                  onClick={() => {
+                    navigator.clipboard.writeText(
+                      getPaymentLink(
+                        upiHandle,
+                        Number(paymentAmount) || Number(currentUserShare.amount),
+                        payeeMember.name,
+                        expense.title,
+                      ),
+                    );
+                    showToast({ variant: 'success', title: 'UPI payment link copied' });
+                  }}
+                >
+                  Copy UPI link
+                </Button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+              <Input
+                label="Amount"
+                type="number"
+                min="0.01"
+                max={Number(currentUserShare.amount)}
+                step="0.01"
+                required
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+              />
+              <Input
+                label={
+                  paymentMethod === 'bank_transfer'
+                    ? 'Bank reference / UTR (optional)'
+                    : 'Reference (optional)'
+                }
+                maxLength={200}
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+              />
+            </div>
+            <Input
+              label="Payment note (optional)"
+              maxLength={300}
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+            />
+            <p className="text-body-xs text-on-surface-variant">
+              Reporting does not complete the settlement. {payeeMember.name} confirms receipt before your share is cleared.
+            </p>
+            <div className="flex flex-wrap gap-gutter-sm">
+              <Button
+                type="button"
+                onClick={handleReportExpensePayment}
+                loading={reporting}
+                disabled={reporting}
+              >
+                Report payment
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setShowSettleForm(false)}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Participants List */}
       <Card>
