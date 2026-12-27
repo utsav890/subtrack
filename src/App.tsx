@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ToastProvider } from './context/ToastContext';
 import { ToastContainer } from './components/ui/Toast';
+import { UpdateNotification } from './components/ui/UpdateNotification';
 import { EmptyState } from './components/ui/EmptyState';
 import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { Button } from './components/ui/Button';
@@ -317,6 +318,7 @@ export function App() {
             <OnlineOnly>
               <AppRoutes />
               <ToastContainer />
+              <UpdateNotification onUpdate={() => window.location.reload()} />
             </OnlineOnly>
           </AppStateProvider>
         </AuthProvider>
