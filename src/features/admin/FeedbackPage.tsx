@@ -179,7 +179,7 @@ export const AdminFeedbackPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-gutter-lg">
+    <div className="min-w-0 max-w-6xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Feedback Management"
         subtitle="Review and manage user feedback"
@@ -205,8 +205,8 @@ export const AdminFeedbackPage: React.FC = () => {
       {/* Filters */}
       <Card>
         <CardContent className="p-gutter-md">
-          <div className="flex flex-wrap items-center gap-gutter-md">
-            <div className="relative flex-1 min-w-[240px]">
+          <div className="flex flex-wrap items-end gap-gutter-md">
+            <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-[240px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
               <Input
                 placeholder="Search title, description, member..."
@@ -300,7 +300,7 @@ export const AdminFeedbackPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
         {/* Feedback list (left, 7 columns) */}
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           <Card>
             <CardHeader>
               <span className="text-title-md font-title text-on-surface">Feedback List</span>
@@ -326,22 +326,22 @@ export const AdminFeedbackPage: React.FC = () => {
                           selectedFeedback?.id === item.id ? 'bg-accent-tint/20 border-accent/30' : ''
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-gutter-sm min-w-0">
+                        <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between sm:gap-gutter-md">
+                          <div className="flex min-w-0 flex-1 items-start gap-gutter-sm">
                             <div className="flex-shrink-0">{tcfg.icon}</div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <p className="text-body-sm font-medium text-on-surface truncate">
                                 {item.title}
                               </p>
                               <p className="text-body-xs text-on-surface-variant truncate">
                                 {item.description}
                               </p>
-                              <p className="text-body-xs text-on-surface-variant mt-0.5">
+                              <p className="text-body-xs text-on-surface-variant mt-0.5 truncate">
                                 {item.user.name} • {item.user.email}
                               </p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-gutter-xs">
+                          <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
                             <span
                               className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
                             >
@@ -364,7 +364,7 @@ export const AdminFeedbackPage: React.FC = () => {
         </div>
 
         {/* Feedback detail + admin actions (right, 5 columns) */}
-        <div className="lg:col-span-5 space-y-gutter-lg">
+        <div className="min-w-0 lg:col-span-5 space-y-gutter-lg">
           {selectedFeedback ? (
             <>
               <Card>
@@ -383,17 +383,17 @@ export const AdminFeedbackPage: React.FC = () => {
                 </CardHeader>
                 <CardContent className="space-y-gutter-md">
                   <div className="space-y-gutter-md">
-                    <div className="flex items-center gap-gutter-sm">
+                    <div className="flex items-start gap-gutter-sm min-w-0">
                       <div className="flex-shrink-0">{typeConfig[selectedFeedback.type].icon}</div>
-                      <div>
-                        <p className="text-body-md font-medium text-on-surface">{selectedFeedback.title}</p>
-                        <p className="text-body-sm text-on-surface-variant">
+                      <div className="min-w-0">
+                        <p className="text-body-md font-medium text-on-surface break-words">{selectedFeedback.title}</p>
+                        <p className="text-body-sm text-on-surface-variant break-words">
                           {typeConfig[selectedFeedback.type].label} • {selectedFeedback.user.name}
                         </p>
                       </div>
                     </div>
-                    <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                      <p className="text-body-sm text-on-surface whitespace-pre-wrap">
+                    <div className="p-gutter-md bg-surface-container-lowest rounded-lg min-w-0">
+                      <p className="text-body-sm text-on-surface whitespace-pre-wrap break-words">
                         {selectedFeedback.description}
                       </p>
                     </div>

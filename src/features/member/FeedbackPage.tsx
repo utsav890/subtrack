@@ -145,7 +145,7 @@ export const FeedbackPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg pb-gutter-xl min-h-[calc(100vh-4rem)]">
+    <div className="min-w-0 max-w-4xl mx-auto space-y-gutter-lg pb-gutter-xl min-h-[calc(100vh-4rem)]">
       <PageHeading
         title="Feedback"
         subtitle="Help us make SubTrack better"
@@ -219,15 +219,15 @@ export const FeedbackPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex items-center justify-between">
-                <p className="text-body-xs text-on-surface-variant">
+              <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 text-body-xs text-on-surface-variant">
                   We read every submission. For urgent support, contact us directly.
                 </p>
                 <Button
                   type="submit"
                   loading={submitting}
                   leftIcon={<Send className="h-4 w-4" />}
-                  className="w-auto"
+                  className="w-full sm:w-auto shrink-0"
                 >
                   Send Feedback
                 </Button>
@@ -240,14 +240,14 @@ export const FeedbackPage: React.FC = () => {
       {/* Your Feedback History */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-gutter-sm">
-              <Star className="h-5 w-5 text-on-surface-variant" />
-              <span className="text-title-md font-title text-on-surface">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex min-w-0 items-center gap-gutter-sm">
+              <Star className="h-5 w-5 shrink-0 text-on-surface-variant" />
+              <span className="text-title-md font-title text-on-surface truncate">
                 Your Feedback ({feedback.length})
               </span>
             </div>
-            <div className="flex gap-gutter-xs">
+            <div className="flex flex-wrap gap-gutter-xs">
               {Object.entries(TYPE_CONFIG).map(([value, cfg]) => (
                 <Button
                   key={value}
@@ -279,15 +279,15 @@ export const FeedbackPage: React.FC = () => {
                     key={item.id}
                     className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest"
                   >
-                    <div className="flex items-center justify-between gap-gutter-md">
-                      <div className="flex items-center gap-gutter-sm min-w-0">
+                    <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between sm:gap-gutter-md">
+                      <div className="flex min-w-0 flex-1 items-start gap-gutter-sm">
                         <div className={`flex-shrink-0 ${cfg.accent}`}>{cfg.icon}</div>
-                        <div>
-                          <p className="text-body-md font-medium text-on-surface">{item.title}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-body-md font-medium text-on-surface break-words">{item.title}</p>
                           <p className="text-body-sm text-on-surface-variant truncate">
                             {item.description}
                           </p>
-                          <div className="flex items-center gap-gutter-xs mt-gutter-xs">
+                          <div className="flex flex-wrap items-center gap-gutter-xs mt-gutter-xs">
                             <span
                               className={`inline-flex items-center px-gutter-sm py-0.5 rounded text-label-xs font-label ${sc.color} ${sc.bg}`}
                             >
@@ -296,7 +296,7 @@ export const FeedbackPage: React.FC = () => {
                           </div>
                         </div>
                       </div>
-                      <div className="text-right text-body-sm text-on-surface-variant">
+                      <div className="shrink-0 whitespace-nowrap text-body-sm text-on-surface-variant sm:text-right">
                         {formatRelativeDate(item.createdAt)}
                       </div>
                     </div>
