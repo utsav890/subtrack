@@ -14,6 +14,7 @@ import {
   Wallet,
   Search,
   Filter,
+  ArrowRight,
 } from 'lucide-react';
 
 type SettlementStatus = 'pending' | 'confirmed' | 'rejected' | 'completed';
@@ -272,6 +273,7 @@ export const AdminSettlementsPage: React.FC = () => {
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Status</th>
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Group</th>
                     <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Date</th>
+                    <th className="p-gutter-md text-label-sm font-label text-on-surface-variant">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -330,6 +332,19 @@ export const AdminSettlementsPage: React.FC = () => {
                           <span className="text-body-sm text-on-surface-variant">
                             {formatRelativeDate(s.createdAt)}
                           </span>
+                        </td>
+                        <td className="p-gutter-md">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/member/groups/${s.groupId}`);
+                            }}
+                            leftIcon={<ArrowRight className="h-4 w-4" />}
+                          >
+                            View Group
+                          </Button>
                         </td>
                       </tr>
                     );
