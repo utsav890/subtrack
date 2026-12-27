@@ -66,17 +66,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               animate="visible"
               exit="exit"
               variants={slideInRight}
-              className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-center lg:hidden"
+              className="fixed bottom-0 inset-x-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-gutter-sm h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] lg:hidden"
             >
               <nav
                 aria-label="Member mobile navigation"
-                className="flex flex-row justify-around items-center h-full gap-1"
+                className="flex flex-row justify-around items-center h-full gap-1 w-full"
               >
                 <NavLink
                   to="/member/home"
                   className={({ isActive }) =>
                     [
-                      'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
                       isActive ? 'text-on-surface' : 'text-on-surface-variant',
                     ].join(' ')
                   }
@@ -91,7 +91,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   aria-current={groupsContextActive ? 'page' : undefined}
                   className={({ isActive }) =>
                     [
-                      'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
                       isActive || groupsContextActive ? 'text-on-surface' : 'text-on-surface-variant',
                     ].join(' ')
                   }
@@ -103,7 +103,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   to="/member/activity"
                   className={({ isActive }) =>
                     [
-                      'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
                       isActive ? 'text-on-surface' : 'text-on-surface-variant',
                     ].join(' ')
                   }
@@ -115,7 +115,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   to="/member/profile"
                   className={({ isActive }) =>
                     [
-                      'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
                       isActive ? 'text-on-surface' : 'text-on-surface-variant',
                     ].join(' ')
                   }
@@ -127,7 +127,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   to="/member/feedback"
                   className={({ isActive }) =>
                     [
-                      'flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
+                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
                       isActive ? 'text-on-surface' : 'text-on-surface-variant',
                     ].join(' ')
                   }

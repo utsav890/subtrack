@@ -89,7 +89,7 @@ export const AdminSettlementsPage: React.FC = () => {
               upiHandle: to.upiHandle ?? null,
             },
             amount: Number(settlement?.amount) || 0,
-            status: ((settlement?.status as SettlementStatus) || 'pending'),
+            status: ((settlement?.status as string)?.toLowerCase() as SettlementStatus) || 'pending',
             notes: settlement?.notes ?? null,
             createdAt: settlement?.createdAt || '',
             payments: Array.isArray(settlement?.payments) ? settlement.payments.map((p: any) => {
@@ -100,7 +100,7 @@ export const AdminSettlementsPage: React.FC = () => {
                 amount: Number(payment?.amount) || 0,
                 method: payment?.method || '',
                 reference: payment?.reference ?? null,
-                status: payment?.status ?? 'pending',
+                status: (payment?.status as string)?.toLowerCase() || 'pending',
                 member: { id: member.id, name: member.name || 'Unknown' },
               };
             }) : [],
@@ -291,7 +291,8 @@ export const AdminSettlementsPage: React.FC = () => {
                 </thead>
                 <tbody>
                   {filteredSettlements.map((s) => {
-                    const cfg = statusConfig[s.status];
+                    const statusKey = (s.status ?? 'pending').toLowerCase();
+                    const cfg = statusConfig[statusKey as SettlementStatus] ?? statusConfig.pending;
                     const latestPayment = s.payments[0];
                     return (
                       <tr

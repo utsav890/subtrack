@@ -32,6 +32,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         description: error instanceof Error ? error.message : 'Please try again.',
       });
     } finally {
+      // Always re-enable the button after the save completes
       setSavingTheme(false);
     }
   };

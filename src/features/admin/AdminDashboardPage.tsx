@@ -28,24 +28,6 @@ interface AdminStats {
   completedSettlements: number;
 }
 
-interface SettlementWithGroup {
-  id: string;
-  groupId: string;
-  fromMemberId: string;
-  toMemberId: string;
-  amount: number;
-  expenseId?: string;
-  status: 'pending' | 'partial' | 'completed';
-  notes?: string;
-  createdAt: string;
-  completedAt?: string;
-  fromMemberName?: string;
-  toMemberName?: string;
-  expenseTitle?: string;
-  groupName?: string;
-  group?: { id: string; name: string };
-}
-
 interface ActivityItem {
   type: 'expense' | 'settlement';
   title: string;
@@ -118,15 +100,15 @@ export const AdminDashboardPage: React.FC = () => {
           date: e.date,
           groupName: (e as any).group?.name || 'Unknown',
         })),
-        ...settlementsArray.slice(0, 5).map((s: SettlementWithGroup): ActivityItem => ({
+        ...settlementsArray.slice(0, 5).map((s: any): ActivityItem => ({
           type: 'settlement',
-          title: s.expenseTitle || 'Settlement',
-          payerName: s.fromMemberName,
-          payeeName: s.toMemberName,
-          amount: s.amount,
+          title: s.expenseTitle || s.expense?.title || 'Settlement',
+          payerName: s.fromMember?.name || s.fromMemberName,
+          payeeName: s.toMember?.name || s.toMemberName,
+          amount: Number(s.amount) || 0,
           date: s.createdAt,
           groupName: s.group?.name || 'Unknown',
-          status: s.status,
+          status: (s.status ?? 'pending').toLowerCase(),
         })),
       ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 10);
@@ -215,7 +197,7 @@ export const AdminDashboardPage: React.FC = () => {
         {/* Hero Stat: Total Volume */}
         <Card>
           <CardContent className="p-gutter-lg">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-gutter-md">
+            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-gutter-md">
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-gutter-sm">
                   <p className="text-label-sm font-label text-on-surface-variant">Total Volume</p>
@@ -227,8 +209,8 @@ export const AdminDashboardPage: React.FC = () => {
                   <AnimatedCounter value={stats.totalAmount} prefix="₹" className="text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight" />
                 </p>
               </div>
-              <div className="w-16 h-16 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0">
-                <TrendingUp className="h-8 w-8 text-on-accent-tint" />
+              <div className="w-12 h-12 rounded-2xl bg-accent-tint flex items-center justify-center shrink-0">
+                <TrendingUp className="h-6 w-6 text-on-accent-tint" />
               </div>
             </div>
           </CardContent>

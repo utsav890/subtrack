@@ -137,19 +137,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {!collapsed && (
-        <div
-          className={[
-            'p-gutter-md border-t border-outline-variant',
-          ].join(' ')}
-        >
-          <p
+        <>
+          {showAdminNav === false && isSuperAdmin && (
+            <div className="p-gutter-md border-t border-outline-variant border-b border-outline-variant mb-gutter-md">
+              <a
+                href="/admin/dashboard"
+                className="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded-md text-label-lg font-label transition-colors hover:bg-surface-container hover:text-on-surface"
+              >
+                <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
+                  login
+                </span>
+                <span className="truncate flex-1">Back to Admin</span>
+              </a>
+            </div>
+          )}
+          <div
             className={[
-              'text-label-sm font-label leading-relaxed text-on-surface-variant',
+              'p-gutter-md border-t border-outline-variant',
             ].join(' ')}
           >
-            Private group expenses, simply split.
-          </p>
-        </div>
+            <p
+              className={[
+                'text-label-sm font-label leading-relaxed text-on-surface-variant',
+              ].join(' ')}
+            >
+              Private group expenses, simply split.
+            </p>
+          </div>
+        </>
       )}
     </div>
   );
