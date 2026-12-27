@@ -126,7 +126,7 @@ router.get('/:groupId/members', authenticate, requireGroupMember(), asyncHandler
   res.json({ members });
 }));
 
-router.post('/', authenticate, requireSuperAdmin, validate(createGroupSchema), asyncHandler(async (req: Request, res: Response) => {
+router.post('/', authenticate, validate(createGroupSchema), asyncHandler(async (req: Request, res: Response) => {
   const { name, description, memberIds = [] } = req.body;
 
   if (memberIds.length > 0) {
