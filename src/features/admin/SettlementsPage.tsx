@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 
-type SettlementStatus = 'pending' | 'confirmed' | 'rejected' | 'completed';
+type SettlementStatus = 'pending' | 'partial' | 'completed';
 
 interface AdminSettlement {
   id: string;
@@ -45,8 +45,7 @@ interface AdminSettlement {
 
 const statusConfig: Record<SettlementStatus, { label: string; color: string; bg: string }> = {
   pending: { label: 'Pending', color: 'text-warning', bg: 'bg-warning-container/20' },
-  confirmed: { label: 'Confirmed', color: 'text-success', bg: 'bg-success-container/20' },
-  rejected: { label: 'Rejected', color: 'text-danger', bg: 'bg-danger-container/20' },
+  partial: { label: 'Partially Paid', color: 'text-warning', bg: 'bg-warning-container/20' },
   completed: { label: 'Completed', color: 'text-success', bg: 'bg-success-container/20' },
 };
 
@@ -146,7 +145,7 @@ export const AdminSettlementsPage: React.FC = () => {
 
   const totalAmount = filteredSettlements.reduce((sum, s) => sum + Number(s.amount), 0);
   const pendingCount = filteredSettlements.filter((s) => s.status === 'pending').length;
-  const confirmedCount = filteredSettlements.filter((s) => s.status === 'confirmed').length;
+  const partialCount = filteredSettlements.filter((s) => s.status === 'partial').length;
   const completedCount = filteredSettlements.filter((s) => s.status === 'completed').length;
 
   const refreshData = async () => {
@@ -198,7 +197,7 @@ export const AdminSettlementsPage: React.FC = () => {
         actions={
           <div className="flex items-center gap-gutter-sm">
             <span className="text-body-sm text-on-surface-variant">
-              {pendingCount} pending • {confirmedCount} confirmed • {completedCount} completed
+              {pendingCount} pending • {partialCount} partial • {completedCount} completed
             </span>
           </div>
         }
@@ -232,8 +231,7 @@ export const AdminSettlementsPage: React.FC = () => {
               options={[
                 { value: 'all', label: 'All Status' },
                 { value: 'pending', label: 'Pending' },
-                { value: 'confirmed', label: 'Confirmed' },
-                { value: 'rejected', label: 'Rejected' },
+                { value: 'partial', label: 'Partially Paid' },
                 { value: 'completed', label: 'Completed' },
               ]}
               value={statusFilter}
