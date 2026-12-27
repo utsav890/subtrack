@@ -8,8 +8,9 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
-import { Plus, Users, Receipt, CreditCard, Settings } from 'lucide-react';
+import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
@@ -34,6 +35,7 @@ interface GroupData {
 export const MemberGroupDetailPage: React.FC = () => {
   const { groupId } = useParams<{ groupId: string }>();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<Tab>(() => {
@@ -87,6 +89,43 @@ export const MemberGroupDetailPage: React.FC = () => {
     };
     fetchData();
   }, [groupId, user]);
+
+  const handleDeleteExpense = async (expenseId: string) => {
+    if (!confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+      return;
+    }
+    if (!groupId) return;
+    try {
+      await apiClient.deleteExpense(expenseId);
+      showToast({ variant: 'success', title: 'Expense deleted' });
+      // Refresh data
+      const [groupData, members, expenses, settlements] = await Promise.all([
+        apiClient.getGroup(groupId),
+        apiClient.listGroupMembers(groupId),
+        apiClient.listGroupExpenses(groupId),
+        apiClient.listGroupSettlements(groupId),
+      ]);
+      if (groupData) {
+        const currentMemberId = user ? `${user.id}` : '';
+        const currentMember = members.find((m: any) => m.userId === currentMemberId);
+        const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance || 0;
+        const totalExpenses = groupData.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
+        setData({
+          group: groupData.group!,
+          members,
+          expenses,
+          settlements,
+          memberCount: groupData.balances?.length || 0,
+          totalExpenses,
+          myBalance,
+          recentExpenses: groupData.recentExpenses || [],
+          currentMember,
+        });
+      }
+    } catch (err) {
+      showToast({ variant: 'error', title: 'Failed to delete expense' });
+    }
+  };
 
   if (loading) {
     return (
@@ -322,13 +361,19 @@ export const MemberGroupDetailPage: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-right shrink-0 ml-gutter-md">
-                      <p className="text-body-lg font-title text-on-surface money tabular-nums">
-                        {formatCurrency(expense.amount)}
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant">
-                        {expense.participants?.length || 0} participant{expense.participants?.length !== 1 ? 's' : ''}
-                      </p>
-                    </div>
+                        <p className="text-body-lg font-title text-on-surface money tabular-nums">
+                          {formatCurrency(expense.amount)}
+                        </p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          {expense.participants?.length || 0} participant{expense.participants?.length !== 1 ? 's' : ''}
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Trash2 className="h-4 w-4" />}
+                          onClick={() => handleDeleteExpense(expense.id)}
+                        />
+                      </div>
                   </div>
                 </Link>
                 </motion.div>

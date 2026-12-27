@@ -331,11 +331,23 @@ router.patch('/:expenseId', authenticate, requireGroupAdmin(), validate(updateEx
   res.json({ expense: updated });
 }));
 
-router.delete('/:expenseId', authenticate, requireGroupAdmin(), asyncHandler(async (req: Request, res: Response) => {
+router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const expense = await prisma.expense.findUniqueOrThrow({
     where: { id: req.params.expenseId },
     include: { group: true },
   });
+
+  const membership = await prisma.groupMember.findUnique({
+    where: { groupId_userId: { groupId: expense.groupId, userId: req.user!.id } },
+  });
+
+  const isCreator = expense.createdById === req.user!.id;
+  const isSuperAdmin = req.user!.role === 'SUPER_ADMIN';
+  const isGroupAdmin = membership && membership.role === 'ADMIN';
+
+  if (!isCreator && !isSuperAdmin && !isGroupAdmin) {
+    throw ApiError.forbidden('Only the expense creator or group admin can delete this expense');
+  }
 
   await prisma.expense.delete({ where: { id: expense.id } });
 
