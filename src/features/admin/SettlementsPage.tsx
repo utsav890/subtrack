@@ -64,14 +64,16 @@ export const AdminSettlementsPage: React.FC = () => {
         apiClient.adminListAllSettlements(),
         apiClient.listGroups(),
       ]);
-      const mapped: AdminSettlement[] = settlementResp.map((s) => {
-        const from = s.fromMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
-        const to = s.toMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+      const settlementsArray = Array.isArray(settlementResp) ? settlementResp : [];
+      const mapped: AdminSettlement[] = settlementsArray.map((s) => {
+        const from = s?.fromMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+        const to = s?.toMember || { id: '', name: 'Unknown', email: '', upiHandle: null };
+        const group = s?.group || { id: s?.groupId || '', name: 'Unknown Group' };
         return {
-          id: s.id,
-          groupId: s.groupId,
-          group: s.group || { id: s.groupId, name: 'Unknown Group' },
-          expense: s.expense ? { id: s.expense.id, title: s.expense.title } : null,
+          id: s?.id || '',
+          groupId: s?.groupId || '',
+          group: { id: group.id || s?.groupId || '', name: group.name || 'Unknown Group' },
+          expense: s?.expense ? { id: s.expense.id, title: s.expense.title } : null,
           fromMember: {
             id: from.id,
             name: from.name,
@@ -84,25 +86,25 @@ export const AdminSettlementsPage: React.FC = () => {
             email: to.email ?? '',
             upiHandle: to.upiHandle ?? null,
           },
-          amount: Number(s.amount),
-          status: (s.status as SettlementStatus) || 'pending',
-          notes: s.notes ?? null,
-          createdAt: s.createdAt,
-          payments: (s.payments || []).map((p) => {
-            const member = p.member || { id: '', name: 'Unknown' };
+          amount: Number(s?.amount) || 0,
+          status: ((s?.status as SettlementStatus) || 'pending'),
+          notes: s?.notes ?? null,
+          createdAt: s?.createdAt || '',
+          payments: Array.isArray(s?.payments) ? s.payments.map((p) => {
+            const member = p?.member || { id: '', name: 'Unknown' };
             return {
-              id: p.id,
-              amount: Number(p.amount),
-              method: p.method,
-              reference: p.reference ?? null,
-              status: p.status,
+              id: p?.id || '',
+              amount: Number(p?.amount) || 0,
+              method: p?.method,
+              reference: p?.reference ?? null,
+              status: p?.status ?? 'pending',
               member: { id: member.id, name: member.name },
             };
-          }),
+          }) : [],
         };
       });
       setSettlements(mapped);
-      setGroups(groupResp);
+      setGroups(groupResp || []);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load settlements.');
     } finally {
@@ -297,10 +299,10 @@ export const AdminSettlementsPage: React.FC = () => {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-body-sm font-medium text-on-surface truncate">
-                                {s.fromMember.name}
+                                {s.fromMember?.name || 'Unknown'}
                               </p>
                               <p className="text-body-xs text-on-surface-variant truncate">
-                                → {s.toMember.name}
+                                → {s.toMember?.name || 'Unknown'}
                               </p>
                             </div>
                           </div>
@@ -329,7 +331,7 @@ export const AdminSettlementsPage: React.FC = () => {
                         </td>
                         <td className="p-gutter-md">
                           <span className="text-body-sm text-on-surface-variant truncate">
-                            {s.group.name}
+                            {s.group?.name || 'Unknown Group'}
                           </span>
                         </td>
                         <td className="p-gutter-md">
