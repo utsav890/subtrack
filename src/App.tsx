@@ -49,6 +49,9 @@ const ExpenseDetailPage = lazy(() =>
 const SettlementPage = lazy(() =>
   import('./features/member/SettlementPage').then((m) => ({ default: m.SettlementPage }))
 );
+const FeedbackPage = lazy(() =>
+  import('./features/member/FeedbackPage').then((m) => ({ default: m.FeedbackPage }))
+);
 const TransactionHistoryPage = lazy(() =>
   import('./features/member/TransactionHistoryPage').then((m) => ({ default: m.TransactionHistoryPage }))
 );
@@ -282,6 +285,7 @@ const AppRoutes: React.FC = () => {
                       <Route path="/member/settlements" element={<SettlementPage />} />
                       <Route path="/member/activity" element={<TransactionHistoryPage />} />
                       <Route path="/member/profile" element={<MemberProfilePage />} />
+                      <Route path="/member/feedback" element={<FeedbackPage />} />
 
                       {/* Admin routes */}
                       <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />

@@ -15,6 +15,7 @@ export const adminNavItems: NavItem[] = [
   { to: '/admin/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/admin/expenses', label: 'Expenses', icon: 'receipt_long' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
+  { to: '/member/feedback', label: 'Feedback', icon: 'feedback' },
 ];
 
 export const memberNavItems: NavItem[] = [
@@ -23,6 +24,7 @@ export const memberNavItems: NavItem[] = [
   { to: '/member/add-expense', label: 'Add Expense', icon: 'receipt_add' },
   { to: '/member/activity', label: 'Activity', icon: 'history' },
   { to: '/member/profile', label: 'Profile', icon: 'person' },
+  { to: '/member/feedback', label: 'Feedback', icon: 'feedback' },
 ];
 
 interface SidebarProps {
