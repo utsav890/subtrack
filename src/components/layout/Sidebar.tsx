@@ -16,8 +16,8 @@ export const adminNavItems: NavItem[] = [
   { to: '/admin/users', label: 'Users', icon: 'groups' },
   { to: '/admin/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/admin/expenses', label: 'Expenses', icon: 'receipt_long' },
-  { to: '/admin/settlements', label: 'Settlements', icon: 'payment' },
-  { to: '/admin/subscriptions', label: 'Subscriptions', icon: 'credit_card' },
+  { to: '/admin/settlements', label: 'Settlements', icon: 'handshake' },
+  { to: '/admin/subscriptions', label: 'Subscriptions', icon: 'card_membership' },
   { to: '/admin/feedback', label: 'Feedback', icon: 'feedback' },
   { to: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
@@ -71,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               'w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0',
             ].join(' ')}
           >
-            <span className="w-3 h-3 rounded-sm bg-accent block" />
+            <span className="text-[10px] font-bold text-on-primary">S</span>
           </div>
           {!collapsed && (
             <div className="min-w-0">

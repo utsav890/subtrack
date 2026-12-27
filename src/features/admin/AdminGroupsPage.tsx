@@ -187,13 +187,13 @@ export const AdminGroupsPage: React.FC = () => {
                       <p className="text-body-md font-medium text-on-surface truncate">{group.name}</p>
                       <p className="text-body-sm text-on-surface-variant truncate">{group.description || 'No description'}</p>
                       <div className="flex items-center gap-gutter-md mt-1 text-body-xs text-on-surface-variant">
-                        <span>{group.memberCount} members</span>
-                        <span>{group.totalExpenses} expenses</span>
+                        <span>{group.memberCount} member{group.memberCount !== 1 ? 's' : ''}</span>
+                        <span>{group.totalExpenses} expense{group.totalExpenses !== 1 ? 's' : ''}</span>
                         <span>{formatCurrency(group.totalAmount || 0)} total</span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-center gap-gutter-sm shrink-0">
+                  <div className="flex flex-row items-center gap-gutter-xs shrink-0 whitespace-nowrap overflow-hidden">
                     <Button
                       variant="ghost"
                       size="icon"

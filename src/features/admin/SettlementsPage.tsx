@@ -13,7 +13,7 @@ import {
   Users,
   Wallet,
   Search,
-  Filter,
+  RefreshCw as Refresh,
   ArrowRight,
   Trash2,
 } from 'lucide-react';
@@ -250,7 +250,7 @@ export const AdminSettlementsPage: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={refreshData}
-              leftIcon={<Filter className="h-4 w-4" />}
+              leftIcon={<Refresh className="h-4 w-4" />}
             >
               Refresh
             </Button>

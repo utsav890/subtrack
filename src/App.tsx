@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass, WifiOff } from 'lucide-react';
 import { MotionConfig, motion, useReducedMotion } from 'motion/react';
@@ -15,59 +15,60 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
 import { useToast } from './context/ToastContext';
 import { apiClient } from './services/apiClient';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
 // Auth pages
-const LoginPage = lazy(() =>
+const LoginPage = lazyWithRetry(() =>
   import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
-const ForgotPasswordPage = lazy(() =>
+const ForgotPasswordPage = lazyWithRetry(() =>
   import('./features/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
 );
-const ResetPasswordPage = lazy(() =>
+const ResetPasswordPage = lazyWithRetry(() =>
   import('./features/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
 );
-const RegisterPage = lazy(() =>
+const RegisterPage = lazyWithRetry(() =>
   import('./features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
 
 // Member pages
-const MemberDashboardPage = lazy(() =>
+const MemberDashboardPage = lazyWithRetry(() =>
   import('./features/member/MemberDashboardPage').then((m) => ({ default: m.MemberDashboardPage }))
 );
-const MemberGroupsPage = lazy(() =>
+const MemberGroupsPage = lazyWithRetry(() =>
   import('./features/member/MemberGroupsPage').then((m) => ({ default: m.MemberGroupsPage }))
 );
-const MemberGroupDetailPage = lazy(() =>
+const MemberGroupDetailPage = lazyWithRetry(() =>
   import('./features/member/MemberGroupDetailPage').then((m) => ({ default: m.MemberGroupDetailPage }))
 );
-const AddGroupMemberPage = lazy(() =>
+const AddGroupMemberPage = lazyWithRetry(() =>
   import('./features/member/AddGroupMemberPage').then((m) => ({ default: m.AddGroupMemberPage }))
 );
-const AddExpensePage = lazy(() =>
+const AddExpensePage = lazyWithRetry(() =>
   import('./features/member/AddExpensePage').then((m) => ({ default: m.AddExpensePage }))
 );
-const ExpenseDetailPage = lazy(() =>
+const ExpenseDetailPage = lazyWithRetry(() =>
   import('./features/member/ExpenseDetailPage').then((m) => ({ default: m.ExpenseDetailPage }))
 );
-const SettlementPage = lazy(() =>
+const SettlementPage = lazyWithRetry(() =>
   import('./features/member/SettlementPage').then((m) => ({ default: m.SettlementPage }))
 );
-const FeedbackPage = lazy(() =>
+const FeedbackPage = lazyWithRetry(() =>
   import('./features/member/FeedbackPage').then((m) => ({ default: m.FeedbackPage }))
 );
-const TransactionHistoryPage = lazy(() =>
+const TransactionHistoryPage = lazyWithRetry(() =>
   import('./features/member/TransactionHistoryPage').then((m) => ({ default: m.TransactionHistoryPage }))
 );
-const MemberProfilePage = lazy(() =>
+const MemberProfilePage = lazyWithRetry(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
 );
-const AdminSettlementsPage = lazy(() =>
+const AdminSettlementsPage = lazyWithRetry(() =>
   import('./features/admin/SettlementsPage').then((m) => ({ default: m.AdminSettlementsPage }))
 );
-const AdminFeedbackPage = lazy(() =>
+const AdminFeedbackPage = lazyWithRetry(() =>
   import('./features/admin/FeedbackPage').then((m) => ({ default: m.AdminFeedbackPage }))
 );
-const AdminSubscriptionsPage = lazy(() =>
+const AdminSubscriptionsPage = lazyWithRetry(() =>
   import('./features/admin/AdminSubscriptionsPage').then((m) => ({ default: m.AdminSubscriptionsPage }))
 );
 
@@ -104,19 +105,19 @@ const AddExpenseRedirect: React.FC = () => {
 };
 
 // Admin pages
-const AdminDashboardPage = lazy(() =>
+const AdminDashboardPage = lazyWithRetry(() =>
   import('./features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
-const AdminUsersPage = lazy(() =>
+const AdminUsersPage = lazyWithRetry(() =>
   import('./features/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage }))
 );
-const AdminGroupsPage = lazy(() =>
+const AdminGroupsPage = lazyWithRetry(() =>
   import('./features/admin/AdminGroupsPage').then((m) => ({ default: m.AdminGroupsPage }))
 );
-const AdminExpensesPage = lazy(() =>
+const AdminExpensesPage = lazyWithRetry(() =>
   import('./features/admin/AdminExpensesPage').then((m) => ({ default: m.AdminExpensesPage }))
 );
-const AdminSettingsPage = lazy(() =>
+const AdminSettingsPage = lazyWithRetry(() =>
   import('./features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage }))
 );
 

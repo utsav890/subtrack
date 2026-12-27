@@ -135,7 +135,11 @@ export const AdminExpensesPage: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="All Expenses"
-        subtitle={`${filteredExpenses.length} expenses • ${formatCurrency(totalAmount)} total`}
+        subtitle={
+          filteredExpenses.length === 1
+            ? `1 expense • ${formatCurrency(totalAmount)} total`
+            : `${filteredExpenses.length} expenses • ${formatCurrency(totalAmount)} total`
+        }
         actions={
           <div className="flex items-center gap-gutter-sm">
             <span className="text-body-sm text-on-surface-variant">

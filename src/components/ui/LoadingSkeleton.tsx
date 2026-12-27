@@ -9,9 +9,9 @@ const Bone: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div
     className={`rounded bg-surface-container-high shimmer ${className}`}
     style={{
-      background: 'linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%)',
+      background: 'linear-gradient(90deg, var(--color-surface-container-high) 25%, var(--color-outline-variant) 50%, var(--color-surface-container-high) 75%)',
       backgroundSize: '200% 100%',
-      animation: 'shimmer 1.5s infinite',
+      animation: 'shimmer 1.5s infinite linear',
     }}
   />
 );

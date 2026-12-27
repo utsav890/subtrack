@@ -23,9 +23,28 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(_error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught an error:', _error, errorInfo);
+    // Detect chunk-load / dynamic import errors from errorInfo
+    const isChunkLoadError =
+      _error.message.includes('Failed to fetch dynamically imported') ||
+      _error.message.includes('Loading chunk') ||
+      _error.message.includes('chunk-load') ||
+      (errorInfo.componentStack && errorInfo.componentStack.includes('Suspense'));
+    if (isChunkLoadError) {
+      window.location.reload();
+      return;
+    }
   }
 
   reset = () => {
+    const { error } = this.state;
+    // If the error is a chunk-load / script-load error, hard-reload to fetch fresh chunks
+    if (error && (error.message.includes('Failed to fetch dynamically imported') ||
+        error.message.includes('import()') ||
+        error.message.includes('chunk-load') ||
+        error.message.includes('Loading chunk'))) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, error: null });
   };
 

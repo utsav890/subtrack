@@ -17,7 +17,7 @@ import {
   Star,
   Edit,
   Search,
-  Filter,
+  RefreshCw as Refresh,
 } from 'lucide-react';
 
 type FeedbackType = 'bug' | 'feature' | 'praise' | 'general';
@@ -254,7 +254,7 @@ export const AdminFeedbackPage: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={refreshData}
-              leftIcon={<Filter className="h-4 w-4" />}
+              leftIcon={<Refresh className="h-4 w-4" />}
             >
               Refresh
             </Button>

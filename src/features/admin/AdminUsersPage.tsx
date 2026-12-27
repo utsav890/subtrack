@@ -158,12 +158,12 @@ export const AdminUsersPage: React.FC = () => {
                       <div className="flex items-center gap-gutter-sm">
                         <p className="text-body-md font-medium text-on-surface truncate">{u.name}</p>
                         {u.id === user?.id && (
-                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint">
+                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
                             You
                           </span>
                         )}
                         {u.role === 'super_admin' && (
-                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-warning-container/20 text-warning">
+                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-warning-container/20 text-warning whitespace-nowrap">
                             <Shield className="h-3 w-3 mr-1" />
                             Super Admin
                           </span>
