@@ -318,7 +318,7 @@ export function App() {
             <OnlineOnly>
               <AppRoutes />
               <ToastContainer />
-              <UpdateNotification onUpdate={() => window.location.reload()} />
+              <UpdateNotification />
             </OnlineOnly>
           </AppStateProvider>
         </AuthProvider>

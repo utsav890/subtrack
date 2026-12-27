@@ -1,44 +1,70 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 
-interface UpdateNotificationProps {
-  onUpdate: () => void;
-}
+const SW_UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
 
-export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
-  onUpdate,
-}) => {
+export const UpdateNotification: React.FC = () => {
   const [show, setShow] = useState(false);
-
-  const checkForUpdates = useCallback(async () => {
-    if ('serviceWorker' in navigator) {
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        registration.addEventListener('updatefound', () => {
-          const newWorker = registration.installing;
-          if (!newWorker) return;
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              setShow(true);
-            }
-          });
-        });
-        // Proactively check for updates
-        await registration.update();
-      } catch {
-        // Service worker not available or not registered yet
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    checkForUpdates();
-  }, [checkForUpdates]);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const intervalRef = useRef<number | null>(null);
 
   const handleRefresh = () => {
     setShow(false);
-    onUpdate();
+    // Tell the waiting service worker to activate immediately
+    registrationRef.current?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+    window.location.reload();
   };
+
+  const setupUpdateListeners = useCallback(
+    (registration: ServiceWorkerRegistration) => {
+      registrationRef.current = registration;
+
+      // If a worker is already waiting (e.g., user left tab open), show update
+      if (registration.waiting) {
+        setShow(true);
+      }
+
+      registration.addEventListener('updatefound', () => {
+        const newWorker = registration.installing;
+        if (!newWorker) return;
+
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && registration.waiting) {
+            setShow(true);
+          }
+        });
+      });
+
+      registration.addEventListener('controllerchange', () => {
+        setShow(false);
+      });
+    },
+    [],
+  );
+
+  const checkForUpdates = useCallback(async () => {
+    if (!('serviceWorker' in navigator)) return;
+
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      setupUpdateListeners(registration);
+      await registration.update();
+    } catch {
+      // Service worker not available yet
+    }
+  }, [setupUpdateListeners]);
+
+  useEffect(() => {
+    checkForUpdates();
+
+    intervalRef.current = window.setInterval(checkForUpdates, SW_UPDATE_CHECK_INTERVAL_MS);
+
+    return () => {
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+      }
+    };
+  }, [checkForUpdates]);
 
   if (!show) return null;
 
@@ -50,7 +76,7 @@ export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
     >
       <div className="flex-1 min-w-0">
         <p className="text-body-sm font-medium text-on-surface">
-          A new version of SubTrack is available.
+          New version available
         </p>
         <p className="text-body-xs text-on-surface-variant">
           Refresh to load the latest changes.
