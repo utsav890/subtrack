@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -12,6 +13,8 @@ import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { Plus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
+import { StateBanner } from '../../components/ui/StateBanner';
+import { LogOut } from 'lucide-react';
 
 interface DashboardData {
   totalOwed: number;
@@ -28,11 +31,19 @@ interface DashboardData {
 }
 
 export const MemberDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
+  const { role, setRole } = useAppState();
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const isViewingAsMember = role === 'member' && isSuperAdmin;
+
+  const handleReturnToAdmin = () => {
+    setRole('admin');
+    navigate('/admin/dashboard');
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -84,11 +95,33 @@ export const MemberDashboardPage: React.FC = () => {
         title="Dashboard"
         subtitle={user ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Track your shared expenses'}
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleQuickAddExpense}>
-            Add Expense
-          </Button>
+          <>
+            <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleQuickAddExpense}>
+              Add Expense
+            </Button>
+            {isViewingAsMember && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<LogOut className="h-4 w-4" />}
+                onClick={handleReturnToAdmin}
+              >
+                Return to Admin
+              </Button>
+            )}
+          </>
         }
       />
+
+      {isViewingAsMember && (
+        <StateBanner
+          variant="info"
+          title="Viewing as member"
+          description="You are viewing the app as a member. Switch back to admin mode when ready."
+          actionLabel="Return to Admin"
+          onAction={handleReturnToAdmin}
+        />
+      )}
 
       {/* Balance Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
