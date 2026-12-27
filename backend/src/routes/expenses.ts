@@ -349,7 +349,14 @@ router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res
     throw ApiError.forbidden('Only the expense creator or group admin can delete this expense');
   }
 
-  await prisma.expense.delete({ where: { id: expense.id } });
+  await prisma.$transaction(async (tx) => {
+    // Delete settlements associated with this expense first (orphan prevention)
+    await tx.settlement.deleteMany({ where: { expenseId: expense.id } });
+    // Delete expense shares
+    await tx.expenseShare.deleteMany({ where: { expenseId: expense.id } });
+    // Delete the expense
+    await tx.expense.delete({ where: { id: expense.id } });
+  });
 
   await logActivity({
     actorId: req.user!.id,

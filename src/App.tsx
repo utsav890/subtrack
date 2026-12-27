@@ -11,9 +11,10 @@ import { UpdateNotification } from './components/ui/UpdateNotification';
 import { EmptyState } from './components/ui/EmptyState';
 import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
 import { Button } from './components/ui/Button';
-import { apiClient } from './services/apiClient';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
 import { useToast } from './context/ToastContext';
+import { apiClient } from './services/apiClient';
 
 // Auth pages
 const LoginPage = lazy(() =>
@@ -305,14 +306,14 @@ const AppRoutes: React.FC = () => {
                       <Route path="/member/feedback" element={<FeedbackPage />} />
 
                       {/* Admin routes */}
-                      <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboardPage /></AdminRoute>} />
-                      <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
-                      <Route path="/admin/groups" element={<AdminRoute><AdminGroupsPage /></AdminRoute>} />
-                      <Route path="/admin/expenses" element={<AdminRoute><AdminExpensesPage /></AdminRoute>} />
-                      <Route path="/admin/settlements" element={<AdminRoute><AdminSettlementsPage /></AdminRoute>} />
-                      <Route path="/admin/feedback" element={<AdminRoute><AdminFeedbackPage /></AdminRoute>} />
-                      <Route path="/admin/subscriptions" element={<AdminRoute><AdminSubscriptionsPage /></AdminRoute>} />
-                      <Route path="/admin/settings" element={<AdminRoute><AdminSettingsPage /></AdminRoute>} />
+                      <Route path="/admin/dashboard" element={<AdminRoute><ErrorBoundary><AdminDashboardPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/users" element={<AdminRoute><ErrorBoundary><AdminUsersPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/groups" element={<AdminRoute><ErrorBoundary><AdminGroupsPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/expenses" element={<AdminRoute><ErrorBoundary><AdminExpensesPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/settlements" element={<AdminRoute><ErrorBoundary><AdminSettlementsPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/feedback" element={<AdminRoute><ErrorBoundary><AdminFeedbackPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/subscriptions" element={<AdminRoute><ErrorBoundary><AdminSubscriptionsPage /></ErrorBoundary></AdminRoute>} />
+                      <Route path="/admin/settings" element={<AdminRoute><ErrorBoundary><AdminSettingsPage /></ErrorBoundary></AdminRoute>} />
 
                       {/* Fallback */}
                       <Route path="*" element={<NotFoundPage />} />

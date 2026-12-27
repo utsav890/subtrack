@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/domain';
 import { AnimatePresence, motion } from 'motion/react';
@@ -44,8 +44,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { unreadNotificationsCount, isSuperAdmin } = useAuth();
-  const isAdmin = isSuperAdmin || role === 'admin';
-  const items = isAdmin ? adminNavItems : memberNavItems;
+  const location = useLocation();
+  const isMemberRoute = location.pathname.startsWith('/member/');
+  // On member routes, always show member nav items regardless of role
+  const showAdminNav = !isMemberRoute && (isSuperAdmin || role === 'admin');
+  const items = showAdminNav ? adminNavItems : memberNavItems;
+  const isAdmin = showAdminNav;
 
   const navContent = (
     <div
