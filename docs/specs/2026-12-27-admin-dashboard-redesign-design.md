@@ -77,9 +77,21 @@ Redesign the admin dashboard (`src/features/admin/AdminDashboardPage.tsx`) from 
 - Activity feed: merge expenses + settlements, sort by date desc, limit to 10 items
 - Trend chip: approximate % change (placeholder until historical data available)
 
-## 8. Files Affected
+## 8. Super Admin "View as Member" Switcher
 
-- `src/features/admin/AdminDashboardPage.tsx` — complete rewrite of layout and components
+Super admins can toggle into a read-only member view of the app. This uses the existing `AppStateContext.role`/`setRole` mechanism and `RouteRoleSync`:
+
+- **Trigger:** A "View as Member" toggle in the admin dashboard header, visible only when `isSuperAdmin`
+- **Action:** Sets role to `'member'` via `setRole('member')` and navigates to `/member/home`
+- **Return:** A banner on member pages (when entered via admin switcher) with "Return to Admin" that sets role back to `'admin'` and navigates to `/admin/dashboard`
+- **Authorization:** Super admin only — the toggle is hidden for non-super-admin users
+
+This reuses existing infrastructure: `RouteRoleSync` auto-syncs role to route, `AppShell` renders member vs admin sidebar based on `role`.
+
+## 9. Files Affected
+
+- `src/features/admin/AdminDashboardPage.tsx` — complete rewrite of layout + View as Member toggle
+- `src/App.tsx` — add "Return to Admin" banner when role is member and entered via admin switcher
 - `docs/specs/2026-12-27-admin-dashboard-redesign-design.md` — this document
 
 No new dependencies required (Framer Motion and lucide-react already installed).
@@ -93,6 +105,10 @@ No new dependencies required (Framer Motion and lucide-react already installed).
 - [ ] Empty state shows ₹0 hero, 0 stats, EmptyState for activity
 - [ ] Loading state shows skeletons
 - [ ] Error state shows StateBanner with Retry
+- [ ] Super admin sees "View as Member" toggle in dashboard header
+- [ ] Clicking toggle sets role to 'member' and navigates to /member/home
+- [ ] Member pages show "Return to Admin" banner when entered via switcher
+- [ ] Non-super-admin users do not see the toggle
 - [ ] Mobile: single column, hero stacks above stats, activity and quick actions stack vertically
 - [ ] TypeScript compiles cleanly (`tsc --noEmit`)
 - [ ] Build passes (`vite build`)
