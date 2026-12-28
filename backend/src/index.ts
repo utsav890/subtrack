@@ -7,6 +7,7 @@ import { config } from './config/env';
 import { prisma } from './config/prisma';
 import { ensureBucketExists } from './config/supabase';
 import { errorHandler } from './utils/errors';
+import { bigintSerializationMiddleware } from './middleware/bigintSerialization';
 import authRoutes from './routes/auth';
 import groupsRoutes from './routes/groups';
 import expensesRoutes from './routes/expenses';
@@ -49,6 +50,9 @@ app.use(limiter);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+
+// BigInt → Number JSON serialization guard
+app.use(bigintSerializationMiddleware);
 
 // Health check
 app.get('/health', (_req, res) => {

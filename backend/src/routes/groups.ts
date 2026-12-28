@@ -113,12 +113,17 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
     };
   }
 
-  const recentExpenses = await prisma.expense.findMany({
-    where: { groupId: group.id, deletedAt: null, reversedAt: null },
-    orderBy: { date: 'desc' },
-    take: 5,
-    include: { paidBy: { select: { name: true } } },
-  });
+  let recentExpenses: any[] = [];
+  try {
+    recentExpenses = await prisma.expense.findMany({
+      where: { groupId: group.id, deletedAt: null, reversedAt: null },
+      orderBy: { date: 'desc' },
+      take: 5,
+      include: { paidBy: { select: { name: true } } },
+    });
+  } catch (error) {
+    console.error(`Recent expenses failed for group ${group.id}:`, error);
+  }
 
   res.json({
     group: {
@@ -126,7 +131,7 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
       memberCount: group._count.members,
       expenseCount: group._count.expenses,
     },
-    currentMember: req.user!.groupMember,
+    currentMember: req.user!.groupMember ?? null,
     balances: balances.memberBalances,
     pairwiseBalances: balances.pairwiseBalances,
     smartTransfers: balances.smartTransfers,
@@ -260,6 +265,11 @@ router.post('/:groupId/members', authenticate, requireGroupMember(), requireLoca
   });
   if (!user) throw ApiError.notFound('No SubTrack account found with that email');
 
+  // Prevent adding yourself to a group (you must already be a member to call this endpoint).
+  if (user.id === req.user!.id) {
+    throw ApiError.badRequest('You are already a member of this group');
+  }
+
   const group = await prisma.group.findUniqueOrThrow({
     where: { id: groupId },
     select: { name: true },
@@ -312,22 +322,31 @@ router.post('/:groupId/members', authenticate, requireGroupMember(), requireLoca
     }
   }
 
-  await logActivity({
-    actorId: req.user!.id,
-    actorName: req.user!.name,
-    action: 'added member',
-    target: `${member.name} to ${group.name}`,
-    category: 'MEMBER',
-    groupId,
-  });
+  // Side effects: best-effort — must not fail the member-add response.
+  try {
+    await logActivity({
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+      action: 'added member',
+      target: `${member.name} to ${group.name}`,
+      category: 'MEMBER',
+      groupId,
+    });
+  } catch (error) {
+    console.error('Failed to log activity for added member:', error);
+  }
 
-  await createNotification({
-    userId: user.id,
-    title: `Added to group: ${group.name}`,
-    body: `You've been added to "${group.name}"`,
-    type: 'INFO',
-    relatedId: groupId,
-  });
+  try {
+    await createNotification({
+      userId: user.id,
+      title: `Added to group: ${group.name}`,
+      body: `You've been added to "${group.name}"`,
+      type: 'INFO',
+      relatedId: groupId,
+    });
+  } catch (error) {
+    console.error('Failed to create notification for added member:', error);
+  }
 
   res.status(existing ? 200 : 201).json({ member });
 }));
