@@ -35,6 +35,8 @@ export function bigintSerializationMiddleware(
 function convertBigIntToNumber(value: unknown): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return Number(value);
+  if (value instanceof Date) return value;
+  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') return value;
   if (Array.isArray(value)) return value.map(convertBigIntToNumber);
   if (typeof value === 'object') {
     const result: Record<string, unknown> = {};

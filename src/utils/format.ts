@@ -1,16 +1,27 @@
 export function formatCurrency(amount: number): string {
-  const abs = Math.abs(amount);
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '₹0';
+  const abs = Math.abs(num);
   const hasFraction = abs % 1 !== 0;
   const formatted = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: hasFraction ? 2 : 0,
     minimumFractionDigits: hasFraction ? 2 : 0,
   }).format(abs);
-  return amount < 0 ? `-₹${formatted}` : `₹${formatted}`;
+  return num < 0 ? `-₹${formatted}` : `₹${formatted}`;
+}
+
+function toSafeDate(input: unknown): Date | null {
+  if (input instanceof Date) return Number.isNaN(input.getTime()) ? null : input;
+  if (typeof input === 'string' || typeof input === 'number') {
+    const d = new Date(input);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return null;
 }
 
 export function formatShortDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
+  const date = toSafeDate(isoDate);
+  if (!date) return typeof isoDate === 'string' && isoDate ? isoDate : '—';
   return new Intl.DateTimeFormat('en-IN', {
     day: 'numeric',
     month: 'short',
@@ -19,8 +30,8 @@ export function formatShortDate(isoDate: string): string {
 }
 
 export function formatMonthDay(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
+  const date = toSafeDate(isoDate);
+  if (!date) return typeof isoDate === 'string' && isoDate ? isoDate : '—';
   return new Intl.DateTimeFormat('en-IN', {
     day: 'numeric',
     month: 'short',
@@ -28,8 +39,8 @@ export function formatMonthDay(isoDate: string): string {
 }
 
 export function formatRelativeDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return isoDate;
+  const date = toSafeDate(isoDate);
+  if (!date) return typeof isoDate === 'string' && isoDate ? isoDate : '—';
   const diffMs = Date.now() - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   if (diffMins < 1) return 'Just now';
@@ -38,7 +49,7 @@ export function formatRelativeDate(isoDate: string): string {
   if (diffHours < 24) return `${diffHours}h ago`;
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) return `${diffDays}d ago`;
-  return formatShortDate(isoDate);
+  return formatShortDate(date.toISOString());
 }
 
 export function pluralize(count: number, singular: string, plural?: string): string {
