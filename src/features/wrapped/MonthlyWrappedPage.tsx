@@ -44,6 +44,7 @@ export const MonthlyWrappedPage: React.FC = () => {
   const [paused, setPaused] = useState(false);
   const [skipAnimations, setSkipAnimations] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
+  const [hoveredCategoryIndex, setHoveredCategoryIndex] = useState<number | null>(null);
 
   const touchStartX = useRef<number | null>(null);
 
@@ -297,50 +298,104 @@ export const MonthlyWrappedPage: React.FC = () => {
               )}
 
               {sceneIndex === 1 && (
-                <div className="space-y-6">
-                  <div className="text-center">
-                    <p className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold">
+                <div className="space-y-5">
+                  <div className="text-center space-y-1.5">
+                    <motion.p
+                      initial={instant ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.05 }}
+                      className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold"
+                    >
                       Spending Mix
-                    </p>
-                    <h2 className="text-2xl sm:text-4xl font-bold text-white mt-1">
+                    </motion.p>
+                    <motion.h2
+                      initial={instant ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.12 }}
+                      className="text-2xl sm:text-4xl font-bold text-white"
+                    >
                       Where your rupees went
-                    </h2>
+                    </motion.h2>
+                    {data.categories.length > 0 && (
+                      <motion.p
+                        initial={instant ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={instant ? { duration: 0 } : { delay: 0.2 }}
+                        className="text-xs sm:text-sm text-emerald-100/75"
+                      >
+                        Top category:{' '}
+                        <span className="font-semibold text-[#C6F352]">
+                          {data.categories[0].label} ({data.categories[0].percentage}%)
+                        </span>
+                      </motion.p>
+                    )}
                   </div>
 
                   {data.categories.length === 0 ? (
-                    <div className="rounded-2xl border border-white/15 bg-white/5 p-8 text-center text-emerald-100/80">
+                    <div className="rounded-3xl border border-white/15 bg-white/5 p-8 text-center text-emerald-100/80">
                       No categorized expenses recorded for this month yet.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <motion.div
+                      initial={instant ? false : { opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.18, duration: 0.35 }}
+                      className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-5 sm:p-7 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)] grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 items-center"
+                    >
                       <AnimatedDonutChart
                         slices={data.categories}
                         totalSpent={data.totalSpent}
                         skipAnimation={skipAnimations}
+                        hoveredIndex={hoveredCategoryIndex}
+                        onHoverIndex={setHoveredCategoryIndex}
                       />
                       <StaggeredBarChart
                         slices={data.categories}
                         skipAnimation={skipAnimations}
+                        hoveredIndex={hoveredCategoryIndex}
+                        onHoverIndex={setHoveredCategoryIndex}
                       />
-                    </div>
+                    </motion.div>
                   )}
                 </div>
               )}
 
               {sceneIndex === 2 && (
-                <div className="space-y-6">
-                  <div className="text-center">
-                    <p className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold">
+                <div className="space-y-5">
+                  <div className="text-center space-y-1.5">
+                    <motion.p
+                      initial={instant ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.05 }}
+                      className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold"
+                    >
                       Money Flow
-                    </p>
-                    <h2 className="text-2xl sm:text-4xl font-bold text-white mt-1">
+                    </motion.p>
+                    <motion.h2
+                      initial={instant ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.12 }}
+                      className="text-2xl sm:text-4xl font-bold text-white"
+                    >
                       Payments &amp; net balances
-                    </h2>
-                    <p className="text-sm text-emerald-100/80 mt-1">
+                    </motion.h2>
+                    <motion.p
+                      initial={instant ? false : { opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={instant ? { duration: 0 } : { delay: 0.18 }}
+                      className="text-xs sm:text-sm text-emerald-100/75"
+                    >
                       Line thickness reflects transfer size. Mutual balances are netted automatically.
-                    </p>
+                    </motion.p>
                   </div>
-                  <MoneyFlowSvg flows={data.flows} skipAnimation={skipAnimations} />
+                  <motion.div
+                    initial={instant ? false : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={instant ? { duration: 0 } : { delay: 0.18, duration: 0.35 }}
+                    className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 sm:p-6 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]"
+                  >
+                    <MoneyFlowSvg flows={data.flows} skipAnimation={skipAnimations} />
+                  </motion.div>
                 </div>
               )}
 
