@@ -2,7 +2,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
-import { Avatar } from '../../components/ui/Avatar';
+import { Avatar, AVATAR_PRESETS } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -33,6 +33,7 @@ export const MemberProfilePage: React.FC = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -163,6 +164,25 @@ export const MemberProfilePage: React.FC = () => {
     await logout();
   };
 
+  const handleSelectAvatar = async (avatarId: string | null) => {
+    if (savingAvatar) return;
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const result = await apiClient.updateProfile({ avatarUrl: avatarId });
+      setProfile(result.user);
+      updateCurrentUser(result.user);
+      showToast({ variant: 'success', title: 'Avatar updated' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update avatar',
+      });
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
   const handleThemeChange = async (preference: 'light' | 'dark') => {
     setSavingTheme(true);
     setThemeError(null);
@@ -207,9 +227,9 @@ export const MemberProfilePage: React.FC = () => {
 
       {/* Profile Header */}
       <Card>
-        <CardContent className="p-gutter-lg">
+        <CardContent className="p-gutter-lg space-y-gutter-lg">
           <div className="flex min-w-0 items-center gap-gutter-lg">
-            <Avatar name={profile?.name || 'User'} size="lg" />
+            <Avatar name={profile?.name || 'User'} src={profile?.avatar} size="lg" />
             <div className="min-w-0 flex-1">
               <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
               <p className="break-all text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
@@ -233,6 +253,52 @@ export const MemberProfilePage: React.FC = () => {
                     : '—'}
                 </span>
               </div>
+            </div>
+          </div>
+
+          <div className="pt-gutter-md border-t border-outline-variant">
+            <p className="text-label-md font-label text-on-surface mb-gutter-sm">
+              Choose an avatar
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Choose profile avatar">
+              <button
+                type="button"
+                disabled={savingAvatar}
+                onClick={() => handleSelectAvatar(null)}
+                aria-label="Use initials avatar"
+                aria-pressed={!profile?.avatar}
+                title="Initials"
+                className={[
+                  'rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                  !profile?.avatar
+                    ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
+                    : 'opacity-80 hover:opacity-100',
+                ].join(' ')}
+              >
+                <Avatar name={profile?.name || 'User'} size="md" />
+              </button>
+              {AVATAR_PRESETS.map((preset) => {
+                const selected = profile?.avatar === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={() => handleSelectAvatar(preset.id)}
+                    aria-label={`Choose ${preset.label} avatar`}
+                    aria-pressed={selected}
+                    title={preset.label}
+                    className={[
+                      'rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                      selected
+                        ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
+                        : 'opacity-80 hover:opacity-100',
+                    ].join(' ')}
+                  >
+                    <Avatar name={profile?.name || 'User'} src={preset.id} size="md" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </CardContent>

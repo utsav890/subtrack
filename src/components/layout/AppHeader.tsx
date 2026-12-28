@@ -16,7 +16,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   sidebarCollapsed,
   onToggleCollapse,
 }) => {
-  const { user, logout, updateThemePreference } = useAuth();
+  const { user, updateThemePreference } = useAuth();
   const { showToast } = useToast();
   const [savingTheme, setSavingTheme] = useState(false);
 
@@ -35,11 +35,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       // Always re-enable the button after the save completes
       setSavingTheme(false);
     }
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    showToast({ variant: 'success', title: 'Signed out successfully' });
   };
 
   return (
@@ -93,24 +88,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         )}
         {user && (
           <div className="flex items-center gap-gutter-sm">
-            <Avatar name={user.name} size="sm" />
+            <Avatar name={user.name} src={user.avatar} size="sm" />
             <span className="hidden sm:inline text-label-lg font-label text-on-surface">
               {user.name}
             </span>
           </div>
         )}
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11"
-          onClick={handleLogout}
-          title="Sign out"
-          aria-label="Sign out"
-        >
-          <span className="material-symbols-outlined text-[24px] text-on-surface-variant" aria-hidden="true">logout</span>
-          <span className="visually-hidden">Sign out</span>
-        </Button>
       </div>
     </header>
   );

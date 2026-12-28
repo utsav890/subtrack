@@ -22,7 +22,15 @@ const upload = multer({
 const updateProfileSchema = z.object({
   body: z.object({
     name: z.string().min(1).max(100).optional(),
-    avatarUrl: z.string().url().optional(),
+    avatarUrl: z
+      .string()
+      .max(500)
+      .refine(
+        (val) => /^preset:[a-z0-9-]+$/i.test(val) || /^https?:\/\/.+/i.test(val),
+        'Avatar must be a preset or valid http(s) URL',
+      )
+      .nullable()
+      .optional(),
     themePreference: z.enum(['LIGHT', 'DARK']).optional(),
   }),
 });

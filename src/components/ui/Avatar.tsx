@@ -1,8 +1,38 @@
 import React from 'react';
+import {
+  Sprout,
+  Wallet,
+  Sparkles,
+  Compass,
+  Coffee,
+  Music,
+  Gamepad2,
+  Flame,
+} from 'lucide-react';
 import { getInitials } from '../../utils/format';
+
+export interface AvatarPreset {
+  id: string;
+  label: string;
+  bgClass: string;
+  textClass: string;
+  Icon: React.FC<{ className?: string }>;
+}
+
+export const AVATAR_PRESETS: AvatarPreset[] = [
+  { id: 'preset:sprout', label: 'Sprout', bgClass: 'bg-[#E6F1E9]', textClass: 'text-[#253D32]', Icon: Sprout },
+  { id: 'preset:wallet', label: 'Wallet', bgClass: 'bg-[#DDF796]', textClass: 'text-[#14291F]', Icon: Wallet },
+  { id: 'preset:sparkles', label: 'Sparkles', bgClass: 'bg-[#253D32]', textClass: 'text-[#C6F352]', Icon: Sparkles },
+  { id: 'preset:compass', label: 'Compass', bgClass: 'bg-[#E0F2FE]', textClass: 'text-[#075985]', Icon: Compass },
+  { id: 'preset:coffee', label: 'Coffee', bgClass: 'bg-[#FEF3C7]', textClass: 'text-[#92400E]', Icon: Coffee },
+  { id: 'preset:music', label: 'Music', bgClass: 'bg-[#FCE7F3]', textClass: 'text-[#9D174D]', Icon: Music },
+  { id: 'preset:gamepad', label: 'Arcade', bgClass: 'bg-[#EDE9FE]', textClass: 'text-[#5B21B6]', Icon: Gamepad2 },
+  { id: 'preset:flame', label: 'Flame', bgClass: 'bg-[#FFEDD5]', textClass: 'text-[#9A3412]', Icon: Flame },
+];
 
 export interface AvatarProps {
   name: string;
+  src?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
@@ -10,14 +40,55 @@ export interface AvatarProps {
 const sizeMap = {
   sm: 'h-7 w-7 text-[11px]',
   md: 'h-9 w-9 text-xs',
-  lg: 'h-11 w-11 text-sm',
+  lg: 'h-12 w-12 text-sm',
+};
+
+const iconSizeMap = {
+  sm: 'h-3.5 w-3.5',
+  md: 'h-4 w-4',
+  lg: 'h-5 w-5',
 };
 
 export const Avatar: React.FC<AvatarProps> = ({
   name,
+  src,
   size = 'md',
   className = '',
 }) => {
+  const preset = src ? AVATAR_PRESETS.find((p) => p.id === src) : undefined;
+
+  if (preset) {
+    const PresetIcon = preset.Icon;
+    return (
+      <div
+        aria-label={name}
+        className={[
+          'rounded-full inline-flex items-center justify-center shrink-0 select-none border border-outline-variant/60',
+          sizeMap[size],
+          preset.bgClass,
+          preset.textClass,
+          className,
+        ].join(' ')}
+      >
+        <PresetIcon className={iconSizeMap[size]} aria-hidden="true" />
+      </div>
+    );
+  }
+
+  if (src && /^https?:\/\//i.test(src)) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={[
+          'rounded-full object-cover shrink-0 select-none border border-outline-variant',
+          sizeMap[size],
+          className,
+        ].join(' ')}
+      />
+    );
+  }
+
   return (
     <div
       aria-label={name}

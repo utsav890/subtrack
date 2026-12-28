@@ -37,13 +37,14 @@ function createApiError(message: string, statusCode: number = 500, code?: string
 
 function normalizeUser(user: User): User {
   const themePreference = String(user.themePreference).toLowerCase() === 'dark' ? 'dark' : 'light';
+  const avatar = (user as any).avatar ?? (user as any).avatarUrl ?? undefined;
   switch (String(user.role).toUpperCase()) {
     case 'SUPER_ADMIN':
-      return { ...user, role: 'super_admin', themePreference };
+      return { ...user, avatar, role: 'super_admin', themePreference };
     case 'ADMIN':
-      return { ...user, role: 'admin', themePreference };
+      return { ...user, avatar, role: 'admin', themePreference };
     case 'MEMBER':
-      return { ...user, role: 'member', themePreference };
+      return { ...user, avatar, role: 'member', themePreference };
     default:
       throw new Error(`Unsupported user role: ${String(user.role)}`);
   }
@@ -358,7 +359,7 @@ const realApiClient = {
 
   async updateProfile(data: {
     name?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
     themePreference?: User['themePreference'];
   }) {
     const body = {
