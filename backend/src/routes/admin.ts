@@ -8,6 +8,7 @@ import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { formatCurrency, fromPaise, toPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
+import { loadNettedSettlements } from '../services/settlementNetting';
 import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
 import { recordTransaction } from '../services/ledger';
@@ -120,6 +121,9 @@ router.get('/dashboard', async (req: Request, res: Response) => {
     const settlementVolume = settlementVolumeResult._sum.amount ? settlementVolumeResult._sum.amount.toNumber() : 0;
     const confirmedPaymentVolume = confirmedPaymentResult._sum.amount ? confirmedPaymentResult._sum.amount.toNumber() : 0;
 
+    const nettedSettlements = await loadNettedSettlements({});
+    const pendingNettedCount = nettedSettlements.length;
+
     res.json({
       stats: {
         totalUsers,
@@ -132,12 +136,14 @@ router.get('/dashboard', async (req: Request, res: Response) => {
         totalOutstandingPaise,
         settlementVolume,
         confirmedPaymentVolume,
-        pendingSettlements,
+        pendingSettlements: pendingNettedCount,
+        rawPendingSettlements: pendingSettlements,
         completedSettlements,
         totalSubscriptions,
         activeSubscriptions,
         pendingBillingCycles,
       },
+      nettedSettlements,
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
         ...e,
@@ -476,7 +482,12 @@ router.get('/settlements', async (req: Request, res: Response) => {
       };
     });
 
-    res.json({ settlements: settlementsWithCanDelete, total });
+    const nettedSettlements =
+      !status || String(status).toUpperCase() !== 'COMPLETED'
+        ? await loadNettedSettlements(groupId ? { groupIds: [String(groupId)] } : {})
+        : [];
+
+    res.json({ settlements: settlementsWithCanDelete, nettedSettlements, total });
   } catch (error) {
     console.error('Settlements list error:', error);
     res.status(500).json({ error: 'Failed to load settlements' });

@@ -3,12 +3,14 @@ import { describe, it } from 'node:test';
 import {
   calculateExpenseObligations,
   calculateGroupFinancials,
+  calculateNettedPairSettlements,
   calculateOutstandingAmount,
   calculateSettlementStatus,
   calculateSmartTransfers,
   type EngineExpense,
   type EngineMember,
   type EnginePayment,
+  type RawSettlementForNetting,
 } from './financialEngine';
 import { recordTransaction } from './ledger';
 
@@ -264,5 +266,128 @@ describe('central financial engine', () => {
       ],
     });
     assert.equal(result.memberBalances.find((row) => row.memberId === 'am')!.netBalancePaise, -10000);
+  });
+});
+
+function rawSettlement(overrides: Partial<RawSettlementForNetting> = {}): RawSettlementForNetting {
+  return {
+    id: 's-1',
+    groupId: 'group-1',
+    groupName: 'Weekend Crew',
+    expenseId: 'exp-1',
+    expenseTitle: 'Dinner',
+    fromMemberId: 'A',
+    toMemberId: 'B',
+    fromMember: { id: 'A', name: 'Member A' },
+    toMember: { id: 'B', name: 'Member B' },
+    amountPaise: 50000,
+    confirmedPaise: 0,
+    pendingPaise: 0,
+    status: 'PENDING',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    payments: [],
+    ...overrides,
+  };
+}
+
+describe('mutual settlement netting (calculateNettedPairSettlements)', () => {
+  it('edge case 1: A owes B ₹500 and B owes A ₹300 -> A pays B ₹200', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 30000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].fromMemberId, 'A');
+    assert.equal(netted[0].toMemberId, 'B');
+    assert.equal(netted[0].netAmountPaise, 20000);
+    assert.equal(netted[0].grossForwardPaise, 50000);
+    assert.equal(netted[0].grossOffsetPaise, 30000);
+  });
+
+  it('edge case 2: A owes B ₹300 and B owes A ₹500 -> B pays A ₹200', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 30000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 50000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].fromMemberId, 'B');
+    assert.equal(netted[0].toMemberId, 'A');
+    assert.equal(netted[0].netAmountPaise, 20000);
+  });
+
+  it('edge case 3: A owes B ₹500 and B owes A ₹500 -> no settlement required', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 50000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 0);
+  });
+
+  it('edge case 4: multiple expenses in both directions (₹165 + ₹137 vs ₹163 -> ₹139)', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', expenseTitle: 'Zepto', fromMemberId: 'A', toMemberId: 'B', amountPaise: 16500 }),
+      rawSettlement({ id: 's2', expenseTitle: 'Coffee', fromMemberId: 'B', toMemberId: 'A', amountPaise: 16300, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+      rawSettlement({ id: 's3', expenseTitle: 'Cab', fromMemberId: 'A', toMemberId: 'B', amountPaise: 13700 }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].fromMemberId, 'A');
+    assert.equal(netted[0].toMemberId, 'B');
+    assert.equal(netted[0].netAmountPaise, 13900);
+    assert.equal(netted[0].breakdown.length, 3);
+  });
+
+  it('edge case 5: partial confirmed settlement and pending payment tracking', () => {
+    const afterPending = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000, pendingPaise: 8000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 30000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    // Pending payment does NOT reduce netAmountPaise (₹200), only payableRemainingPaise (₹120)
+    assert.equal(afterPending[0].netAmountPaise, 20000);
+    assert.equal(afterPending[0].pendingAmountPaise, 8000);
+    assert.equal(afterPending[0].payableRemainingPaise, 12000);
+
+    const afterConfirm = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000, confirmedPaise: 8000, status: 'PARTIAL' }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 30000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(afterConfirm[0].netAmountPaise, 12000);
+    assert.equal(afterConfirm[0].payableRemainingPaise, 12000);
+    assert.equal(afterConfirm[0].status, 'PARTIAL');
+  });
+
+  it('edge case 6: reversed or deleted expense is excluded and recalculates cleanly', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 30000, expenseDeletedOrReversed: true, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].netAmountPaise, 50000);
+    assert.equal(netted[0].grossOffsetPaise, 0);
+  });
+
+  it('edge case 9: never offsets balances across different groups', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', groupId: 'g-1', groupName: 'Trip', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', groupId: 'g-2', groupName: 'Flat', fromMemberId: 'B', toMemberId: 'A', amountPaise: 30000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 2);
+    const g1 = netted.find((n) => n.groupId === 'g-1')!;
+    const g2 = netted.find((n) => n.groupId === 'g-2')!;
+    assert.equal(g1.netAmountPaise, 50000);
+    assert.equal(g2.netAmountPaise, 30000);
+  });
+
+  it('edge case 10: multiple members in one group net independently per pair', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'B', toMemberId: 'A', amountPaise: 20000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+      rawSettlement({ id: 's3', fromMemberId: 'B', toMemberId: 'C', amountPaise: 40000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'C', name: 'Member C' } }),
+      rawSettlement({ id: 's4', fromMemberId: 'C', toMemberId: 'B', amountPaise: 10000, fromMember: { id: 'C', name: 'Member C' }, toMember: { id: 'B', name: 'Member B' } }),
+    ]);
+    assert.equal(netted.length, 2);
+    const ab = netted.find((n) => n.fromMemberId === 'A' && n.toMemberId === 'B')!;
+    const bc = netted.find((n) => n.fromMemberId === 'B' && n.toMemberId === 'C')!;
+    assert.equal(ab.netAmountPaise, 30000);
+    assert.equal(bc.netAmountPaise, 30000);
   });
 });

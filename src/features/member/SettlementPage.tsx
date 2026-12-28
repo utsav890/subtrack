@@ -8,6 +8,7 @@ import { Input, Select } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
+import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -66,11 +67,13 @@ export const SettlementPage: React.FC = () => {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(null);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
+  const [nettedSettlements, setNettedSettlements] = useState<Settlement[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [youOwe, setYouOwe] = useState(0);
   const [youAreOwed, setYouAreOwed] = useState(0);
   const [reportingId, setReportingId] = useState<string | null>(null);
+  const [submittingPayment, setSubmittingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
@@ -89,13 +92,14 @@ export const SettlementPage: React.FC = () => {
         setSelectedGroupId(memberGroups[0].id);
       }
       setSettlements([]);
+      setNettedSettlements([]);
       setCurrentMemberId(null);
       return;
     }
 
-    const [memberRows, settlementRows, plan] = await Promise.all([
+    const [memberRows, settlementData, plan] = await Promise.all([
       apiClient.listGroupMembers(selectedGroupId),
-      apiClient.listGroupSettlements(selectedGroupId),
+      apiClient.listGroupSettlementsWithNetted(selectedGroupId),
       apiClient.getGroupSettlementPlan(selectedGroupId).catch(() => null),
     ]);
 
@@ -104,7 +108,8 @@ export const SettlementPage: React.FC = () => {
       if (m.userId === user.id) myMemberId = m.id;
     });
     setCurrentMemberId(myMemberId);
-    setSettlements(settlementRows);
+    setSettlements(settlementData.settlements);
+    setNettedSettlements(settlementData.nettedSettlements);
 
     const myPlanBalance = plan?.memberBalances?.find((row) => row.memberId === myMemberId);
     const netBalance = Number(myPlanBalance?.netBalance ?? 0);
@@ -141,8 +146,12 @@ export const SettlementPage: React.FC = () => {
         : settlements,
     [selectedGroupId, settlements],
   );
-  const pendingSettlements = filteredSettlements.filter(
-    (s) => s.status !== 'completed',
+  const pendingSettlements = useMemo(
+    () =>
+      selectedGroupId
+        ? nettedSettlements.filter((s) => s.groupId === selectedGroupId)
+        : nettedSettlements,
+    [selectedGroupId, nettedSettlements],
   );
   const completedSettlements = filteredSettlements.filter(
     (s) => s.status === 'completed',
@@ -160,14 +169,18 @@ export const SettlementPage: React.FC = () => {
   };
 
   const remainingFor = useCallback(
-    (settlement: Settlement) =>
-      Math.max(
+    (settlement: Settlement) => {
+      if (settlement.isNetted && settlement.payableRemainingAmount !== undefined) {
+        return Math.max(0, Number(settlement.payableRemainingAmount));
+      }
+      return Math.max(
         0,
         Number(settlement.amount) -
           sumPayments(settlement.payments, 'confirmed') -
           sumPayments(settlement.payments, 'awaiting_confirmation'),
-      ),
-    [sumPayments],
+      );
+    },
+    [],
   );
 
   const startPayment = useCallback(
@@ -205,16 +218,26 @@ export const SettlementPage: React.FC = () => {
       return;
     }
 
-    if (reportingId === settlement.id) return;
-    setReportingId(settlement.id);
+    if (submittingPayment) return;
+    setSubmittingPayment(true);
     try {
-      await apiClient.reportPayment(selectedGroupId!, {
-        settlementId: settlement.id,
-        amount,
-        method: paymentMethod,
-        reference: paymentReference.trim() || undefined,
-        notes: paymentNote.trim() || undefined,
-      });
+      if (settlement.isNetted) {
+        await apiClient.reportNettedPayment(selectedGroupId!, {
+          toMemberId: settlement.toMemberId,
+          amount,
+          method: paymentMethod,
+          reference: paymentReference.trim() || undefined,
+          notes: paymentNote.trim() || undefined,
+        });
+      } else {
+        await apiClient.reportPayment(selectedGroupId!, {
+          settlementId: settlement.id,
+          amount,
+          method: paymentMethod,
+          reference: paymentReference.trim() || undefined,
+          notes: paymentNote.trim() || undefined,
+        });
+      }
       showToast({
         variant: 'success',
         title: 'Payment reported',
@@ -229,6 +252,8 @@ export const SettlementPage: React.FC = () => {
           err instanceof Error ? err.message : 'Failed to report payment',
       });
       return;
+    } finally {
+      setSubmittingPayment(false);
     }
     await refreshData();
   };
@@ -378,9 +403,11 @@ export const SettlementPage: React.FC = () => {
                   upiHandle || settlement.toMember?.upiHandle,
                 );
                 const remaining = remainingFor(settlement);
-                const awaitingPayments = (settlement.payments || []).filter(
-                  (payment) => payment.status === 'awaiting_confirmation',
-                );
+                const awaitingPayments = (
+                  settlement.awaitingPayments ??
+                  settlement.payments ??
+                  []
+                ).filter((payment) => payment.status === 'awaiting_confirmation');
 
                 return (
                   <div
@@ -405,16 +432,24 @@ export const SettlementPage: React.FC = () => {
                         <div className="min-w-0">
                           <p className="text-body-md font-medium text-on-surface">
                             {isIOwe ? 'You owe' : 'You’re owed by'}{' '}
-                            {otherParty?.name || 'a group member'}
+                            {otherParty?.name || 'a group member'} —{' '}
+                            <span className="tabular-nums">{formatCurrency(Number(settlement.amount))}</span>
                           </p>
                           <p className="text-body-sm text-on-surface-variant">
-                            {settlement.expense?.title || 'Expense'} ·{' '}
+                            {settlement.expenseTitle || settlement.expense?.title || 'Expense'} ·{' '}
                             {settlement.group?.name || 'Group'}
                           </p>
                           <p className="text-body-sm font-medium text-on-surface mt-1">
                             Remaining {formatCurrency(remaining)} of{' '}
                             {formatCurrency(Number(settlement.amount))}
                           </p>
+                          <NettedBreakdown
+                            breakdown={settlement.breakdown}
+                            grossForwardAmount={settlement.grossForwardAmount}
+                            grossOffsetAmount={settlement.grossOffsetAmount}
+                            fromMemberName={settlement.fromMemberName || settlement.fromMember?.name}
+                            toMemberName={settlement.toMemberName || settlement.toMember?.name}
+                          />
                           {awaitingPayments.length > 0 && (
                             <p className="text-body-sm text-warning mt-1">
                               {formatCurrency(

@@ -156,4 +156,138 @@ describe('settlement payment confirmation', () => {
       restoreMethods();
     }
   });
+
+  it('returns nettedSettlements on GET /settlements and prevents concurrent double netted payment', async () => {
+    const userA = {
+      id: 'user-a',
+      email: 'a@example.com',
+      name: 'Member A',
+      role: 'MEMBER',
+      avatarUrl: null,
+      emailVerified: true,
+      tokenVersion: 0,
+      themePreference: 'LIGHT',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const memberA = { id: 'mem-a', groupId: 'group-1', userId: 'user-a', name: 'Member A', email: 'a@example.com', role: 'MEMBER', status: 'ACTIVE', upiHandle: null };
+    const memberB = { id: 'mem-b', groupId: 'group-1', userId: 'user-b', name: 'Member B', email: 'b@example.com', role: 'MEMBER', status: 'ACTIVE', upiHandle: 'b@upi' };
+
+    const openRows: any[] = [
+      {
+        id: 'set-1',
+        groupId: 'group-1',
+        expenseId: 'exp-1',
+        fromMemberId: 'mem-a',
+        toMemberId: 'mem-b',
+        amount: new Decimal('302.00'),
+        status: 'PENDING',
+        createdAt: new Date('2026-12-20T10:00:00Z'),
+        group: { id: 'group-1', name: 'Weekend Crew' },
+        expense: { id: 'exp-1', title: 'Groceries', amount: new Decimal('302.00'), date: new Date('2026-12-20T10:00:00Z'), deletedAt: null, reversedAt: null },
+        fromMember: memberA,
+        toMember: memberB,
+        payments: [],
+      },
+      {
+        id: 'set-2',
+        groupId: 'group-1',
+        expenseId: 'exp-2',
+        fromMemberId: 'mem-b',
+        toMemberId: 'mem-a',
+        amount: new Decimal('163.00'),
+        status: 'PENDING',
+        createdAt: new Date('2026-12-21T10:00:00Z'),
+        group: { id: 'group-1', name: 'Weekend Crew' },
+        expense: { id: 'exp-2', title: 'Coffee', amount: new Decimal('163.00'), date: new Date('2026-12-21T10:00:00Z'), deletedAt: null, reversedAt: null },
+        fromMember: memberB,
+        toMember: memberA,
+        payments: [],
+      },
+    ];
+
+    const createdPayments: any[] = [];
+
+    replaceMethod(prisma.user, 'findUnique', async ({ where }: any) => {
+      if (where.id === userA.id) return userA;
+      return null;
+    });
+    replaceMethod(prisma.groupMember, 'findMany', async () => [memberA]);
+    replaceMethod(prisma.groupMember, 'findUnique', async ({ where }: any) => {
+      if (where.groupId_userId?.userId === userA.id) return memberA;
+      return null;
+    });
+    replaceMethod(prisma.settlement, 'findMany', async () => openRows);
+    replaceMethod(prisma.payment, 'findUnique', async () => null);
+    replaceMethod(prisma, '$transaction', async (callback: any) => {
+      const tx = {
+        settlement: {
+          findMany: async ({ where }: any) => {
+            if (where?.id?.in) return openRows.filter((r) => where.id.in.includes(r.id));
+            return openRows;
+          },
+          update: async () => ({}),
+        },
+        payment: {
+          create: async ({ data }: any) => {
+            const p = { id: `pay-${createdPayments.length + 1}`, ...data, paidAt: new Date(), member: memberA };
+            createdPayments.push(p);
+            openRows[0].payments.push(p);
+            return p;
+          },
+        },
+        financialTransaction: {
+          findUnique: async () => null,
+          create: async () => ({}),
+        },
+        auditLog: { create: async () => ({}) },
+      };
+      return callback(tx);
+    });
+    replaceMethod(prisma.notification, 'create', async () => ({}));
+    replaceMethod(prisma.activity, 'create', async () => ({}));
+
+    const app = express();
+    app.use(express.json());
+    app.use('/settlements', settlementsRouter);
+    app.use(errorHandler);
+    const server = app.listen(0);
+    await once(server, 'listening');
+
+    try {
+      const address = server.address() as { port: number };
+      const token = jwt.sign({ userId: userA.id, tokenVersion: 0 }, config.jwtSecret);
+
+      const getRes = await fetch(`http://127.0.0.1:${address.port}/settlements?groupId=group-1`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      assert.equal(getRes.status, 200);
+      const getBody = await getRes.json() as any;
+      assert.equal(getBody.nettedSettlements.length, 1);
+      assert.equal(getBody.nettedSettlements[0].amount, 139);
+      assert.equal(getBody.nettedSettlements[0].fromMemberId, 'mem-a');
+      assert.equal(getBody.nettedSettlements[0].toMemberId, 'mem-b');
+
+      // First netted payment succeeds (₹139)
+      const pay1 = await fetch(`http://127.0.0.1:${address.port}/settlements/group-1/report-netted-payment`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toMemberId: 'mem-b', amount: 139, method: 'CASH' }),
+      });
+      assert.equal(pay1.status, 201);
+
+      // Concurrent/second attempt for ₹139 is rejected because payableRemainingPaise is now 0
+      const pay2 = await fetch(`http://127.0.0.1:${address.port}/settlements/group-1/report-netted-payment`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toMemberId: 'mem-b', amount: 139, method: 'CASH' }),
+      });
+      assert.equal(pay2.status, 400);
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      restoreMethods();
+    }
+  });
 });

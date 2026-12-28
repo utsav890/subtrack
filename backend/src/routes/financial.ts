@@ -6,6 +6,7 @@ import { asyncHandler } from '../middleware/index';
 import { ApiError } from '../utils/errors';
 import { fromPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
+import { loadNettedSettlements } from '../services/settlementNetting';
 
 const router = Router();
 
@@ -108,32 +109,9 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   }
 
   const memberIds = memberships.map((membership) => membership.id);
-  const settlementRows = groupIds.length > 0
-    ? await prisma.settlement.findMany({
-      where: {
-        groupId: { in: groupIds },
-        status: { not: 'COMPLETED' },
-        OR: [{ fromMemberId: { in: memberIds } }, { toMemberId: { in: memberIds } }],
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        group: { select: { id: true, name: true } },
-        expense: { select: { id: true, title: true, amount: true, deletedAt: true, reversedAt: true } },
-        fromMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
-        toMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
-        payments: {
-          include: { member: { select: { id: true, name: true } } },
-          orderBy: { paidAt: 'desc' },
-        },
-      },
-    })
+  const pendingSettlements = groupIds.length > 0
+    ? await loadNettedSettlements({ groupIds, memberIds })
     : [];
-
-  const pendingSettlements = settlementRows.filter((settlement) => {
-    if (settlement.status === 'COMPLETED') return false;
-    if (!settlement.expense) return true;
-    return !settlement.expense.deletedAt && !settlement.expense.reversedAt;
-  });
 
   const upcomingDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   const upcomingSubscriptions = groupIds.length > 0

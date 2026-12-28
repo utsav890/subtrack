@@ -7,6 +7,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
+import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { Input, Select } from '../../components/ui/FormControls';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import {
@@ -52,6 +53,7 @@ const statusConfig: Record<SettlementStatus, { label: string; color: string; bg:
 export const AdminSettlementsPage: React.FC = () => {
   const navigate = useNavigate();
   const [settlements, setSettlements] = useState<AdminSettlement[]>([]);
+  const [nettedSettlements, setNettedSettlements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -66,11 +68,12 @@ export const AdminSettlementsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [settlementResp, groupResp] = await Promise.all([
-        apiClient.adminListAllSettlements().catch(() => [] as any[]),
+      const [settlementData, groupResp] = await Promise.all([
+        apiClient.adminListAllSettlementsWithNetted().catch(() => ({ settlements: [], nettedSettlements: [] })),
         apiClient.listGroups().catch(() => [] as any[]),
       ]);
-      const settlementsArray = Array.isArray(settlementResp) ? settlementResp : [];
+      const settlementsArray = Array.isArray(settlementData.settlements) ? settlementData.settlements : [];
+      setNettedSettlements(Array.isArray(settlementData.nettedSettlements) ? settlementData.nettedSettlements : []);
       const mapped: AdminSettlement[] = settlementsArray.map((s) => {
         try {
           const settlement = s || {};
@@ -293,6 +296,64 @@ export const AdminSettlementsPage: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Netted Open Balances */}
+      {nettedSettlements.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <span className="text-title-md font-title text-on-surface">
+                Netted Open Balances ({nettedSettlements.filter((n) => groupFilter === 'all' || n.groupId === groupFilter).length})
+              </span>
+              <span className="text-body-sm text-on-surface-variant">
+                One net obligation per member pair per group
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-gutter-sm">
+              {nettedSettlements
+                .filter((n) => {
+                  if (groupFilter !== 'all' && n.groupId !== groupFilter) return false;
+                  if (!search.trim()) return true;
+                  const q = search.toLowerCase();
+                  return (
+                    (n.fromMemberName || '').toLowerCase().includes(q) ||
+                    (n.toMemberName || '').toLowerCase().includes(q) ||
+                    (n.groupName || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((n) => (
+                  <div
+                    key={n.id}
+                    className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest"
+                  >
+                    <div className="flex items-center justify-between gap-gutter-md">
+                      <div className="min-w-0">
+                        <p className="text-body-md font-medium text-on-surface">
+                          {n.fromMemberName} owes {n.toMemberName}
+                        </p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          {n.groupName} · {n.expenseTitle}
+                        </p>
+                      </div>
+                      <p className="text-body-lg font-title text-warning money tabular-nums shrink-0">
+                        {formatCurrency(n.amount)}
+                      </p>
+                    </div>
+                    <NettedBreakdown
+                      breakdown={n.breakdown}
+                      grossForwardAmount={n.grossForwardAmount}
+                      grossOffsetAmount={n.grossOffsetAmount}
+                      fromMemberName={n.fromMemberName}
+                      toMemberName={n.toMemberName}
+                    />
+                  </div>
+                ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Settlements table */}
       <Card>

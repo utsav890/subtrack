@@ -10,6 +10,7 @@ import { notifyPaymentReported, notifyPaymentConfirmed, notifyPaymentRejected } 
 import { uploadReceipt } from '../services/files';
 import { fromPaise, toPaise, tryToPaise } from '../utils/currency';
 import { calculateSettlementStatus, sumConfirmedPayments } from '../services/financialEngine';
+import { allocateNettedPayment, loadNettedSettlements } from '../services/settlementNetting';
 import { recordPaymentConfirmedLedger, recordPaymentReportedLedger, recordTransaction } from '../services/ledger';
 import { logAudit } from '../services/audit';
 
@@ -121,6 +122,12 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
     return !settlement.expense.deletedAt && !settlement.expense.reversedAt;
   });
 
+  const targetGroupIds = groupId ? [String(groupId)] : userGroupIds;
+  const nettedSettlements =
+    !status || String(status).toUpperCase() !== 'COMPLETED'
+      ? await loadNettedSettlements({ groupIds: targetGroupIds, memberIds: userMemberIds })
+      : [];
+
   res.json({
     settlements: visible.map((settlement) => {
       const calculation = statusFor(settlement, settlement.payments);
@@ -134,8 +141,85 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
         ),
       };
     }),
+    nettedSettlements,
   });
 }));
+
+const reportNettedPaymentSchema = z.object({
+  body: z.object({
+    toMemberId: z.string(),
+    amount: z.union([
+      z.number().positive().refine((value) => Number.isInteger(Math.round(value * 100) * 1) && tryToPaise(value) !== null, 'Amount must have at most two decimal places'),
+      z.string().regex(/^\d+(\.\d{1,2})?$/),
+    ]),
+    method: z.enum(['UPI', 'CASH', 'BANK_TRANSFER']).default('UPI'),
+    reference: z.string().max(200).optional(),
+    notes: z.string().max(500).optional(),
+    idempotencyKey: z.string().max(200).optional(),
+    screenshot: z.any().optional(),
+  }),
+  params: z.object({ groupId: z.string() }),
+});
+
+router.post(
+  '/:groupId/report-netted-payment',
+  authenticate,
+  requireGroupMember('groupId'),
+  upload.single('screenshot'),
+  validate(reportNettedPaymentSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { toMemberId, amount, method, reference, notes } = req.body;
+    const screenshotFile = req.file;
+    const idempotencyKey =
+      String(req.header('Idempotency-Key') || req.body.idempotencyKey || '').trim() || null;
+    const amountPaise = paymentAmountPaise(amount);
+    const fromMemberId = req.user!.groupMember!.id;
+
+    let screenshotUrl: string | undefined;
+    if (screenshotFile) {
+      const result = await uploadReceipt(req.user!.id, screenshotFile);
+      screenshotUrl = result.publicUrl;
+    }
+
+    const result = await allocateNettedPayment({
+      groupId: req.params.groupId,
+      fromMemberId,
+      toMemberId,
+      amountPaise,
+      method,
+      reference,
+      notes,
+      screenshotUrl,
+      idempotencyKey,
+      actorId: req.user!.id,
+      actorName: req.user!.name,
+    });
+
+    if (!result.idempotent && result.toMember?.userId) {
+      await notifyPaymentReported(
+        result.toMember.userId,
+        result.fromMember?.name || req.user!.name,
+        amountPaise / 100,
+        'Netted group balance',
+        result.payments[0]?.id,
+      );
+      await logActivity({
+        actorId: req.user!.id,
+        actorName: req.user!.name,
+        action: 'reported netted payment',
+        target: `${(amountPaise / 100).toFixed(2)} to ${result.toMember.name}`,
+        category: 'SETTLEMENT',
+        groupId: req.params.groupId,
+      });
+    }
+
+    res.status(result.idempotent ? 200 : 201).json({
+      payment: result.payments[0],
+      payments: result.payments,
+      idempotent: result.idempotent,
+    });
+  }),
+);
 
 router.get('/:settlementId', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const settlement = await prisma.settlement.findUniqueOrThrow({

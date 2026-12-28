@@ -400,3 +400,229 @@ export function calculateOutstandingAmount(balances: MemberBalancePaise[]): numb
     .filter((member) => member.netBalancePaise < 0)
     .reduce((sum, member) => sum + Math.abs(member.netBalancePaise), 0);
 }
+
+export interface NettingMemberRef {
+  id: string;
+  userId?: string;
+  name: string;
+  email?: string;
+  upiHandle?: string | null;
+}
+
+export interface NettingPaymentRef {
+  id: string;
+  settlementId: string;
+  memberId: string;
+  amountPaise: number;
+  method: string;
+  status: string;
+  reference?: string | null;
+  screenshotUrl?: string | null;
+  notes?: string | null;
+  paidAt: Date | string;
+  member?: { id: string; name: string } | null;
+}
+
+export interface RawSettlementForNetting {
+  id: string;
+  groupId: string;
+  groupName?: string;
+  expenseId?: string | null;
+  expenseTitle?: string | null;
+  expenseDate?: Date | string | null;
+  expenseDeletedOrReversed?: boolean;
+  fromMemberId: string;
+  toMemberId: string;
+  fromMember?: NettingMemberRef;
+  toMember?: NettingMemberRef;
+  amountPaise: number;
+  confirmedPaise: number;
+  pendingPaise: number;
+  status: string;
+  createdAt: Date | string;
+  payments?: NettingPaymentRef[];
+}
+
+export interface NettedBreakdownItem {
+  settlementId: string;
+  expenseId: string | null;
+  expenseTitle: string;
+  direction: 'FORWARD' | 'OFFSET';
+  fromMemberId: string;
+  fromMemberName: string;
+  toMemberId: string;
+  toMemberName: string;
+  originalAmountPaise: number;
+  confirmedAmountPaise: number;
+  remainingAmountPaise: number;
+  pendingAmountPaise: number;
+  date: Date | string;
+}
+
+export interface NettedPairSettlement {
+  id: string;
+  groupId: string;
+  groupName: string;
+  fromMemberId: string;
+  toMemberId: string;
+  fromMemberName: string;
+  toMemberName: string;
+  fromMember?: NettingMemberRef;
+  toMember?: NettingMemberRef;
+  netAmountPaise: number;
+  grossForwardPaise: number;
+  grossOffsetPaise: number;
+  pendingAmountPaise: number;
+  payableRemainingPaise: number;
+  status: SettlementStatusValue;
+  primarySettlementId: string;
+  settlementIds: string[];
+  awaitingPayments: NettingPaymentRef[];
+  breakdown: NettedBreakdownItem[];
+  createdAt: Date | string;
+}
+
+/**
+ * Net mutual outstanding settlements per (groupId, unordered member pair)
+ * using exact integer paise arithmetic.
+ *
+ * - Never offsets across different groups.
+ * - Excludes COMPLETED settlements and deleted/reversed expenses.
+ * - Considers confirmed payments when computing remaining obligations.
+ * - Does not count AWAITING_CONFIRMATION payments as settled, but tracks them
+ *   separately so double-payment is prevented.
+ */
+export function calculateNettedPairSettlements(
+  items: RawSettlementForNetting[],
+): NettedPairSettlement[] {
+  const pairBuckets = new Map<string, RawSettlementForNetting[]>();
+
+  for (const item of items) {
+    if (item.status === 'COMPLETED') continue;
+    if (item.expenseDeletedOrReversed) continue;
+    if (item.fromMemberId === item.toMemberId) continue;
+    assertPaise(item.amountPaise, 'Settlement amount');
+    assertPaise(item.confirmedPaise, 'Confirmed amount');
+    assertPaise(item.pendingPaise, 'Pending amount');
+
+    const remaining = Math.max(0, item.amountPaise - item.confirmedPaise);
+    if (remaining === 0) continue;
+
+    const [a, b] =
+      item.fromMemberId < item.toMemberId
+        ? [item.fromMemberId, item.toMemberId]
+        : [item.toMemberId, item.fromMemberId];
+    const key = `${item.groupId}::${a}::${b}`;
+    const list = pairBuckets.get(key) ?? [];
+    list.push(item);
+    pairBuckets.set(key, list);
+  }
+
+  const results: NettedPairSettlement[] = [];
+
+  for (const [, bucket] of pairBuckets.entries()) {
+    const first = bucket[0];
+    const memberA =
+      first.fromMemberId < first.toMemberId ? first.fromMemberId : first.toMemberId;
+    const memberB =
+      first.fromMemberId < first.toMemberId ? first.toMemberId : first.fromMemberId;
+
+    let amountAtoB = 0;
+    let amountBtoA = 0;
+    const memberRefs = new Map<string, NettingMemberRef>();
+
+    for (const s of bucket) {
+      if (s.fromMember) memberRefs.set(s.fromMemberId, s.fromMember);
+      if (s.toMember) memberRefs.set(s.toMemberId, s.toMember);
+      const rem = Math.max(0, s.amountPaise - s.confirmedPaise);
+      if (s.fromMemberId === memberA && s.toMemberId === memberB) {
+        amountAtoB += rem;
+      } else {
+        amountBtoA += rem;
+      }
+    }
+
+    const netBalance = amountAtoB - amountBtoA;
+    if (netBalance === 0) {
+      continue;
+    }
+
+    const fromId = netBalance > 0 ? memberA : memberB;
+    const toId = netBalance > 0 ? memberB : memberA;
+    const netAmountPaise = Math.abs(netBalance);
+    const grossForwardPaise = netBalance > 0 ? amountAtoB : amountBtoA;
+    const grossOffsetPaise = netBalance > 0 ? amountBtoA : amountAtoB;
+
+    const forwardRows = bucket
+      .filter((s) => s.fromMemberId === fromId && s.toMemberId === toId)
+      .sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime());
+
+    const pendingAmountPaise = forwardRows.reduce((sum, s) => sum + s.pendingPaise, 0);
+    const payableRemainingPaise = Math.max(0, netAmountPaise - pendingAmountPaise);
+
+    const awaitingPayments: NettingPaymentRef[] = [];
+    for (const s of bucket) {
+      for (const p of s.payments || []) {
+        if (p.status === 'AWAITING_CONFIRMATION') {
+          awaitingPayments.push(p);
+        }
+      }
+    }
+    awaitingPayments.sort((x, y) => new Date(y.paidAt).getTime() - new Date(x.paidAt).getTime());
+
+    const hasConfirmed = bucket.some((s) => s.confirmedPaise > 0);
+    const status: SettlementStatusValue = hasConfirmed ? 'PARTIAL' : 'PENDING';
+
+    const breakdown: NettedBreakdownItem[] = bucket
+      .slice()
+      .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())
+      .map((s) => ({
+        settlementId: s.id,
+        expenseId: s.expenseId ?? null,
+        expenseTitle: s.expenseTitle || 'Group expense',
+        direction: s.fromMemberId === fromId ? 'FORWARD' : 'OFFSET',
+        fromMemberId: s.fromMemberId,
+        fromMemberName: s.fromMember?.name || memberRefs.get(s.fromMemberId)?.name || 'Member',
+        toMemberId: s.toMemberId,
+        toMemberName: s.toMember?.name || memberRefs.get(s.toMemberId)?.name || 'Member',
+        originalAmountPaise: s.amountPaise,
+        confirmedAmountPaise: s.confirmedPaise,
+        remainingAmountPaise: Math.max(0, s.amountPaise - s.confirmedPaise),
+        pendingAmountPaise: s.pendingPaise,
+        date: s.expenseDate || s.createdAt,
+      }));
+
+    const latestCreatedAt = bucket.reduce(
+      (latest, s) => (new Date(s.createdAt).getTime() > new Date(latest).getTime() ? s.createdAt : latest),
+      bucket[0].createdAt,
+    );
+
+    const fromRef = memberRefs.get(fromId);
+    const toRef = memberRefs.get(toId);
+
+    results.push({
+      id: `net:${first.groupId}:${fromId}:${toId}`,
+      groupId: first.groupId,
+      groupName: first.groupName || '',
+      fromMemberId: fromId,
+      toMemberId: toId,
+      fromMemberName: fromRef?.name || 'Member',
+      toMemberName: toRef?.name || 'Member',
+      fromMember: fromRef,
+      toMember: toRef,
+      netAmountPaise,
+      grossForwardPaise,
+      grossOffsetPaise,
+      pendingAmountPaise,
+      payableRemainingPaise,
+      status,
+      primarySettlementId: forwardRows[0]?.id || bucket[0].id,
+      settlementIds: forwardRows.map((s) => s.id),
+      awaitingPayments,
+      breakdown,
+      createdAt: latestCreatedAt,
+    });
+  }
+
+  return results.sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime());
+}

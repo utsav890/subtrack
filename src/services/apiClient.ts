@@ -135,11 +135,17 @@ function normalizeSettlement(settlement: ApiSettlementResponse): NormalizedSettl
     expense: settlement.expense
       ? { ...settlement.expense, amount: settlement.expense.amount === undefined ? undefined : Number(settlement.expense.amount) }
       : settlement.expense,
-    payments: settlement.payments?.map((payment) => ({
+    payments: (settlement.payments ?? (settlement as any).awaitingPayments)?.map((payment: any) => ({
       ...payment,
       amount: Number(payment.amount),
-      method: payment.method.toLowerCase() as PaymentMethod,
-      status: payment.status.toLowerCase() as SettlementPayment['status'],
+      method: String(payment.method || 'upi').toLowerCase() as PaymentMethod,
+      status: String(payment.status || 'awaiting_confirmation').toLowerCase() as SettlementPayment['status'],
+    })),
+    awaitingPayments: (settlement as any).awaitingPayments?.map((payment: any) => ({
+      ...payment,
+      amount: Number(payment.amount),
+      method: String(payment.method || 'upi').toLowerCase() as PaymentMethod,
+      status: String(payment.status || 'awaiting_confirmation').toLowerCase() as SettlementPayment['status'],
     })),
     ...(fromMemberName ? { fromMemberName } : {}),
     ...(toMemberName ? { toMemberName } : {}),
@@ -388,9 +394,11 @@ const realApiClient = {
       balances: Array<{ memberId: string; netBalance: number }>;
       currentMember: { id: string } | null;
       recentExpenses: Expense[];
+      nettedSettlements?: ApiSettlementResponse[];
     }>(`/groups/${groupId}`);
     return {
       ...result,
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
       recentExpenses: (result.recentExpenses ?? []).map((expense: any) =>
         normalizeExpense({
           ...expense,
@@ -513,6 +521,35 @@ const realApiClient = {
   async listGroupSettlements(groupId: string) {
     const settlements = await fetchApiList<ApiSettlementResponse>(`/settlements?groupId=${groupId}`, 'settlements');
     return settlements.map(normalizeSettlement);
+  },
+
+  async listGroupSettlementsWithNetted(groupId: string) {
+    const result = await fetchApi<{
+      settlements?: ApiSettlementResponse[];
+      nettedSettlements?: ApiSettlementResponse[];
+    }>(`/settlements?groupId=${groupId}`);
+    return {
+      settlements: (result.settlements ?? []).map(normalizeSettlement),
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
+    };
+  },
+
+  async reportNettedPayment(
+    groupId: string,
+    data: { toMemberId: string; amount: number; method: PaymentMethod; reference?: string; notes?: string; screenshot?: File },
+  ) {
+    const formData = new FormData();
+    formData.append('toMemberId', data.toMemberId);
+    formData.append('amount', data.amount.toString());
+    formData.append('method', data.method.toUpperCase());
+    if (data.reference) formData.append('reference', data.reference);
+    if (data.notes) formData.append('notes', data.notes);
+    if (data.screenshot) formData.append('screenshot', data.screenshot);
+
+    return fetchApi(`/settlements/${groupId}/report-netted-payment`, {
+      method: 'POST',
+      body: formData,
+    });
   },
 
   async listMemberSettlements(memberId: string) {
@@ -756,6 +793,17 @@ const realApiClient = {
 
   async adminListAllSettlements() {
     return fetchApiList<Settlement>('/admin/settlements', 'settlements');
+  },
+
+  async adminListAllSettlementsWithNetted() {
+    const result = await fetchApi<{
+      settlements?: ApiSettlementResponse[];
+      nettedSettlements?: ApiSettlementResponse[];
+    }>('/admin/settlements');
+    return {
+      settlements: (result.settlements ?? []).map(normalizeSettlement),
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
+    };
   },
 
   async adminDeleteSettlement(settlementId: string) {

@@ -8,6 +8,7 @@ import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
 import { calculateMemberBalance, getGroupBalanceSummary } from '../services/balance';
+import { loadNettedSettlements } from '../services/settlementNetting';
 
 const router = Router();
 
@@ -125,6 +126,8 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
     console.error(`Recent expenses failed for group ${group.id}:`, error);
   }
 
+  const nettedSettlements = await loadNettedSettlements({ groupIds: [group.id] }).catch(() => []);
+
   res.json({
     group: {
       ...group,
@@ -135,6 +138,7 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
     balances: balances.memberBalances,
     pairwiseBalances: balances.pairwiseBalances,
     smartTransfers: balances.smartTransfers,
+    nettedSettlements,
     totalExpenses: balances.totalExpenses,
     totalOutstanding: balances.totalOutstanding,
     recentExpenses,

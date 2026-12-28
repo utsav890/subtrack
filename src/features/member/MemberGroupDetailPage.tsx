@@ -8,6 +8,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
@@ -25,6 +26,7 @@ interface GroupData {
   members: any[];
   expenses: any[];
   settlements: any[];
+  nettedSettlements?: any[];
   memberCount: number;
   totalExpenses: number;
   myBalance: number;
@@ -69,6 +71,7 @@ export const MemberGroupDetailPage: React.FC = () => {
             members,
             expenses,
             settlements,
+            nettedSettlements: groupData.nettedSettlements || [],
             memberCount,
             totalExpenses,
             myBalance,
@@ -144,7 +147,7 @@ export const MemberGroupDetailPage: React.FC = () => {
     );
   }
 
-  const { group, members, expenses, settlements, memberCount, totalExpenses, myBalance, recentExpenses, currentMember } = data;
+  const { group, members, expenses, settlements, nettedSettlements = [], memberCount, totalExpenses, myBalance, recentExpenses, currentMember } = data;
   const isAdmin = String(currentMember?.role).toUpperCase() === 'ADMIN';
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
@@ -155,7 +158,9 @@ export const MemberGroupDetailPage: React.FC = () => {
   ];
 
   const renderOverview = () => {
-    const pendingSettlements = settlements.filter((s: any) => s.status !== 'completed');
+    const pendingSettlements = nettedSettlements.length > 0
+      ? nettedSettlements
+      : settlements.filter((s: any) => s.status !== 'completed');
     const pendingSettlementsJSX = pendingSettlements.length > 0 ? (
       <Card>
         <CardHeader>
@@ -171,22 +176,32 @@ export const MemberGroupDetailPage: React.FC = () => {
             {pendingSettlements.slice(0, 3).map((settlement: any) => (
               <div
                 key={settlement.id}
-                className="flex items-center justify-between p-gutter-sm bg-surface-container-lowest rounded-lg"
+                className="p-gutter-sm bg-surface-container-lowest rounded-lg"
               >
-                <div className="flex items-center gap-gutter-sm">
-                  <div className="w-2 h-2 rounded-full bg-warning" />
-                  <div>
-                    <p className="text-body-md font-medium text-on-surface">
-                      {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'}
-                    </p>
-                    <p className="text-body-sm text-on-surface-variant">
-                      {settlement.expenseTitle || 'Expense'} • {formatCurrency(settlement.amount)}
-                    </p>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-gutter-sm min-w-0">
+                    <div className="w-2 h-2 rounded-full bg-warning shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-body-md font-medium text-on-surface">
+                        {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
+                        <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
+                      </p>
+                      <p className="text-body-sm text-on-surface-variant truncate">
+                        {settlement.expenseTitle || 'Expense'}
+                      </p>
+                    </div>
                   </div>
+                  <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
+                    Settle
+                  </Button>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
-                  Settle
-                </Button>
+                <NettedBreakdown
+                  breakdown={settlement.breakdown}
+                  grossForwardAmount={settlement.grossForwardAmount}
+                  grossOffsetAmount={settlement.grossOffsetAmount}
+                  fromMemberName={settlement.fromMemberName}
+                  toMemberName={settlement.toMemberName}
+                />
               </div>
             ))}
           </div>
@@ -445,7 +460,9 @@ export const MemberGroupDetailPage: React.FC = () => {
   );
 
   const renderSettlements = () => {
-    const pendingSettlements = settlements.filter((s: any) => s.status !== 'completed');
+    const pendingSettlements = nettedSettlements.length > 0
+      ? nettedSettlements
+      : settlements.filter((s: any) => s.status !== 'completed');
     const completedSettlements = settlements.filter((s: any) => s.status === 'completed');
 
     if (pendingSettlements.length > 0) {
@@ -454,36 +471,45 @@ export const MemberGroupDetailPage: React.FC = () => {
           <span className="text-title-md font-title text-on-surface">Settlements</span>
           <Card>
             <CardHeader>
-              <span className="text-label-lg font-label text-on-surface-variant">Pending</span>
+              <span className="text-label-lg font-label text-on-surface-variant">Pending (Netted)</span>
             </CardHeader>
             <CardContent>
               <div className="space-y-gutter-sm">
                 {pendingSettlements.map((settlement: any) => (
                   <div
                     key={settlement.id}
-                    className="flex items-center justify-between p-gutter-md bg-surface-container-lowest rounded-lg"
+                    className="p-gutter-md bg-surface-container-lowest rounded-lg"
                   >
-                    <div className="flex items-center gap-gutter-md min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-warning-container flex items-center justify-center shrink-0">
-                        <CreditCard className="h-5 w-5 text-on-warning-container" />
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-gutter-md min-w-0">
+                        <div className="w-10 h-10 rounded-lg bg-warning-container flex items-center justify-center shrink-0">
+                          <CreditCard className="h-5 w-5 text-on-warning-container" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-body-md font-medium text-on-surface">
+                            {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'}
+                          </p>
+                          <p className="text-body-sm text-on-surface-variant truncate">
+                            {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.createdAt)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-body-md font-medium text-on-surface">
-                          {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'}
+                      <div className="text-right shrink-0 ml-gutter-md">
+                        <p className="text-body-lg font-title text-on-surface money tabular-nums text-warning">
+                          {formatCurrency(settlement.amount)}
                         </p>
-                        <p className="text-body-sm text-on-surface-variant truncate">
-                          {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.createdAt)}
-                        </p>
+                        <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
+                          Record Payment
+                        </Button>
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-gutter-md">
-                      <p className="text-body-lg font-title text-on-surface money tabular-nums text-warning">
-                        {formatCurrency(settlement.amount)}
-                      </p>
-                      <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
-                        Record Payment
-                      </Button>
-                    </div>
+                    <NettedBreakdown
+                      breakdown={settlement.breakdown}
+                      grossForwardAmount={settlement.grossForwardAmount}
+                      grossOffsetAmount={settlement.grossOffsetAmount}
+                      fromMemberName={settlement.fromMemberName}
+                      toMemberName={settlement.toMemberName}
+                    />
                   </div>
                 ))}
               </div>

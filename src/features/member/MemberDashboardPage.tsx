@@ -13,6 +13,7 @@ import { Plus, LogOut, UsersRound } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 import { StateBanner } from '../../components/ui/StateBanner';
+import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 
 interface DashboardData {
   totalOwed: number;
@@ -252,30 +253,42 @@ export const MemberDashboardPage: React.FC = () => {
               {data.pendingSettlements.slice(0, 3).map((settlement) => (
                 <div
                   key={settlement.id}
-                  className="flex items-center justify-between p-gutter-sm bg-surface-container-lowest rounded-lg"
+                  className="p-gutter-sm bg-surface-container-lowest rounded-lg"
                 >
-                  <div className="flex items-center gap-gutter-sm">
-                    <div className="w-2 h-2 rounded-full bg-warning" />
-                    <div>
-                      <p className="text-body-md font-medium text-on-surface">
-                        {settlement.fromMemberName && settlement.toMemberName ? (
-                          <>
-                            {settlement.fromMemberName === user?.name ? 'You' : settlement.fromMemberName}{' '}
-                            {settlement.fromMemberName === user?.name ? 'owe' : 'owes'}{' '}
-                            {settlement.toMemberName === user?.name ? 'you' : settlement.toMemberName}
-                          </>
-                        ) : (
-                          'Settlement pending'
-                        )}
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant">
-                        {settlement.expenseTitle || 'Group settlement'} • {formatCurrency(settlement.amount)}
-                      </p>
+                  <div className="flex items-center justify-between gap-gutter-sm">
+                    <div className="flex items-center gap-gutter-sm min-w-0">
+                      <div className="w-2 h-2 rounded-full bg-warning shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-body-md font-medium text-on-surface">
+                          {settlement.fromMemberName && settlement.toMemberName ? (
+                            <>
+                              {settlement.fromMemberName === user?.name ? 'You' : settlement.fromMemberName}{' '}
+                              {settlement.fromMemberName === user?.name ? 'owe' : 'owes'}{' '}
+                              {settlement.toMemberName === user?.name ? 'you' : settlement.toMemberName}
+                              {' — '}
+                              <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
+                            </>
+                          ) : (
+                            'Settlement pending'
+                          )}
+                        </p>
+                        <p className="text-body-sm text-on-surface-variant truncate">
+                          {settlement.groupName ? `${settlement.groupName} · ` : ''}
+                          {settlement.expenseTitle || 'Group settlement'}
+                        </p>
+                      </div>
                     </div>
+                    <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
+                      Settle
+                    </Button>
                   </div>
-                  <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
-                    Settle
-                  </Button>
+                  <NettedBreakdown
+                    breakdown={settlement.breakdown}
+                    grossForwardAmount={settlement.grossForwardAmount}
+                    grossOffsetAmount={settlement.grossOffsetAmount}
+                    fromMemberName={settlement.fromMemberName}
+                    toMemberName={settlement.toMemberName}
+                  />
                 </div>
               ))}
             </div>
