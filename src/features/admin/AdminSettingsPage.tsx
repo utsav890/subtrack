@@ -6,7 +6,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input, Select, Toggle } from '../../components/ui/FormControls';
 import { Shield, Bell, Database, Globe, Info } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
-import { APP_VERSION, APP_NAME } from '../../lib/appVersion';
+import { APP_VERSION, APP_BUILD_ID, APP_NAME } from '../../lib/appVersion';
 
 const CURRENCY_CODES = [
   { value: 'INR', label: 'INR - Indian Rupee' },
@@ -384,8 +384,8 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
             <div>
               <p className="text-on-surface-variant">Build</p>
-              <p className="text-on-surface font-medium">
-                {__BUILD_DATE__}
+              <p className="text-on-surface font-medium break-all">
+                {__BUILD_DATE__} · {APP_BUILD_ID.slice(0, 12)}
               </p>
             </div>
             <div>
