@@ -290,4 +290,140 @@ describe('settlement payment confirmation', () => {
       restoreMethods();
     }
   });
+
+  it('marks all opposing netted settlements COMPLETED when the net payment is confirmed', async () => {
+    const userA = { id: 'user-a', email: 'a@example.com', name: 'Member A', role: 'MEMBER', tokenVersion: 0 };
+    const userB = { id: 'user-b', email: 'b@example.com', name: 'Member B', role: 'MEMBER', tokenVersion: 0 };
+    const memA = { id: 'mem-a', groupId: 'group-1', userId: 'user-a', name: 'Member A', email: 'a@example.com', status: 'ACTIVE', upiHandle: null };
+    const memB = { id: 'mem-b', groupId: 'group-1', userId: 'user-b', name: 'Member B', email: 'b@example.com', status: 'ACTIVE', upiHandle: null };
+
+    const s1 = {
+      id: 's1',
+      groupId: 'group-1',
+      expenseId: 'exp-1',
+      fromMemberId: 'mem-a',
+      toMemberId: 'mem-b',
+      amount: new Decimal(302),
+      status: 'PARTIAL',
+      completedAt: null as Date | null,
+      createdAt: new Date('2026-01-01'),
+      group: { id: 'group-1', name: 'Crew' },
+      expense: { id: 'exp-1', title: 'Rent', date: new Date('2026-01-01'), deletedAt: null, reversedAt: null },
+      fromMember: memA,
+      toMember: memB,
+      payments: [] as any[],
+    };
+    const s2 = {
+      id: 's2',
+      groupId: 'group-1',
+      expenseId: 'exp-2',
+      fromMemberId: 'mem-b',
+      toMemberId: 'mem-a',
+      amount: new Decimal(163),
+      status: 'PENDING',
+      completedAt: null as Date | null,
+      createdAt: new Date('2026-01-02'),
+      group: { id: 'group-1', name: 'Crew' },
+      expense: { id: 'exp-2', title: 'Snacks', date: new Date('2026-01-02'), deletedAt: null, reversedAt: null },
+      fromMember: memB,
+      toMember: memA,
+      payments: [] as any[],
+    };
+
+    const payment = {
+      id: 'pay-net-1',
+      settlementId: 's1',
+      memberId: 'mem-a',
+      amount: new Decimal(139),
+      method: 'UPI',
+      status: 'AWAITING_CONFIRMATION',
+      paidAt: new Date(),
+      settlement: s1,
+    };
+    s1.payments = [payment];
+
+    const paidShareUpdates: Array<{ expenseId: string; memberId: string; paid: boolean }> = [];
+
+    replaceMethod(prisma.user, 'findUnique', async ({ where }: { where: { id: string } }) =>
+      where.id === userB.id ? userB : userA);
+    replaceMethod(prisma.groupMember, 'findUnique', async ({ where }: { where: { groupId_userId?: { userId: string } } }) =>
+      where.groupId_userId?.userId === userB.id ? memB : memA);
+    replaceMethod(prisma.payment, 'findUniqueOrThrow', async () => ({
+      ...payment,
+      settlement: s1,
+    }));
+    replaceMethod(prisma, '$transaction', async (op: (tx: Record<string, any>) => Promise<unknown>) =>
+      op({
+        payment: {
+          update: async ({ data }: any) => {
+            Object.assign(payment, data);
+            const { settlement: _s, ...plainPayment } = payment;
+            return plainPayment;
+          },
+          findMany: async ({ where }: any) =>
+            where.settlementId === 's1' && where.status === 'CONFIRMED' && payment.status === 'CONFIRMED'
+              ? [payment]
+              : [],
+        },
+        settlement: {
+          findUnique: async ({ where }: any) => (where.id === 's1' ? s1 : s2),
+          findMany: async () => [s1, s2].filter((s) => s.status !== 'COMPLETED'),
+          update: async ({ where, data }: any) => {
+            const target = where.id === 's1' ? s1 : s2;
+            Object.assign(target, data);
+            return target;
+          },
+        },
+        expenseShare: {
+          updateMany: async ({ where, data }: any) => {
+            paidShareUpdates.push({
+              expenseId: where.expenseId,
+              memberId: where.memberId,
+              paid: data.paid,
+            });
+            return { count: 1 };
+          },
+        },
+        transaction: {
+          findUnique: async () => null,
+          create: async () => ({}),
+        },
+        auditLog: {
+          create: async () => ({}),
+        },
+      }),
+    );
+    replaceMethod(prisma.notification, 'create', async () => ({}));
+    replaceMethod(prisma.activity, 'create', async () => ({}));
+
+    const app = express();
+    app.use(express.json());
+    app.use('/settlements', settlementsRouter);
+    app.use(errorHandler);
+    const server = app.listen(0);
+    await once(server, 'listening');
+
+    try {
+      const address = server.address() as { port: number };
+      const tokenB = jwt.sign({ userId: userB.id, tokenVersion: 0 }, config.jwtSecret);
+
+      const res = await fetch(`http://127.0.0.1:${address.port}/settlements/payments/pay-net-1/confirm`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenB}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(s1.status, 'COMPLETED');
+      assert.equal(s2.status, 'COMPLETED');
+      assert.ok(s1.completedAt instanceof Date);
+      assert.ok(s2.completedAt instanceof Date);
+      assert.ok(paidShareUpdates.some((u) => u.expenseId === 'exp-1' && u.memberId === 'mem-a' && u.paid === true));
+      assert.ok(paidShareUpdates.some((u) => u.expenseId === 'exp-2' && u.memberId === 'mem-b' && u.paid === true));
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+      restoreMethods();
+    }
+  });
 });

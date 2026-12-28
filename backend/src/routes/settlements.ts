@@ -10,7 +10,7 @@ import { notifyPaymentReported, notifyPaymentConfirmed, notifyPaymentRejected } 
 import { uploadReceipt } from '../services/files';
 import { fromPaise, toPaise, tryToPaise } from '../utils/currency';
 import { calculateSettlementStatus, sumConfirmedPayments } from '../services/financialEngine';
-import { allocateNettedPayment, loadNettedSettlements } from '../services/settlementNetting';
+import { allocateNettedPayment, completeNettedPairIfSettled, loadNettedSettlements } from '../services/settlementNetting';
 import { recordPaymentConfirmedLedger, recordPaymentReportedLedger, recordTransaction } from '../services/ledger';
 import { logAudit } from '../services/audit';
 
@@ -131,9 +131,10 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
   res.json({
     settlements: visible.map((settlement) => {
       const calculation = statusFor(settlement, settlement.payments);
+      const isCompleted = settlement.status === 'COMPLETED';
       return {
         ...settlement,
-        remainingAmount: fromPaise(calculation.remainingPaise),
+        remainingAmount: isCompleted ? fromPaise(0) : fromPaise(calculation.remainingPaise),
         pendingAmount: fromPaise(
           settlement.payments
             .filter((payment) => payment.status === 'AWAITING_CONFIRMATION')
@@ -249,14 +250,16 @@ router.get('/:settlementId', authenticate, asyncHandler(async (req: Request, res
     .filter((payment) => payment.status === 'AWAITING_CONFIRMATION')
     .reduce((sum, payment) => sum + toPaise(payment.amount), 0);
 
+  const isCompleted = settlement.status === 'COMPLETED';
+
   res.json({
     settlement: {
       ...settlement,
       totalPaid: fromPaise(totalPaid),
       pendingAmount: fromPaise(pendingAmount),
-      remainingAmount: fromPaise(calculation.remainingPaise),
-      payableRemainingAmount: fromPaise(calculation.payableRemainingPaise),
-      isFullyPaid: calculation.isFullyPaid,
+      remainingAmount: isCompleted ? fromPaise(0) : fromPaise(calculation.remainingPaise),
+      payableRemainingAmount: isCompleted ? fromPaise(0) : fromPaise(calculation.payableRemainingPaise),
+      isFullyPaid: isCompleted || calculation.isFullyPaid,
     },
   });
 }));
@@ -457,6 +460,14 @@ router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymen
         groupId: payment.settlement.groupId,
         after: { settlementStatus: calculation.status, confirmedPaise: sumConfirmedPayments(confirmedPayments, 'CONFIRMED') },
       }, tx);
+
+      await completeNettedPairIfSettled(tx, {
+        groupId: payment.settlement.groupId,
+        memberAId: payment.settlement.fromMemberId,
+        memberBId: payment.settlement.toMemberId,
+        actorId: req.user!.id,
+        actorName: req.user!.name,
+      });
     }
 
     return updatedPayment;

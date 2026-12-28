@@ -372,3 +372,111 @@ export async function allocateNettedPayment(params: {
     { isolationLevel: 'Serializable' },
   );
 }
+
+/**
+ * After a payment is confirmed between two members in a group, check whether
+ * their remaining mutual obligations now net to zero. If so (and no payments
+ * remain awaiting confirmation), mark all open settlements between the pair
+ * as COMPLETED and mark their corresponding expense shares paid.
+ */
+export async function completeNettedPairIfSettled(
+  tx: any,
+  params: {
+    groupId: string;
+    memberAId: string;
+    memberBId: string;
+    actorId: string;
+    actorName: string;
+  },
+): Promise<string[]> {
+  if (typeof tx?.settlement?.findMany !== 'function') return [];
+
+  const { groupId, memberAId, memberBId, actorId, actorName } = params;
+  const openRows = await tx.settlement.findMany({
+    where: {
+      groupId,
+      status: { not: 'COMPLETED' },
+      OR: [
+        { fromMemberId: memberAId, toMemberId: memberBId },
+        { fromMemberId: memberBId, toMemberId: memberAId },
+      ],
+    },
+    include: {
+      expense: { select: { deletedAt: true, reversedAt: true } },
+      payments: true,
+    },
+  });
+
+  const activeRows = (openRows || []).filter(
+    (s: any) => !s.expense?.deletedAt && !s.expense?.reversedAt,
+  );
+  if (activeRows.length === 0) return [];
+
+  let remainingAtoB = 0;
+  let remainingBtoA = 0;
+
+  for (const s of activeRows) {
+    const payments = s.payments || [];
+    if (payments.some((p: any) => p.status === 'AWAITING_CONFIRMATION')) {
+      return [];
+    }
+    const confirmedPaise = payments
+      .filter((p: any) => p.status === 'CONFIRMED')
+      .reduce((sum: number, p: any) => sum + toPaise(p.amount), 0);
+    const remainingPaise = Math.max(0, toPaise(s.amount) - confirmedPaise);
+
+    if (s.fromMemberId === memberAId && s.toMemberId === memberBId) {
+      remainingAtoB += remainingPaise;
+    } else if (s.fromMemberId === memberBId && s.toMemberId === memberAId) {
+      remainingBtoA += remainingPaise;
+    }
+  }
+
+  if (remainingAtoB !== remainingBtoA) {
+    return [];
+  }
+
+  const now = new Date();
+  const completedIds: string[] = [];
+
+  for (const s of activeRows) {
+    await tx.settlement.update({
+      where: { id: s.id },
+      data: {
+        status: 'COMPLETED',
+        completedAt: now,
+      },
+    });
+    if (s.expenseId) {
+      await tx.expenseShare.updateMany({
+        where: {
+          expenseId: s.expenseId,
+          memberId: s.fromMemberId,
+        },
+        data: {
+          paid: true,
+          paidAt: now,
+        },
+      });
+    }
+    completedIds.push(s.id);
+  }
+
+  await logAudit(
+    {
+      actorId,
+      actorName,
+      action: 'completed netted settlements',
+      entityType: 'SETTLEMENT',
+      entityId: completedIds[0],
+      groupId,
+      after: {
+        completedSettlementIds: completedIds,
+        offsetPaise: remainingAtoB,
+      },
+    },
+    tx,
+  );
+
+  return completedIds;
+}
