@@ -9,7 +9,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
-import { Plus, LogOut, UsersRound, Sparkles } from 'lucide-react';
+import { Plus, UsersRound, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -92,7 +92,7 @@ export const MemberDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-gutter-xl">
+    <div className="space-y-gutter-lg">
       <PageHeading
         title="Dashboard"
         subtitle={user ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Track your shared expenses'}
@@ -109,16 +109,6 @@ export const MemberDashboardPage: React.FC = () => {
             <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleQuickAddExpense}>
               Add Expense
             </Button>
-            {isViewingAsMember && (
-              <Button
-                variant="ghost"
-                size="sm"
-                leftIcon={<LogOut className="h-4 w-4" />}
-                onClick={handleReturnToAdmin}
-              >
-                Return to Admin
-              </Button>
-            )}
           </>
         }
       />
