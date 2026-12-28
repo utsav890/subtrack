@@ -103,7 +103,7 @@ test.describe('Phase 6A Manual UPI Payment & Verification', () => {
     await page.getByRole('button', { name: 'Approve', exact: true }).first().click();
     await expect(page.getByText(/Receipt: SUB-/).first()).toBeVisible();
 
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
     await expect(page.getByText('₹195').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign out' }).click();

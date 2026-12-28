@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
@@ -38,18 +38,15 @@ export const MemberGroupDetailPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
+  // Derived from searchParams on every render instead of useState+useEffect,
+  // avoiding a cascading setState-in-effect render on mount and tab changes.
+  const activeTab = useMemo<Tab>(() => {
     const tab = searchParams.get('tab');
     return isTab(tab) ? tab : 'overview';
-  });
+  }, [searchParams]);
   const [data, setData] = useState<GroupData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const tab = searchParams.get('tab');
-    setActiveTab(isTab(tab) ? tab : 'overview');
-  }, [searchParams]);
 
   useEffect(() => {
     if (!groupId) return;

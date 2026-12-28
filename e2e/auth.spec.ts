@@ -30,7 +30,7 @@ test.describe('Phase 3A Authentication, Route Protection & Invitations', () => {
   });
 
   test('unauthenticated users are redirected to /login from protected routes', async ({ page }) => {
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
@@ -52,7 +52,7 @@ test.describe('Phase 3A Authentication, Route Protection & Invitations', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login$/);
 
-    // Seeded admin logs in -> lands on /admin/overview
+    // Seeded admin logs in -> lands on /admin/dashboard
     await page.getByLabel('Email').fill('sacha@subtrack.dev');
     await page.getByLabel('Password').fill('ChangeMe123!');
     await page.getByRole('button', { name: 'Sign in' }).click();

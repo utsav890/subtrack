@@ -121,5 +121,20 @@ export default defineConfig(({ mode }) => {
         '/admin': apiTarget,
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Extract the heavy animation library into its own vendor chunk so the
+          // main entry chunk (on the critical render path) stays smaller and the
+          // animation code can load in parallel. Route chunks that use `motion`
+          // reference this vendor chunk instead of duplicating code.
+          manualChunks: (id) => {
+            if (id.includes('framer-motion') || id.includes('motion-dom') || id.includes('motion-utils')) {
+              return 'vendor-framer-motion';
+            }
+          },
+        },
+      },
+    },
   }
 })

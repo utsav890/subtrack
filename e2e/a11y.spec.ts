@@ -27,17 +27,16 @@ test.describe('Phase 9 Accessibility Audit (axe-core WCAG 2.1 A/AA)', () => {
     await page.getByLabel('Email').fill('sacha@subtrack.dev');
     await page.getByLabel('Password').fill('ChangeMe123!');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/admin\/overview$/);
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
     const adminRoutes = [
-      '/admin/overview',
-      '/admin/members',
+      '/admin/dashboard',
+      '/admin/users',
+      '/admin/groups',
+      '/admin/expenses',
+      '/admin/settlements',
+      '/admin/feedback',
       '/admin/subscriptions',
-      '/admin/billing',
-      '/admin/payments',
-      '/admin/reminders',
-      '/admin/activity',
-      '/admin/reports',
       '/admin/settings',
     ];
 
@@ -61,9 +60,9 @@ test.describe('Phase 9 Accessibility Audit (axe-core WCAG 2.1 A/AA)', () => {
     const memberRoutes = [
       '/member/home',
       '/member/subscriptions',
-      '/member/payments',
-      '/member/notifications',
+      '/member/personal',
       '/member/profile',
+      '/member/feedback',
     ];
 
     for (const route of memberRoutes) {

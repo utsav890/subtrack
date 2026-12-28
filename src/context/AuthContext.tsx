@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   apiClient,
+  abortAllRequests,
   refreshSessionViaCookie,
   tokenStorage,
   type ApiUser,
@@ -35,6 +36,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState<number>(0);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  // Set to true during logout so that any in-flight requests that resolve
+  // after logout cannot restore auth state or trigger UI updates for the
+  // previous session. Reset to false at the start of login/register.
+  const logoutCancelled = useRef<boolean>(false);
 
   const isSuperAdmin = user?.role === 'super_admin';
 
@@ -61,6 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         myGroups = [];
       }
       if (ignore) return;
+      if (logoutCancelled.current) return;
       if (!refreshed) {
         tokenStorage.clear();
         setUser(null);
@@ -92,6 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
+    logoutCancelled.current = false;
     const res = await apiClient.login({ email, password });
     if (res.access_token) tokenStorage.setAccess(res.access_token);
     else tokenStorage.clear();
@@ -106,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = useCallback(
     async (email: string, password: string, displayName: string) => {
+      logoutCancelled.current = false;
       const res = await apiClient.register({
         email,
         password,
@@ -125,6 +133,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const logout = useCallback(async () => {
+    logoutCancelled.current = true;
+    abortAllRequests();
     try {
       await apiClient.logout();
     } catch {

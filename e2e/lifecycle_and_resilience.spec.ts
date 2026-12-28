@@ -25,7 +25,7 @@ test.describe('Phase 9 Lifecycle, Group Switching & Resilience', () => {
       }
     });
 
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
     await expect(page.getByText('Could not load overview')).toBeVisible();
     failOverview = false;
     await page.getByRole('button', { name: 'Retry' }).click();
@@ -41,7 +41,7 @@ test.describe('Phase 9 Lifecycle, Group Switching & Resilience', () => {
       data: { name: 'Gym Buddies' },
     });
 
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
     const groupSelect = page.getByLabel('Active group');
     await expect(groupSelect).toBeVisible();
 

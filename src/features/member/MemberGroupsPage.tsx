@@ -48,7 +48,7 @@ export const MemberGroupsPage: React.FC = () => {
 
   const handleCreateGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGroupName.trim()) return;
+    if (creating || !newGroupName.trim()) return;
     setCreating(true);
     try {
       await apiClient.createGroup({ name: newGroupName.trim(), description: newGroupDesc.trim() });

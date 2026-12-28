@@ -205,6 +205,7 @@ export const SettlementPage: React.FC = () => {
       return;
     }
 
+    if (reportingId === settlement.id) return;
     setReportingId(settlement.id);
     try {
       await apiClient.reportPayment(selectedGroupId!, {
