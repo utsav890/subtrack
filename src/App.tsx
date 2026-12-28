@@ -65,6 +65,9 @@ const MemberProfilePage = lazyWithRetry(() =>
 const PersonalExpensesPage = lazyWithRetry(() =>
   import('./features/member/PersonalExpensesPage').then((m) => ({ default: m.PersonalExpensesPage }))
 );
+const MonthlyWrappedPage = lazyWithRetry(() =>
+  import('./features/wrapped/MonthlyWrappedPage').then((m) => ({ default: m.MonthlyWrappedPage }))
+);
 const SubscriptionsPage = lazyWithRetry(() =>
   import('./features/member/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage }))
 );
@@ -287,6 +290,18 @@ const AppRoutes: React.FC = () => {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+          {/* Protected full-screen Monthly Wrapped */}
+          <Route
+            path="/member/wrapped"
+            element={
+              <ProtectedRoute>
+                <ErrorBoundary>
+                  <MonthlyWrappedPage />
+                </ErrorBoundary>
+              </ProtectedRoute>
+            }
+          />
 
           {/* Protected App routes */}
           <Route

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -21,98 +21,195 @@ const CURRENCY_CODES = [
   { value: 'CNY', label: 'CNY - Chinese Yuan' },
 ];
 
+const ADMIN_SETTINGS_STORAGE_KEY = 'subtrack_admin_settings';
+
+type AdminSettingsState = {
+  appName: string;
+  appDescription: string;
+  defaultCurrency: string;
+  allowRegistration: boolean;
+  requireEmailVerification: boolean;
+  maxGroupsPerUser: number;
+  maxMembersPerGroup: number;
+  enableNotifications: boolean;
+  enableEmailSummaries: boolean;
+  maintenanceMode: boolean;
+  sessionTimeout: number;
+};
+
+const DEFAULT_SETTINGS: AdminSettingsState = {
+  appName: 'SubTrack',
+  appDescription: 'Private group expenses, simply split.',
+  defaultCurrency: 'INR',
+  allowRegistration: true,
+  requireEmailVerification: false,
+  maxGroupsPerUser: 10,
+  maxMembersPerGroup: 20,
+  enableNotifications: true,
+  enableEmailSummaries: false,
+  maintenanceMode: false,
+  sessionTimeout: 30, // days
+};
+
+function loadSavedSettings(): AdminSettingsState {
+  try {
+    const raw = localStorage.getItem(ADMIN_SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<AdminSettingsState>;
+    return { ...DEFAULT_SETTINGS, ...parsed };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
 export const AdminSettingsPage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const [settings, setSettings] = useState({
-    appName: 'SubTrack',
-    appDescription: 'Private group expenses, simply split.',
-    defaultCurrency: 'INR',
-    allowRegistration: true,
-    requireEmailVerification: false,
-    maxGroupsPerUser: 10,
-    maxMembersPerGroup: 20,
-    enableNotifications: true,
-    enableEmailSummaries: false,
-    maintenanceMode: false,
-    sessionTimeout: 30, // days
-  });
-  const [initialSettings, setInitialSettings] = useState(settings);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [initialSettings, setInitialSettings] = useState<AdminSettingsState>(loadSavedSettings);
+  const [settings, setSettings] = useState<AdminSettingsState>(initialSettings);
   const [showMaintenanceConfirm, setShowMaintenanceConfirm] = useState(false);
-  const [unloadListenerAdded, setUnloadListenerAdded] = useState(false);
-
-  const originalSettingsRef = useRef(settings);
 
   // Environment is injected by Vite at build time (production, development, etc.)
   const mode = import.meta.env.MODE;
   const environment = mode.charAt(0).toUpperCase() + mode.slice(1);
 
-  // Dirty state: any difference from initial
-  const isDirty = useMemo(() => {
-    return JSON.stringify(settings) !== JSON.stringify(initialSettings);
-  }, [settings, initialSettings]);
+  const isGeneralDirty = useMemo(
+    () =>
+      settings.appName !== initialSettings.appName ||
+      settings.appDescription !== initialSettings.appDescription ||
+      settings.defaultCurrency !== initialSettings.defaultCurrency ||
+      settings.sessionTimeout !== initialSettings.sessionTimeout,
+    [settings, initialSettings],
+  );
+
+  const isUserManagementDirty = useMemo(
+    () =>
+      settings.allowRegistration !== initialSettings.allowRegistration ||
+      settings.requireEmailVerification !== initialSettings.requireEmailVerification ||
+      settings.maxGroupsPerUser !== initialSettings.maxGroupsPerUser ||
+      settings.maxMembersPerGroup !== initialSettings.maxMembersPerGroup,
+    [settings, initialSettings],
+  );
+
+  const isNotificationsDirty = useMemo(
+    () =>
+      settings.enableNotifications !== initialSettings.enableNotifications ||
+      settings.enableEmailSummaries !== initialSettings.enableEmailSummaries,
+    [settings, initialSettings],
+  );
+
+  // Dirty state: any difference from saved settings
+  const isDirty = useMemo(
+    () => JSON.stringify(settings) !== JSON.stringify(initialSettings),
+    [settings, initialSettings],
+  );
 
   useEffect(() => {
-    setInitialSettings(settings);
-    originalSettingsRef.current = settings;
-  }, [settings]);
-
-  useEffect(() => {
+    if (!isDirty) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
+      e.preventDefault();
+      e.returnValue = '';
     };
-    if (isDirty && !unloadListenerAdded) {
-      window.addEventListener('beforeunload', handleBeforeUnload);
-      setUnloadListenerAdded(true);
-    } else if (!isDirty && unloadListenerAdded) {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      setUnloadListenerAdded(false);
-    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [isDirty, unloadListenerAdded]);
+  }, [isDirty]);
 
-  // Validate session timeout
-  useEffect(() => {
+  const errors = useMemo(() => {
     const newErrors: Record<string, string> = {};
     if (settings.sessionTimeout < 1) {
       newErrors.sessionTimeout = 'Session timeout must be at least 1 day';
     } else if (settings.sessionTimeout > 365) {
       newErrors.sessionTimeout = 'Session timeout cannot exceed 365 days';
     }
-    setErrors(newErrors);
-  }, [settings.sessionTimeout]);
+    if (settings.maxGroupsPerUser < 1 || settings.maxGroupsPerUser > 100) {
+      newErrors.maxGroupsPerUser = 'Max groups must be between 1 and 100';
+    }
+    if (settings.maxMembersPerGroup < 2 || settings.maxMembersPerGroup > 100) {
+      newErrors.maxMembersPerGroup = 'Max members must be between 2 and 100';
+    }
+    return newErrors;
+  }, [settings.sessionTimeout, settings.maxGroupsPerUser, settings.maxMembersPerGroup]);
 
   const handleInputChange = useCallback(
-    (key: string, value: string | number | boolean) => {
+    <K extends keyof AdminSettingsState>(key: K, value: AdminSettingsState[K]) => {
       setSettings((prev) => ({ ...prev, [key]: value }));
-      setErrors((prev) => ({ ...prev, [key]: '' }));
     },
     [],
   );
 
+  const persistSettings = useCallback((next: AdminSettingsState) => {
+    try {
+      localStorage.setItem(ADMIN_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
   const handleSave = useCallback(
-    (section: string) => {
-      // Validate before saving
-      if (section === 'General' && errors.sessionTimeout) {
+    (section: 'All' | 'General' | 'User Management' | 'Notifications') => {
+      if ((section === 'General' || section === 'All') && errors.sessionTimeout) {
         showToast({ variant: 'error', title: 'Please fix session timeout before saving' });
         return;
       }
-      setInitialSettings(settings);
-      showToast({ variant: 'success', title: `${section} settings saved` });
+      if (
+        (section === 'User Management' || section === 'All') &&
+        (errors.maxGroupsPerUser || errors.maxMembersPerGroup)
+      ) {
+        showToast({ variant: 'error', title: 'Please fix user limits before saving' });
+        return;
+      }
+
+      let nextSaved: AdminSettingsState;
+      if (section === 'General') {
+        nextSaved = {
+          ...initialSettings,
+          appName: settings.appName,
+          appDescription: settings.appDescription,
+          defaultCurrency: settings.defaultCurrency,
+          sessionTimeout: settings.sessionTimeout,
+        };
+      } else if (section === 'User Management') {
+        nextSaved = {
+          ...initialSettings,
+          allowRegistration: settings.allowRegistration,
+          requireEmailVerification: settings.requireEmailVerification,
+          maxGroupsPerUser: settings.maxGroupsPerUser,
+          maxMembersPerGroup: settings.maxMembersPerGroup,
+        };
+      } else if (section === 'Notifications') {
+        nextSaved = {
+          ...initialSettings,
+          enableNotifications: settings.enableNotifications,
+          enableEmailSummaries: settings.enableEmailSummaries,
+        };
+      } else {
+        nextSaved = settings;
+      }
+
+      setInitialSettings(nextSaved);
+      persistSettings(nextSaved);
+      showToast({
+        variant: 'success',
+        title: section === 'All' ? 'All settings saved' : `${section} settings saved`,
+      });
     },
-    [settings, errors, showToast],
+    [settings, initialSettings, errors, persistSettings, showToast],
   );
 
   const handleMaintenanceToggle = () => {
     if (settings.maintenanceMode) {
       // Turning off — take effect immediately
-      setSettings((prev) => ({ ...prev, maintenanceMode: false }));
+      setSettings((prev) => {
+        const next = { ...prev, maintenanceMode: false };
+        setInitialSettings((saved) => {
+          const updatedSaved = { ...saved, maintenanceMode: false };
+          persistSettings(updatedSaved);
+          return updatedSaved;
+        });
+        return next;
+      });
       setShowMaintenanceConfirm(false);
       showToast({ variant: 'success', title: 'Maintenance mode disabled' });
     } else {
@@ -122,7 +219,15 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   const confirmMaintenance = () => {
-    setSettings((prev) => ({ ...prev, maintenanceMode: true }));
+    setSettings((prev) => {
+      const next = { ...prev, maintenanceMode: true };
+      setInitialSettings((saved) => {
+        const updatedSaved = { ...saved, maintenanceMode: true };
+        persistSettings(updatedSaved);
+        return updatedSaved;
+      });
+      return next;
+    });
     setShowMaintenanceConfirm(false);
     showToast({ variant: 'warning', title: 'Maintenance mode enabled' });
   };
@@ -186,16 +291,11 @@ export const AdminSettingsPage: React.FC = () => {
                 const v = parseInt(e.target.value, 10);
                 handleInputChange('sessionTimeout', isNaN(v) ? 30 : v);
               }}
-              error={errors.sessionTimeout ? errors.sessionTimeout : undefined}
+              error={errors.sessionTimeout}
             />
-            {errors.sessionTimeout && (
-              <p className="text-xs text-danger" role="alert">
-                {errors.sessionTimeout}
-              </p>
-            )}
           </div>
           <Button
-            disabled={!isDirty}
+            disabled={!isGeneralDirty || Boolean(errors.sessionTimeout)}
             onClick={() => handleSave('General')}
             className="w-full sm:w-auto"
           >
@@ -240,6 +340,7 @@ export const AdminSettingsPage: React.FC = () => {
                 const v = parseInt(e.target.value, 10);
                 handleInputChange('maxGroupsPerUser', isNaN(v) ? 10 : v);
               }}
+              error={errors.maxGroupsPerUser}
             />
             <Input
               label="Max Members Per Group"
@@ -251,10 +352,11 @@ export const AdminSettingsPage: React.FC = () => {
                 const v = parseInt(e.target.value, 10);
                 handleInputChange('maxMembersPerGroup', isNaN(v) ? 20 : v);
               }}
+              error={errors.maxMembersPerGroup}
             />
           </div>
           <Button
-            disabled={!isDirty}
+            disabled={!isUserManagementDirty || Boolean(errors.maxGroupsPerUser || errors.maxMembersPerGroup)}
             onClick={() => handleSave('User Management')}
             className="w-full sm:w-auto"
           >
@@ -289,7 +391,7 @@ export const AdminSettingsPage: React.FC = () => {
             description="Send weekly email summaries of balances and activity"
           />
           <Button
-            disabled={!isDirty}
+            disabled={!isNotificationsDirty}
             onClick={() => handleSave('Notifications')}
             className="w-full sm:w-auto"
           >

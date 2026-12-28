@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from './Button';
+import { Download } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { APP_BUILD_ID, APP_VERSION, type AppVersionInfo } from '../../lib/appVersion';
-import { AnimatePresence, motion } from 'framer-motion';
-import { slideInUp } from '../motion/MotionPrimitives';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
 const WAITING_WORKER_TIMEOUT_MS = 4000;
@@ -213,7 +212,7 @@ export const UpdateNotification: React.FC = () => {
     window.location.reload();
   };
 
-  if (!show) return null;
+  const shouldReduceMotion = useReducedMotion() ?? false;
 
   const versionLabel =
     latestVersion?.version && latestVersion.version !== APP_VERSION
@@ -222,30 +221,158 @@ export const UpdateNotification: React.FC = () => {
 
   return (
     <AnimatePresence>
-      <motion.div
-        initial="hidden"
-        animate="visible"
-        exit="exit"
-        variants={slideInUp}
-        className="fixed left-4 right-4 z-50 flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg"
-        style={{
-          bottom: 'calc(4rem + env(safe-area-inset-bottom) + 1rem)',
-        }}
-        role="status"
-        aria-live="polite"
-      >
-        <div className="flex-1 min-w-0">
-          <p className="text-body-sm font-medium text-on-surface">
-            New version{versionLabel} available
-          </p>
-          <p className="text-body-xs text-on-surface-variant">
-            Refresh to load the latest changes.
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={handleRefresh} disabled={updating}>
-          {updating ? 'Updating…' : 'Refresh'}
-        </Button>
-      </motion.div>
+      {show && (
+        <motion.div
+          key="pwa-update-notification"
+          initial={
+            shouldReduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, y: 36, scale: 0.96 }
+          }
+          animate={
+            shouldReduceMotion
+              ? { opacity: 1 }
+              : { opacity: 1, y: 0, scale: 1 }
+          }
+          exit={
+            shouldReduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, y: 28, scale: 0.97 }
+          }
+          transition={
+            shouldReduceMotion
+              ? { duration: 0.15 }
+              : { type: 'spring', stiffness: 360, damping: 28, mass: 0.9 }
+          }
+          className="fixed left-4 right-4 sm:left-auto sm:right-6 sm:w-full sm:max-w-[420px] z-50 overflow-hidden rounded-2xl border border-[#2A4C3C]/85 bg-[#12261E] px-4 py-3.5 shadow-[0_20px_48px_-12px_rgba(7,20,14,0.65),0_0_28px_-4px_rgba(198,243,82,0.14)]"
+          style={{
+            bottom: 'calc(4rem + env(safe-area-inset-bottom) + 1rem)',
+          }}
+          role="status"
+          aria-live="polite"
+        >
+          {/* Subtle background ambient light movement */}
+          {!shouldReduceMotion && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 -left-10 h-36 w-56 rounded-full bg-[radial-gradient(circle_at_center,rgba(198,243,82,0.16),transparent_68%)] blur-xl"
+              animate={{
+                x: [-12, 24, -12],
+                opacity: [0.45, 0.75, 0.45],
+              }}
+              transition={{
+                duration: 7,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+            />
+          )}
+
+          {/* Soft pulsing border glow */}
+          {!shouldReduceMotion && (
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-2xl border border-[#C6F352]/30"
+              animate={{ opacity: [0.2, 0.55, 0.2] }}
+              transition={{
+                duration: 3.6,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+            />
+          )}
+
+          <div className="relative flex items-center justify-between gap-3.5">
+            {/* Animated icon with glow, rotating lime orbit, and floating motion */}
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2E5744] bg-[#183529]">
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-1 rounded-full bg-[#C6F352]/20 blur-md"
+                animate={
+                  shouldReduceMotion
+                    ? undefined
+                    : { scale: [0.9, 1.18, 0.9], opacity: [0.35, 0.75, 0.35] }
+                }
+                transition={{
+                  duration: 3,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              />
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0.5 rounded-full border border-dashed border-[#C6F352]/45"
+                animate={shouldReduceMotion ? undefined : { rotate: 360 }}
+                transition={{
+                  duration: 10,
+                  repeat: Infinity,
+                  ease: 'linear',
+                }}
+              />
+              <motion.span
+                aria-hidden="true"
+                className="relative flex items-center justify-center text-[#C6F352]"
+                animate={shouldReduceMotion ? undefined : { y: [-1.5, 1.5, -1.5] }}
+                transition={{
+                  duration: 2.6,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              >
+                <Download className="h-4 w-4" strokeWidth={2.25} />
+              </motion.span>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-[13.5px] font-semibold tracking-tight text-[#F4F8F5]">
+                New version{versionLabel} available
+              </p>
+              <p className="text-[12px] leading-snug text-[#9EB5A8]">
+                Refresh to load the latest changes.
+              </p>
+            </div>
+
+            <motion.button
+              type="button"
+              onClick={handleRefresh}
+              disabled={updating}
+              whileHover={shouldReduceMotion || updating ? undefined : { scale: 1.03 }}
+              whileTap={shouldReduceMotion || updating ? undefined : { scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+              className="relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-[#C6F352] px-3.5 py-2 text-[12.5px] font-semibold text-[#0F2119] shadow-[0_4px_14px_rgba(198,243,82,0.28)] transition-colors hover:bg-[#D2F76E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {!shouldReduceMotion && !updating && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 w-10 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent"
+                  animate={{ x: ['-160%', '260%'] }}
+                  transition={{
+                    duration: 2.2,
+                    repeat: Infinity,
+                    repeatDelay: 2.4,
+                    ease: 'easeInOut',
+                  }}
+                />
+              )}
+              <motion.span
+                aria-hidden="true"
+                className="relative flex items-center"
+                animate={
+                  shouldReduceMotion || updating ? undefined : { y: [0, 1.5, 0] }
+                }
+                transition={{
+                  duration: 1.8,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+              >
+                <Download className="h-3.5 w-3.5" strokeWidth={2.4} />
+              </motion.span>
+              <span className="relative">{updating ? 'Updating…' : 'Update'}</span>
+            </motion.button>
+          </div>
+        </motion.div>
+      )}
     </AnimatePresence>
   );
 };

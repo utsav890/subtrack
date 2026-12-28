@@ -9,7 +9,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
-import { Plus, LogOut, UsersRound } from 'lucide-react';
+import { Plus, LogOut, UsersRound, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -98,6 +98,14 @@ export const MemberDashboardPage: React.FC = () => {
         subtitle={user ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Track your shared expenses'}
         actions={
           <>
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Sparkles className="h-4 w-4" />}
+              onClick={() => navigate('/member/wrapped')}
+            >
+              Monthly Wrapped
+            </Button>
             <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleQuickAddExpense}>
               Add Expense
             </Button>
