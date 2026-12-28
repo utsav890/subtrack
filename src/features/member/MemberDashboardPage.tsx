@@ -9,7 +9,8 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
-import { Plus, UsersRound, Sparkles } from 'lucide-react';
+import { Plus, UsersRound, Sparkles, ChevronRight } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -39,6 +40,7 @@ export const MemberDashboardPage: React.FC = () => {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showGroupPicker, setShowGroupPicker] = useState(false);
 
   const isViewingAsMember = role === 'member' && isSuperAdmin;
 
@@ -63,11 +65,15 @@ export const MemberDashboardPage: React.FC = () => {
   }, []);
 
   const handleQuickAddExpense = () => {
-    if (data?.groups.length) {
-      navigate(`/member/groups/${data.groups[0].group.id}/add-expense`);
-    } else {
+    if (!data?.groups.length) {
       navigate('/member/groups');
+      return;
     }
+    if (data.groups.length === 1) {
+      navigate(`/member/groups/${data.groups[0].group.id}/add-expense`);
+      return;
+    }
+    setShowGroupPicker(true);
   };
 
   if (loading) {
@@ -460,6 +466,38 @@ export const MemberDashboardPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      <Modal
+        open={showGroupPicker}
+        onClose={() => setShowGroupPicker(false)}
+        title="Choose a group"
+        description="Select which group to add this expense to."
+        size="sm"
+      >
+        <div className="space-y-2">
+          {(data?.groups || []).map((membership) => (
+            <button
+              key={membership.group.id}
+              type="button"
+              onClick={() => {
+                setShowGroupPicker(false);
+                navigate(`/member/groups/${membership.group.id}/add-expense`);
+              }}
+              className="w-full flex items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-left transition-colors hover:border-primary/40 hover:bg-surface-container cursor-pointer"
+            >
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface truncate">
+                  {membership.group.name}
+                </p>
+                <p className="text-body-xs text-on-surface-variant">
+                  {pluralize(membership.group.memberCount ?? 1, 'member')}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </Modal>
     </div>
   );
 };
