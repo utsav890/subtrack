@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -38,36 +37,20 @@ function appVersionPlugin(info: VersionInfo): Plugin {
   }
 }
 
-function getGitShortSha(): string {
-  try {
-    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim()
-  } catch {
-    return ''
-  }
-}
-
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:3001'
-  const baseVersion = pkg.version || '1.0.0'
   const buildDate =
     env.VITE_BUILD_DATE ||
     process.env.VITE_BUILD_DATE ||
     process.env.BUILD_DATE ||
     new Date().toISOString().slice(0, 10)
-  const commitSha =
-    env.VITE_GIT_SHA ||
-    process.env.VITE_GIT_SHA ||
-    process.env.VERCEL_GIT_COMMIT_SHA ||
-    getGitShortSha()
-  const shortSha = commitSha ? commitSha.slice(0, 7) : ''
   const version =
     env.VITE_APP_VERSION ||
     process.env.VITE_APP_VERSION ||
-    (shortSha ? `${baseVersion}+${shortSha}` : `${baseVersion}+${buildDate.replace(/-/g, '')}`)
+    pkg.version ||
+    '1.0.1'
   // A new build ID is generated for every deployment. Clients poll
   // /version.json and show the update notice when this ID changes.
   const buildId =

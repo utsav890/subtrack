@@ -7,7 +7,7 @@ import {
   type NettedPairSettlement,
   type RawSettlementForNetting,
 } from './financialEngine';
-import { recordPaymentReportedLedger } from './ledger';
+import { recordPaymentReportedLedger, recordTransaction } from './ledger';
 import { logAudit } from './audit';
 
 export interface NettedSettlementDTO {
@@ -460,6 +460,22 @@ export async function completeNettedPairIfSettled(
       });
     }
     completedIds.push(s.id);
+  }
+
+  if (remainingAtoB > 0) {
+    await recordTransaction(tx, {
+      groupId,
+      settlementId: completedIds[0],
+      fromMemberId: memberAId,
+      toMemberId: memberBId,
+      amountPaise: remainingAtoB,
+      type: 'SETTLEMENT',
+      status: 'CONFIRMED',
+      description: 'Mutual netting offset completed',
+      idempotencyKey: `netting-completed:${completedIds.slice().sort().join(',')}`,
+      createdBy: actorId,
+      metadata: { completedSettlementIds: completedIds },
+    });
   }
 
   await logAudit(

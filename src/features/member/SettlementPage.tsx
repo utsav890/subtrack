@@ -265,8 +265,13 @@ export const SettlementPage: React.FC = () => {
     setBusyPaymentId(paymentId);
     try {
       if (decision === 'confirm') {
-        await apiClient.confirmPayment(paymentId);
-        showToast({ variant: 'success', title: 'Payment confirmed' });
+        const res = await apiClient.confirmPayment(paymentId);
+        showToast({
+          variant: 'success',
+          title: res?.settlementCompleted
+            ? 'Payment confirmed — settlement completed!'
+            : 'Payment confirmed',
+        });
       } else {
         await apiClient.rejectPayment(paymentId);
         showToast({ variant: 'success', title: 'Payment rejected' });

@@ -419,8 +419,12 @@ router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymen
       where: { settlementId: payment.settlementId, status: 'CONFIRMED' },
     });
     const settlement = await tx.settlement.findUnique({ where: { id: payment.settlementId } });
+    let completedIds: string[] = [];
+    let settlementCompleted = false;
+
     if (settlement) {
       const calculation = statusFor(settlement, confirmedPayments);
+      settlementCompleted = calculation.status === 'COMPLETED';
       await tx.settlement.update({
         where: { id: payment.settlementId },
         data: {
@@ -461,16 +465,20 @@ router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymen
         after: { settlementStatus: calculation.status, confirmedPaise: sumConfirmedPayments(confirmedPayments, 'CONFIRMED') },
       }, tx);
 
-      await completeNettedPairIfSettled(tx, {
+      const nettedCompleted = await completeNettedPairIfSettled(tx, {
         groupId: payment.settlement.groupId,
         memberAId: payment.settlement.fromMemberId,
         memberBId: payment.settlement.toMemberId,
         actorId: req.user!.id,
         actorName: req.user!.name,
       });
+      completedIds = nettedCompleted;
+      if (nettedCompleted.length > 0) {
+        settlementCompleted = true;
+      }
     }
 
-    return updatedPayment;
+    return { payment: updatedPayment, settlementCompleted, completedSettlementIds: completedIds };
   }, { isolationLevel: 'Serializable' });
 
   await notifyPaymentConfirmed(
@@ -489,7 +497,11 @@ router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymen
     groupId: payment.settlement.groupId,
   });
 
-  res.json({ payment: updated });
+  res.json({
+    payment: updated.payment,
+    settlementCompleted: updated.settlementCompleted,
+    completedSettlementIds: updated.completedSettlementIds,
+  });
 }));
 
 router.post('/payments/:paymentId/reject', authenticate, validate(rejectPaymentSchema), asyncHandler(async (req: Request, res: Response) => {

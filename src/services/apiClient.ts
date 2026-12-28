@@ -575,7 +575,11 @@ const realApiClient = {
     });
   },
 
-  async confirmPayment(paymentId: string) {
+  async confirmPayment(paymentId: string): Promise<{
+    payment: Record<string, unknown>;
+    settlementCompleted?: boolean;
+    completedSettlementIds?: string[];
+  }> {
     return fetchApi(`/settlements/payments/${paymentId}/confirm`, {
       method: 'POST',
       body: JSON.stringify({}),
