@@ -72,69 +72,43 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 aria-label="Member mobile navigation"
                 className="flex flex-row justify-around items-center h-full gap-1 w-full"
               >
-                <NavLink
-                  to="/member/home"
-                  className={({ isActive }) =>
-                    [
-                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                      isActive ? 'text-on-surface' : 'text-on-surface-variant',
-                    ].join(' ')
-                  }
-                >
-                  <>
-                    <Home className="h-5 w-5" aria-hidden="true" />
-                    <span>Home</span>
-                  </>
-                </NavLink>
-                <NavLink
-                  to="/member/groups"
-                  aria-current={groupsContextActive ? 'page' : undefined}
-                  className={({ isActive }) =>
-                    [
-                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                      isActive || groupsContextActive ? 'text-on-surface' : 'text-on-surface-variant',
-                    ].join(' ')
-                  }
-                >
-                  <UsersRound className="h-5 w-5" aria-hidden="true" />
-                  <span>Groups</span>
-                </NavLink>
-                <NavLink
-                  to="/member/activity"
-                  className={({ isActive }) =>
-                    [
-                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                      isActive ? 'text-on-surface' : 'text-on-surface-variant',
-                    ].join(' ')
-                  }
-                >
-                  <History className="h-5 w-5" aria-hidden="true" />
-                  <span>Activity</span>
-                </NavLink>
-                <NavLink
-                  to="/member/profile"
-                  className={({ isActive }) =>
-                    [
-                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                      isActive ? 'text-on-surface' : 'text-on-surface-variant',
-                    ].join(' ')
-                  }
-                >
-                  <UserRound className="h-5 w-5" aria-hidden="true" />
-                  <span>Profile</span>
-                </NavLink>
-                <NavLink
-                  to="/member/feedback"
-                  className={({ isActive }) =>
-                    [
-                      'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-gutter-xs text-label-md font-label transition-colors',
-                      isActive ? 'text-on-surface' : 'text-on-surface-variant',
-                    ].join(' ')
-                  }
-                >
-                  <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                  <span>Feedback</span>
-                </NavLink>
+                {[
+                  { to: '/member/home', label: 'Home', Icon: Home, extraActive: false },
+                  { to: '/member/groups', label: 'Groups', Icon: UsersRound, extraActive: groupsContextActive },
+                  { to: '/member/activity', label: 'Activity', Icon: History, extraActive: false },
+                  { to: '/member/profile', label: 'Profile', Icon: UserRound, extraActive: false },
+                  { to: '/member/feedback', label: 'Feedback', Icon: MessageCircle, extraActive: false },
+                ].map(({ to, label, Icon, extraActive }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    aria-current={extraActive ? 'page' : undefined}
+                    className={({ isActive }) => {
+                      const active = isActive || extraActive;
+                      return [
+                        'flex-1 flex min-h-11 h-full flex-col items-center justify-center gap-0.5 text-label-md font-label transition-colors',
+                        active ? 'text-on-surface font-semibold' : 'text-on-surface-variant',
+                      ].join(' ');
+                    }}
+                  >
+                    {({ isActive }) => {
+                      const active = isActive || extraActive;
+                      return (
+                        <>
+                          <span
+                            className={[
+                              'inline-flex items-center justify-center px-3.5 py-1 rounded-full transition-colors duration-state-change',
+                              active ? 'bg-accent text-on-accent' : 'bg-transparent',
+                            ].join(' ')}
+                          >
+                            <Icon className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <span>{label}</span>
+                        </>
+                      );
+                    }}
+                  </NavLink>
+                ))}
               </nav>
             </motion.div>
           </AnimatePresence>
