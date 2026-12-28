@@ -115,4 +115,15 @@ process.on('SIGTERM', async () => {
   process.exit(0);
 });
 
+// Log unhandled promise rejections and uncaught exceptions without swallowing
+// them (they are still fatal, but we capture context before exiting).
+process.on('unhandledRejection', (reason: unknown) => {
+  console.error('Unhandled rejection:', reason);
+});
+
+process.on('uncaughtException', (error: Error) => {
+  console.error('Uncaught exception:', error);
+  process.exit(1);
+});
+
 start();

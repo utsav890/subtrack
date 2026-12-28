@@ -88,7 +88,7 @@ function setTokenCookie(res: Response, token: string) {
   res.cookie('access_token', token, {
     httpOnly: true,
     secure: config.nodeEnv === 'production',
-    sameSite: 'lax',
+    sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
   });
@@ -98,7 +98,7 @@ function clearTokenCookie(res: Response) {
   res.clearCookie('access_token', {
     httpOnly: true,
     secure: config.nodeEnv === 'production',
-    sameSite: 'lax',
+    sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
     path: '/',
   });
 }
@@ -236,7 +236,7 @@ router.post('/logout', authenticate, async (_req: Request, res: Response) => {
     res_.clearCookie('access_token', {
       httpOnly: true,
       secure: config.nodeEnv === 'production',
-      sameSite: 'lax',
+      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
       path: '/',
     });
     res.json({ success: true });
@@ -291,8 +291,17 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
       },
     });
   } catch (error) {
-    console.error('Refresh error:', error);
-    res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: 'lax', path: '/' });
+    // Expected operational 401s (missing/expired/invalid token) are logged
+    // concisely without a stack trace so they don't spam production error
+    // trackers as red server errors. Unexpected errors still get full traces.
+    if (error instanceof ApiError && error.statusCode === 401) {
+      console.error('Refresh rejected:', error.message);
+    } else if (error instanceof jwt.TokenExpiredError || error instanceof jwt.JsonWebTokenError) {
+      console.error('Refresh rejected:', error.message);
+    } else {
+      console.error('Refresh error:', error);
+    }
+    res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: config.nodeEnv === 'production' ? 'none' : 'lax', path: '/' });
     next(ApiError.unauthorized('Invalid or expired token'));
   }
 });

@@ -942,13 +942,23 @@ export const tokenStorage = {
   clear: () => localStorage.removeItem('access_token'),
 };
 
+let refreshPromise: Promise<{ user: User; groups?: Group[] } | null> | null = null;
+
 export async function refreshSessionViaCookie() {
-  try {
-    const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
-    return { ...result, user: normalizeUser(result.user) };
-  } catch {
-    return null;
-  }
+  // Single-flight deduplication: only one /auth/refresh call in flight at a time.
+  // Concurrent 401s or StrictMode double-effects share the same promise.
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
+      return { ...result, user: normalizeUser(result.user) };
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
 }
 
 export type ApiUser = User;

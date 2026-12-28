@@ -49,18 +49,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let refreshed: { user: ApiUser; groups?: ApiGroup[] } | null = null;
       let myGroups: ApiGroup[] = [];
       try {
-        const refreshPromise = refreshSessionViaCookie();
-        // Start the group list in parallel with the token refresh instead of
-        // awaiting refresh first (serial waterfall). If the access token has
-        // expired, listGroups may 401; retry once after refresh completes.
-        const groupsPromise = apiClient.listGroups().catch(async (err) => {
-          if ((err as { statusCode?: number })?.statusCode === 401) {
-            await refreshPromise.catch(() => null);
-            return apiClient.listGroups();
+        // Refresh the session first. If there is no token or it is invalid,
+        // refreshSessionViaCookie() returns null and we skip all follow-up calls
+        // instead of firing repeated /auth/refresh or /auth/me requests.
+        refreshed = await refreshSessionViaCookie();
+
+        if (refreshed) {
+          // Only fetch groups if the session is valid. If listGroups 401s (token
+          // expired between refresh and this call), retry once after the refresh.
+          try {
+            myGroups = await apiClient.listGroups();
+          } catch (err) {
+            if ((err as { statusCode?: number })?.statusCode === 401) {
+              refreshed = await refreshSessionViaCookie().catch(() => null);
+              if (refreshed) {
+                myGroups = await apiClient.listGroups();
+              } else {
+                myGroups = [];
+              }
+            } else {
+              throw err;
+            }
           }
-          throw err;
-        });
-        [refreshed, myGroups] = await Promise.all([refreshPromise, groupsPromise]);
+        }
       } catch {
         refreshed = null;
         myGroups = [];

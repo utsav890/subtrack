@@ -43,7 +43,14 @@ export class ApiError extends Error {
 }
 
 export function errorHandler(err: Error, _req: any, res: any, _next: any) {
-  console.error('Error:', err);
+  // Expected operational 4xx errors (ApiError) are logged concisely without
+  // stack traces so they don't spam production trackers as red server errors.
+  // Unexpected errors (5xx, non-ApiError) still get full stack traces.
+  if (err instanceof ApiError && err.statusCode >= 400 && err.statusCode < 500) {
+    console.error(`API ${err.statusCode}: ${err.message}`);
+  } else {
+    console.error('Error:', err);
+  }
 
   if (err instanceof ApiError) {
     return res.status(err.statusCode).json({
