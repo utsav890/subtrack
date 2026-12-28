@@ -5,7 +5,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { AppHeader } from './AppHeader';
 import { Sidebar } from './Sidebar';
 import { StateBanner } from '../ui/StateBanner';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { slideInRight } from '../motion/MotionPrimitives';
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {

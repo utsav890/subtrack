@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import { APP_BUILD_ID, APP_VERSION, type AppVersionInfo } from '../../lib/appVersion';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { slideInUp } from '../motion/MotionPrimitives';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PersonalExpensesPage } from './PersonalExpensesPage';
 
-// Mock framer-motion / motion (avoids hook issues in jsdom)
-// Modal.tsx imports from 'motion/react'; Button.tsx imports motion.button from 'motion/react'.
+// Mock framer-motion (avoids hook issues in jsdom)
+// Modal.tsx imports from 'framer-motion'; Button.tsx imports motion.button from 'framer-motion'.
 // vi.mock factories are hoisted; define everything inline.
 vi.mock('framer-motion', () => {
   const MotionComp = ({ children, ...props }: any) => {
