@@ -152,25 +152,25 @@ Render reads `render.yaml` from the repository. Set these variables in the Rende
 - `EMAIL_FROM`: sender verified by Resend; defaults to `onboarding@resend.dev` for testing
 - `NODE_ENV=production`
 
-Set the Resend API key in the Render dashboard, not in source control or Vercel. Email requests use Resend's HTTP API with a 10-second timeout. Password recovery returns a service-unavailable response until `RESEND_API_KEY` is configured and Resend accepts the request. The backend build runs `prisma generate` and `npm run build`. Startup runs `prisma db push` before starting Express.
+Set the Resend API key in the Render dashboard, not in source control or Vercel. Email requests use Resend's HTTP API with a 10-second timeout. Password recovery returns a service-unavailable response until `RESEND_API_KEY` is configured and Resend accepts the request. The backend build runs `prisma generate` and `npm run build`. Startup runs `prisma migrate deploy` before starting Express. Versioned migration files live in `backend/prisma/migrations/`.
 
 ### Supabase PostgreSQL setup
 
 The production Prisma database is Supabase PostgreSQL. `SUPABASE_URL` and the Supabase API keys are still used for file storage; Prisma connects to PostgreSQL using `DATABASE_URL` and `DIRECT_URL`.
 
 1. In Supabase, open the project and choose **Connect**. Copy the **Session pooler** URI (port `5432`) for `DATABASE_URL`. Copy the **Direct connection** URI for `DIRECT_URL` if the machine can reach Supabase over IPv6; otherwise use the Session pooler URI for both variables. Use Session mode, not the transaction pooler (port `6543`), for Prisma schema pushes.
-2. Before switching production from Neon, export/import any existing data you need to keep. `prisma db push` creates or updates tables but does not copy rows from Neon.
+2. Before switching production from Neon, export/import any existing data you need to keep. `prisma migrate deploy` applies committed migrations but does not copy rows from another database.
 3. From PowerShell, push the Prisma schema to Supabase. Replace both values with the connection URIs copied from Supabase; percent-encode reserved characters in the database password.
 
    ```powershell
    Set-Location backend
    $env:DATABASE_URL = "<Supabase Session pooler URI>"
    $env:DIRECT_URL = "<Supabase direct URI, or Session pooler URI if direct is unreachable>"
-   npx prisma db push
+   npx prisma migrate deploy
    npx prisma generate
    ```
 
-4. In Render, open the `subtrack-api` service's **Environment** settings. Set `DATABASE_URL` to the Supabase Session pooler URI and `DIRECT_URL` to the direct URI (or Session pooler fallback). Save, then choose **Manual Deploy → Deploy latest commit**. The configured start command also runs `prisma db push`; check the deploy logs for success.
+4. In Render, open the `subtrack-api` service's **Environment** settings. Set `DATABASE_URL` to the Supabase Session pooler URI and `DIRECT_URL` to the direct URI (or Session pooler fallback). Save, then choose **Manual Deploy → Deploy latest commit**. The configured start command also runs `prisma migrate deploy`; check the deploy logs for success.
 5. In Supabase **SQL Editor**, confirm the Prisma tables exist. If the account already exists in this new database, promote it with:
 
    ```sql

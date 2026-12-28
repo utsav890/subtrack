@@ -338,7 +338,7 @@ The README describes Python setup (venv, pip, alembic, uvicorn, celery) but `ren
 | File | Purpose |
 |------|---------|
 | `vercel.json` | Vercel rewrites (proxy `/auth/*`, `/groups`, `/expenses`, etc. to Render backend) + security headers |
-| `render.yaml` | Render web service (Node runtime, rootDir: backend, build: `npm install && npx prisma generate && npm run build`, start: `npx prisma db push && npm start`) |
+| `render.yaml` | Render web service (Node runtime, rootDir: backend, build: `npm install && npx prisma generate && npm run build`, start: `npx prisma migrate deploy && npm start`) |
 | `docker-compose.yml` | Local PostgreSQL + Redis |
 
 ---
