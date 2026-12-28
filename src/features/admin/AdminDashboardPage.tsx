@@ -207,9 +207,9 @@ export const AdminDashboardPage: React.FC = () => {
           <CardContent className="p-gutter-lg">
             <div className="flex items-center justify-between gap-gutter-md">
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-gutter-sm">
+                <div className="flex items-center gap-gutter-sm">
                   <p className="text-label-sm font-label text-on-surface-variant">Expense Volume</p>
-                  <TrendingUp className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
+                  <TrendingUp className="h-3.5 w-3.5 text-success shrink-0" aria-hidden="true" />
                 </div>
                 <AnimatedCounter
                   value={stats.totalAmount}

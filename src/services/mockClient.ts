@@ -463,13 +463,42 @@ export const mockApiClient = {
   async adminListAllExpenses() {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');
-    return mockService.getAllExpenses(db);
+    const groupsById = new Map(db.groups.map((g) => [g.id, g]));
+    const membersById = new Map(db.groupMembers.map((m) => [m.id, m]));
+    return mockService.getAllExpenses(db).map((e: any) => {
+      const group = groupsById.get(e.groupId);
+      const payer = membersById.get(e.paidBy);
+      return {
+        ...e,
+        group: group ? { id: group.id, name: group.name } : e.group,
+        groupName: group?.name || 'Unknown group',
+        paidBy: payer ? { id: payer.id, name: payer.name } : e.paidBy,
+        paidByName: payer?.name || 'Unknown',
+      };
+    });
   },
 
   async adminListAllSettlements() {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');
-    return mockService.getAllSettlements(db);
+    const groupsById = new Map(db.groups.map((g) => [g.id, g]));
+    const membersById = new Map(db.groupMembers.map((m) => [m.id, m]));
+    return mockService.getAllSettlements(db).map((s: any) => {
+      const group = groupsById.get(s.groupId);
+      const fromMember = membersById.get(s.fromMemberId);
+      const toMember = membersById.get(s.toMemberId);
+      const expense = db.expenses.find((e) => e.id === s.expenseId);
+      return {
+        ...s,
+        group: group ? { id: group.id, name: group.name } : s.group,
+        fromMember: fromMember ? { id: fromMember.id, name: fromMember.name } : s.fromMember,
+        toMember: toMember ? { id: toMember.id, name: toMember.name } : s.toMember,
+        fromMemberName: fromMember?.name,
+        toMemberName: toMember?.name,
+        expenseTitle: expense?.title,
+        expense: expense ? { id: expense.id, title: expense.title, amount: expense.amount } : s.expense,
+      };
+    });
   },
 
   async adminDeleteSettlement(settlementId: string) {
@@ -538,7 +567,20 @@ export const mockApiClient = {
   async adminListGroups() {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');
-    return mockService.getAllGroups(db);
+    const expenses = mockService.getAllExpenses(db);
+    return mockService.getAllGroups(db).map((g: any) => {
+      const memberCount = db.groupMembers.filter(
+        (m) => m.groupId === g.id && m.status === 'active'
+      ).length;
+      const groupExpenses = expenses.filter((e) => e.groupId === g.id);
+      return {
+        ...g,
+        memberCount,
+        expenseCount: groupExpenses.length,
+        totalAmount: groupExpenses.reduce((sum, e) => sum + Number(e.amount ?? 0), 0),
+        expenses: groupExpenses.map((e) => ({ id: e.id, amount: e.amount })),
+      };
+    });
   },
 
   async adminCreateGroup(data: { name: string; description: string; ownerId: string; memberIds?: string[] }) {

@@ -91,7 +91,7 @@ export const AdminGroupsPage: React.FC = () => {
       setNewGroupName('');
       setNewGroupDesc('');
       // Refresh
-      const groupList = await apiClient.listGroups();
+      const groupList = await apiClient.adminListGroups();
       setGroups(groupList);
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to create group' });
@@ -113,7 +113,7 @@ export const AdminGroupsPage: React.FC = () => {
       setDirectAddRole('MEMBER');
       showToast({ variant: 'success', title: 'Member added to group' });
       // Refresh groups to get updated member counts
-      const groupList = await apiClient.listGroups();
+      const groupList = await apiClient.adminListGroups();
       setGroups(groupList);
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to add member' });
@@ -178,23 +178,19 @@ export const AdminGroupsPage: React.FC = () => {
               {filteredGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="flex items-start justify-between gap-gutter-md p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                  className="p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                 >
-                  <div className="flex items-start gap-gutter-md min-w-0 flex-1">
-                    <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                      <FolderOpen className="h-6 w-6 text-on-accent-tint" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-body-md font-medium text-on-surface truncate">{group.name}</p>
-                      <p className="text-body-sm text-on-surface-variant truncate">{group.description || 'No description'}</p>
-                      <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1 mt-1 text-body-xs text-on-surface-variant">
-                        <span className="whitespace-nowrap">{group.memberCount} {pluralize(group.memberCount ?? 0, 'member')}</span>
-                        <span className="whitespace-nowrap">{group.totalExpenses} {pluralize(group.totalExpenses ?? 0, 'expense')}</span>
-                        <span className="whitespace-nowrap">{formatCurrency(group.totalAmount || 0)} total</span>
+                  <div className="flex items-start justify-between gap-gutter-md">
+                    <div className="flex items-start gap-gutter-md min-w-0 flex-1">
+                      <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
+                        <FolderOpen className="h-6 w-6 text-on-accent-tint" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-body-md font-medium text-on-surface truncate">{group.name}</p>
+                        <p className="text-body-sm text-on-surface-variant truncate">{group.description || 'No description'}</p>
                       </div>
                     </div>
-                  </div>
-                  <div className="relative shrink-0">
+                    <div className="relative shrink-0">
                     <button
                       type="button"
                       className="p-gutter-xs rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
@@ -272,6 +268,12 @@ export const AdminGroupsPage: React.FC = () => {
                         </button>
                       </div>
                     )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1 mt-gutter-sm text-body-xs text-on-surface-variant">
+                    <span className="whitespace-nowrap">{group.memberCount} {pluralize(group.memberCount ?? 0, 'member')}</span>
+                    <span className="whitespace-nowrap">{group.totalExpenses} {pluralize(group.totalExpenses ?? 0, 'expense')}</span>
+                    <span className="whitespace-nowrap">{formatCurrency(group.totalAmount || 0)} total</span>
                   </div>
                 </div>
               ))}

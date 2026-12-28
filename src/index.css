@@ -106,6 +106,11 @@
   --text-body-sm-letter: 0px;
   --text-body-sm-weight: 400;
 
+  --text-body-xs: 12px;
+  --text-body-xs-line: 16px;
+  --text-body-xs-letter: 0px;
+  --text-body-xs-weight: 400;
+
   --text-label-lg: 14px;
   --text-label-lg-line: 20px;
   --text-label-lg-letter: 0px;
@@ -120,6 +125,11 @@
   --text-label-sm-line: 14px;
   --text-label-sm-letter: 0.2px;
   --text-label-sm-weight: 500;
+
+  --text-label-xs: 10px;
+  --text-label-xs-line: 14px;
+  --text-label-xs-letter: 0.2px;
+  --text-label-xs-weight: 500;
 
   --text-mono-md: 13px;
   --text-mono-md-line: 18px;
@@ -261,6 +271,13 @@ html[data-theme='dark'] :focus-visible {
     font-weight: var(--text-body-sm-weight);
   }
 
+  .text-body-xs {
+    font-size: var(--text-body-xs);
+    line-height: var(--text-body-xs-line);
+    letter-spacing: var(--text-body-xs-letter);
+    font-weight: var(--text-body-xs-weight);
+  }
+
   .text-label-lg {
     font-size: var(--text-label-lg);
     line-height: var(--text-label-lg-line);
@@ -280,6 +297,13 @@ html[data-theme='dark'] :focus-visible {
     line-height: var(--text-label-sm-line);
     letter-spacing: var(--text-label-sm-letter);
     font-weight: var(--text-label-sm-weight);
+  }
+
+  .text-label-xs {
+    font-size: var(--text-label-xs);
+    line-height: var(--text-label-xs-line);
+    letter-spacing: var(--text-label-xs-letter);
+    font-weight: var(--text-label-xs-weight);
   }
 
   .text-mono-md {

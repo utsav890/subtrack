@@ -5,7 +5,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatCurrency, formatRelativeDate, formatShortDate, pluralize } from '../../utils/format';
+import { formatCurrency, formatShortDate, pluralize } from '../../utils/format';
 import { Search, CreditCard, MoreVertical, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
@@ -223,8 +223,8 @@ export const AdminExpensesPage: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-gutter-sm">
                         <div className="min-w-0">
-                          <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
+                          <p className="text-body-md font-medium text-on-surface break-words">{expense.title}</p>
+                          <p className="text-body-sm text-on-surface-variant break-words">
                             Paid by {expense.paidByName || 'Unknown'} • {expense.groupName || 'Unknown group'}
                           </p>
                         </div>
@@ -275,9 +275,6 @@ export const AdminExpensesPage: React.FC = () => {
                           className="inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint"
                         >
                           {expense.splitMethod === 'equal' ? 'Equal' : 'Custom'}
-                        </span>
-                        <span className="text-body-sm text-on-surface-variant">
-                          {formatRelativeDate(expense.date)}
                         </span>
                         <div className="text-right ml-auto">
                           <p className="text-body-lg font-title text-on-surface money tabular-nums leading-tight">

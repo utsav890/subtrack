@@ -205,8 +205,8 @@ export const AdminFeedbackPage: React.FC = () => {
       {/* Filters */}
       <Card>
         <CardContent className="p-gutter-md">
-          <div className="flex flex-wrap items-end gap-gutter-md">
-            <div className="relative w-full min-w-0 flex-1 sm:w-auto sm:min-w-[240px]">
+          <div className="grid grid-cols-1 items-end gap-gutter-md sm:grid-cols-2 lg:grid-cols-4">
+            <div className="relative min-w-0 sm:col-span-2 lg:col-span-4">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
               <Input
                 placeholder="Search title, description, member..."
@@ -255,6 +255,7 @@ export const AdminFeedbackPage: React.FC = () => {
               size="sm"
               onClick={refreshData}
               leftIcon={<Refresh className="h-4 w-4" />}
+              className="w-full justify-center"
             >
               Refresh
             </Button>
@@ -263,7 +264,7 @@ export const AdminFeedbackPage: React.FC = () => {
       </Card>
 
       {/* Stats summary */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
         <Card>
           <CardContent className="p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Total Feedback</p>
