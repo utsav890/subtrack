@@ -89,9 +89,13 @@ async function start() {
     await prisma.$connect();
     console.log('✓ Database connected');
 
-    // Ensure storage bucket exists
-    await ensureBucketExists();
-    console.log('✓ Storage bucket ready');
+    // Ensure storage bucket exists (non-fatal if Supabase Storage is temporarily unreachable)
+    try {
+      await ensureBucketExists();
+      console.log('✓ Storage bucket ready');
+    } catch (storageErr) {
+      console.warn('⚠ Storage bucket check failed (continuing startup):', storageErr);
+    }
 
     app.listen(config.port, () => {
       console.log(`🚀 Server running on http://localhost:${config.port}`);
