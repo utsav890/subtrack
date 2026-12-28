@@ -718,9 +718,14 @@ router.post(
       throw ApiError.notFound('Group not found');
     }
 
-    const targetUser = await prisma.user.findUnique({
+    let targetUser = await prisma.user.findUnique({
       where: { id: userId },
     });
+    if (!targetUser) {
+      targetUser = await prisma.user.findFirst({
+        where: { email: { equals: userId, mode: 'insensitive' } },
+      });
+    }
     if (!targetUser) {
       throw ApiError.notFound('User not found');
     }
@@ -730,7 +735,7 @@ router.post(
 
     // Check if already a member
     const existing = await prisma.groupMember.findUnique({
-      where: { groupId_userId: { groupId, userId } },
+      where: { groupId_userId: { groupId, userId: targetUser.id } },
     });
     if (existing) {
       if (existing.status === 'ACTIVE') {
@@ -745,7 +750,7 @@ router.post(
       await prisma.groupMember.create({
         data: {
           groupId,
-          userId,
+          userId: targetUser.id,
           name: targetUser.name,
           email: targetUser.email,
           role,

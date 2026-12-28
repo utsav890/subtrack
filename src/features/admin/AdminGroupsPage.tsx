@@ -115,8 +115,12 @@ export const AdminGroupsPage: React.FC = () => {
       // Refresh groups to get updated member counts
       const groupList = await apiClient.adminListGroups();
       setGroups(groupList);
-    } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to add member' });
+    } catch (err: any) {
+      showToast({
+        variant: 'error',
+        title: 'Failed to add member',
+        description: err?.message || 'Please try again.',
+      });
     } finally {
       setDirectAddLoading(false);
     }
