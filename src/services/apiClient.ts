@@ -609,6 +609,15 @@ const realApiClient = {
     return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl: string | null } | null }>(`/users/${userId}/payment-profile`);
   },
 
+  async uploadMyAvatar(file: File) {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    return fetchApi<{ avatarUrl: string }>('/users/me/profile/avatar', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
   async uploadMyQrCode(file: File) {
     const formData = new FormData();
     formData.append('qrCode', file);

@@ -48,6 +48,30 @@ export async function uploadQrCode(userId: string, file: Express.Multer.File): P
   return { ...result, fileName: file.originalname, fileSize: file.size, mimeType: file.mimetype };
 }
 
+export async function uploadAvatar(userId: string, file: Express.Multer.File): Promise<UploadResult> {
+  validateFile(file);
+  await ensureBucketExists();
+
+  const result = await uploadFile(userId, file.buffer, file.originalname, file.mimetype, 'avatars');
+
+  await prisma.uploadedFile.create({
+    data: {
+      userId,
+      fileName: file.originalname,
+      filePath: result.path,
+      fileSize: file.size,
+      mimeType: file.mimetype,
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { avatarUrl: result.publicUrl },
+  });
+
+  return { ...result, fileName: file.originalname, fileSize: file.size, mimeType: file.mimetype };
+}
+
 export async function uploadReceipt(userId: string, file: Express.Multer.File, expenseId?: string): Promise<UploadResult> {
   validateFile(file);
   await ensureBucketExists();

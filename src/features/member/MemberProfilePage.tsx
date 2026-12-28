@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { APP_VERSION, APP_NAME } from '../../lib/appVersion';
-import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2 } from 'lucide-react';
+import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -164,6 +164,29 @@ export const MemberProfilePage: React.FC = () => {
     await logout();
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || savingAvatar) return;
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const { avatarUrl } = await apiClient.uploadMyAvatar(file);
+      setProfile((current) => (current ? { ...current, avatar: avatarUrl } : current));
+      if (user) {
+        updateCurrentUser({ ...user, avatar: avatarUrl });
+      }
+      showToast({ variant: 'success', title: 'Profile photo uploaded' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to upload photo',
+      });
+    } finally {
+      setSavingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSelectAvatar = async (avatarId: string | null) => {
     if (savingAvatar) return;
     setSavingAvatar(true);
@@ -299,6 +322,17 @@ export const MemberProfilePage: React.FC = () => {
                   </button>
                 );
               })}
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 text-label-sm font-label text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{savingAvatar ? 'Uploading…' : 'Upload photo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={savingAvatar}
+                  onChange={handleAvatarUpload}
+                  className="sr-only"
+                />
+              </label>
             </div>
           </div>
         </CardContent>

@@ -5,7 +5,7 @@ import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl } from '../services/files';
+import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl, uploadAvatar } from '../services/files';
 import multer from 'multer';
 
 const router = Router();
@@ -101,6 +101,22 @@ router.patch('/me/profile', authenticate, validate(updateProfileSchema), asyncHa
   });
 
   res.json({ user });
+}));
+
+router.post('/me/profile/avatar', authenticate, upload.single('avatar'), asyncHandler(async (req: Request, res: Response) => {
+  if (!req.file) throw new Error('No file uploaded');
+
+  const result = await uploadAvatar(req.user!.id, req.file);
+
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'uploaded avatar',
+    target: 'account',
+    category: 'MEMBER',
+  });
+
+  res.status(201).json({ avatarUrl: result.publicUrl });
 }));
 
 router.get('/me/payment-profile', authenticate, asyncHandler(async (req: Request, res: Response) => {
