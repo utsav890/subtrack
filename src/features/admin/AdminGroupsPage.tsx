@@ -310,13 +310,13 @@ export const AdminGroupsPage: React.FC = () => {
             <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="w-full sm:w-auto">
               Cancel
             </Button>
-            <Button type="submit" loading={creating} className="w-full sm:w-auto">
+            <Button type="submit" form="admin-create-group-form" loading={creating} className="w-full sm:w-auto">
               Create Group
             </Button>
           </>
         }
       >
-        <form onSubmit={handleCreateGroup} className="space-y-gutter-md">
+        <form id="admin-create-group-form" onSubmit={handleCreateGroup} className="space-y-gutter-md">
           <Input
             label="Group Name"
             placeholder="e.g. Weekend Crew"
@@ -355,6 +355,7 @@ export const AdminGroupsPage: React.FC = () => {
             </Button>
             <Button
               type="submit"
+              form="admin-direct-add-member-form"
               loading={directAddLoading}
               disabled={!directAddUserId}
               className="w-full sm:w-auto"
@@ -364,7 +365,7 @@ export const AdminGroupsPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={(e) => {
+        <form id="admin-direct-add-member-form" onSubmit={(e) => {
           e.preventDefault();
           if (directAddGroupId && directAddUserId) {
             handleDirectAddMember();

@@ -170,6 +170,9 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
 
     res.status(201).json({ user, groups: [] });
   } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.statusCode).json({ error: error.message, code: error.code, details: error.details });
+    }
     console.error('Register error:', error);
     res.status(500).json({ error: 'Registration failed' });
   }
@@ -218,6 +221,9 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
       groups,
     });
   } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.statusCode).json({ error: error.message, code: error.code, details: error.details });
+    }
     console.error('Login error:', error);
     res.status(500).json({ error: 'Login failed' });
   }

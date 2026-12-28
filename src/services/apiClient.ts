@@ -73,12 +73,58 @@ function normalizeGroupMember(member: ApiGroupMember): GroupMember {
   };
 }
 
+type ApiExpenseResponse = Record<string, any>;
+
+export type NormalizedExpense = Expense & {
+  paidByName?: string;
+  groupName?: string;
+};
+
+function normalizeExpense(raw: ApiExpenseResponse | any): NormalizedExpense {
+  const paidByRelation = raw.paidBy && typeof raw.paidBy === 'object' ? raw.paidBy : null;
+  const groupRelation = raw.group && typeof raw.group === 'object' ? raw.group : null;
+  const paidByName: string | undefined = raw.paidByName ?? paidByRelation?.name;
+  const groupName: string | undefined = raw.groupName ?? groupRelation?.name;
+
+  return {
+    ...raw,
+    amount: Number(raw.amount ?? 0),
+    category: typeof raw.category === 'string' ? raw.category.toLowerCase() : raw.category,
+    splitMethod: typeof raw.splitMethod === 'string' ? raw.splitMethod.toLowerCase() : raw.splitMethod,
+    paidBy: raw.paidById ?? (typeof raw.paidBy === 'string' ? raw.paidBy : paidByRelation?.id) ?? '',
+    participants: raw.participants ?? [],
+    shares: Array.isArray(raw.shares)
+      ? raw.shares.map((share: any) => ({ ...share, amount: Number(share.amount ?? 0) }))
+      : [],
+    createdBy: raw.createdBy ?? raw.createdById ?? '',
+    date: raw.date ?? raw.createdAt,
+    ...(paidByName ? { paidByName } : {}),
+    ...(groupName ? { groupName } : {}),
+  } as NormalizedExpense;
+}
+
 type ApiSettlementResponse = Omit<Settlement, 'status' | 'payments'> & {
   status: string;
   payments?: Array<Omit<SettlementPayment, 'status' | 'method'> & { status: string; method: string }>;
+  fromMemberName?: string;
+  toMemberName?: string;
+  expenseTitle?: string;
+  groupName?: string;
 };
 
-function normalizeSettlement(settlement: ApiSettlementResponse): Settlement {
+export type NormalizedSettlement = Settlement & {
+  fromMemberName?: string;
+  toMemberName?: string;
+  expenseTitle?: string;
+  groupName?: string;
+};
+
+function normalizeSettlement(settlement: ApiSettlementResponse): NormalizedSettlement {
+  const fromMemberName: string | undefined = settlement.fromMemberName ?? settlement.fromMember?.name;
+  const toMemberName: string | undefined = settlement.toMemberName ?? settlement.toMember?.name;
+  const expenseTitle: string | undefined = settlement.expenseTitle ?? settlement.expense?.title;
+  const groupName: string | undefined = settlement.groupName ?? settlement.group?.name;
+
   return {
     ...settlement,
     amount: Number(settlement.amount),
@@ -95,6 +141,10 @@ function normalizeSettlement(settlement: ApiSettlementResponse): Settlement {
       method: payment.method.toLowerCase() as PaymentMethod,
       status: payment.status.toLowerCase() as SettlementPayment['status'],
     })),
+    ...(fromMemberName ? { fromMemberName } : {}),
+    ...(toMemberName ? { toMemberName } : {}),
+    ...(expenseTitle ? { expenseTitle } : {}),
+    ...(groupName ? { groupName } : {}),
   };
 }
 
@@ -213,13 +263,22 @@ const realApiClient = {
   },
 
   async getGroup(groupId: string) {
-    return fetchApi<{
+    const result = await fetchApi<{
       group: Group;
       members: GroupMember[];
       balances: Array<{ memberId: string; netBalance: number }>;
       currentMember: { id: string } | null;
       recentExpenses: Expense[];
     }>(`/groups/${groupId}`);
+    return {
+      ...result,
+      recentExpenses: (result.recentExpenses ?? []).map((expense: any) =>
+        normalizeExpense({
+          ...expense,
+          groupName: expense.groupName ?? result.group?.name,
+        }),
+      ),
+    };
   },
 
   async createGroup(data: { name: string; description: string }) {
@@ -275,11 +334,14 @@ const realApiClient = {
 
   // Expenses
   async listGroupExpenses(groupId: string) {
-    return fetchApiList<Expense>(`/expenses?groupId=${groupId}`, 'expenses');
+    const expenses = await fetchApiList<ApiExpenseResponse>(`/expenses?groupId=${groupId}`, 'expenses');
+    return expenses.map(normalizeExpense);
   },
 
   async getExpense(expenseId: string) {
-    return fetchApi<Expense>(`/expenses/${expenseId}`);
+    const result = await fetchApi<ApiExpenseResponse | { expense: ApiExpenseResponse }>(`/expenses/${expenseId}`);
+    const raw = result && typeof result === 'object' && 'expense' in result ? result.expense : result;
+    return normalizeExpense(raw);
   },
 
   async createExpense(data: {
@@ -427,10 +489,19 @@ const realApiClient = {
       try {
         const detail = await apiClient.getGroup(String(group.id));
         const memberCount = (group as any).memberCount ?? (detail.group as any).memberCount ?? detail.balances?.length ?? 0;
-        const allExpenses = await apiClient.listGroupExpenses(String(group.id));
+        const [allExpenses, allSettlements] = await Promise.all([
+          apiClient.listGroupExpenses(String(group.id)).catch(() => []),
+          apiClient.listGroupSettlements(String(group.id)).catch(() => []),
+        ]);
         const totalExpenses = allExpenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
         const currentMemberId = detail.currentMember?.id || '';
         const myBalance = detail.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance ?? 0;
+        const groupRecentExpenses = (detail.recentExpenses || []).map((expense: any) =>
+          normalizeExpense({
+            ...expense,
+            groupName: expense.groupName ?? detail.group?.name ?? group.name,
+          }),
+        );
 
         if (myBalance > 0) totalOwed += myBalance;
         else totalOwe += Math.abs(myBalance);
@@ -440,10 +511,13 @@ const realApiClient = {
           memberCount: Number(memberCount),
           totalExpenses,
           myBalance,
-          recentExpenses: detail.recentExpenses || [],
+          recentExpenses: groupRecentExpenses,
         });
 
-        allRecentExpenses.push(...(detail.recentExpenses || []));
+        allRecentExpenses.push(...groupRecentExpenses);
+        allPendingSettlements.push(
+          ...(allSettlements as NormalizedSettlement[]).filter((settlement) => settlement.status !== 'completed'),
+        );
       } catch {
         groupSummaries.push({
           group,

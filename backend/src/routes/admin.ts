@@ -105,12 +105,23 @@ router.get('/users', async (req: Request, res: Response) => {
           emailVerified: true,
           createdAt: true,
           _count: { select: { groupMembers: { where: { status: 'ACTIVE' } } } },
+          groupMembers: { select: { status: true } },
         },
       }),
       prisma.user.count({ where }),
     ]);
 
-    res.json({ users, total });
+    res.json({
+      users: users.map(({ groupMembers, ...user }) => ({
+        ...user,
+        status: user.role === 'SUPER_ADMIN'
+          ? 'active'
+          : groupMembers.length > 0 && groupMembers.every((member) => member.status === 'INACTIVE')
+            ? 'inactive'
+            : 'active',
+      })),
+      total,
+    });
   } catch (error) {
     console.error('Users list error:', error);
     res.status(500).json({ error: 'Failed to load users' });

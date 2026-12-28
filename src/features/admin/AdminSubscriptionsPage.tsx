@@ -349,13 +349,13 @@ export const AdminSubscriptionsPage: React.FC = () => {
             <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="w-full sm:w-auto">
               Cancel
             </Button>
-            <Button type="submit" loading={creating} className="w-full sm:w-auto">
+            <Button type="submit" form="create-subscription-form" loading={creating} className="w-full sm:w-auto">
               Create Subscription
             </Button>
           </>
         }
       >
-        <form onSubmit={handleCreateSubscription} className="space-y-gutter-md">
+        <form id="create-subscription-form" onSubmit={handleCreateSubscription} className="space-y-gutter-md">
           <Input
             label="Subscription Name"
             placeholder="e.g. YouTube Premium Family"

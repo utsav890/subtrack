@@ -594,21 +594,39 @@ export const mockService = {
       const expenses = this.getGroupExpenses(db, group.id);
       const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
       const myBalance = this.getMemberBalance(db, currentMember.id, group.id);
-      const recentExpenses = expenses.slice(0, 3);
+      const enrichExpense = (expense: Expense): Expense & { groupName?: string; paidByName?: string } => ({
+        ...expense,
+        groupName: group.name,
+        paidByName: members.find((m) => m.id === expense.paidBy)?.name || 'Unknown',
+      });
+      const recentExpenses = expenses.slice(0, 3).map(enrichExpense);
 
       if (myBalance > 0) totalOwed += myBalance;
       else totalOwe += Math.abs(myBalance);
 
-      const pending = this.getGroupSettlements(db, group.id).filter(
-        (s) => s.fromMemberId === currentMember.id && s.status !== 'completed'
-      );
+      const pending = this.getGroupSettlements(db, group.id)
+        .filter((s) => s.fromMemberId === currentMember.id && s.status !== 'completed')
+        .map((settlement) => ({
+          ...settlement,
+          groupName: group.name,
+          fromMemberName: members.find((m) => m.id === settlement.fromMemberId)?.name,
+          toMemberName: members.find((m) => m.id === settlement.toMemberId)?.name,
+          expenseTitle: db.expenses.find((e) => e.id === settlement.expenseId)?.title,
+        }));
       allPendingSettlements.push(...pending);
 
       groupSummaries.push({ group, memberCount: members.length, totalExpenses, myBalance, recentExpenses });
     });
 
     // Get recent expenses across all groups
-    const allExpenses = userGroups.flatMap((g) => this.getGroupExpenses(db, g.id));
+    const allExpenses = userGroups.flatMap((group) => {
+      const members = this.getGroupMembers(db, group.id);
+      return this.getGroupExpenses(db, group.id).map((expense) => ({
+        ...expense,
+        groupName: group.name,
+        paidByName: members.find((m) => m.id === expense.paidBy)?.name || 'Unknown',
+      }));
+    });
     const recentExpenses = allExpenses
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 5);

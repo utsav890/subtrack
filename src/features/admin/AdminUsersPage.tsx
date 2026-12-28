@@ -42,7 +42,7 @@ export const AdminUsersPage: React.FC = () => {
         const userList = await apiClient.adminListUsers();
         setUsers(userList.map((u: any) => ({
           ...u,
-          status: u.role === 'super_admin' ? 'active' : 'active',
+          status: String(u.status || 'active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
         })));
       } catch {
         // User list load failure is surfaced by the empty state below.
@@ -67,6 +67,7 @@ export const AdminUsersPage: React.FC = () => {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, status: 'inactive' } : u))
       );
+      showToast({ variant: 'success', title: 'User suspended' });
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to suspend user' });
     } finally {
@@ -274,6 +275,7 @@ export const AdminUsersPage: React.FC = () => {
             </Button>
             <Button
               type="submit"
+              form="reset-password-form"
               loading={resetLoading}
               disabled={!resetPassword || resetPassword.length < 8}
               className="w-full sm:w-auto"
@@ -283,7 +285,7 @@ export const AdminUsersPage: React.FC = () => {
           </>
         }
       >
-        <form onSubmit={(e) => {
+        <form id="reset-password-form" onSubmit={(e) => {
           e.preventDefault();
           if (resetPasswordUserId && resetPassword) {
             handleResetPassword(resetPasswordUserId, resetPassword);

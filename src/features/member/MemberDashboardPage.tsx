@@ -5,16 +5,14 @@ import { useAppState } from '../../context/AppStateContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
-import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
-import { Plus } from 'lucide-react';
+import { Plus, LogOut, UsersRound } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { LogOut } from 'lucide-react';
 
 interface DashboardData {
   totalOwed: number;
@@ -185,10 +183,18 @@ export const MemberDashboardPage: React.FC = () => {
                     <div className="w-2 h-2 rounded-full bg-warning" />
                     <div>
                       <p className="text-body-md font-medium text-on-surface">
-                        {settlement.fromMemberName || 'You'} owes {settlement.toMemberName || 'someone'}
+                        {settlement.fromMemberName && settlement.toMemberName ? (
+                          <>
+                            {settlement.fromMemberName === user?.name ? 'You' : settlement.fromMemberName}{' '}
+                            {settlement.fromMemberName === user?.name ? 'owe' : 'owes'}{' '}
+                            {settlement.toMemberName === user?.name ? 'you' : settlement.toMemberName}
+                          </>
+                        ) : (
+                          'Settlement pending'
+                        )}
                       </p>
                       <p className="text-body-sm text-on-surface-variant">
-                        {settlement.expenseTitle || 'Expense'} • {formatCurrency(settlement.amount)}
+                        {settlement.expenseTitle || 'Group settlement'} • {formatCurrency(settlement.amount)}
                       </p>
                     </div>
                   </div>
@@ -231,7 +237,7 @@ export const MemberDashboardPage: React.FC = () => {
                           {group.name}
                         </h3>
                         <p className="text-body-sm text-on-surface-variant mt-0.5 truncate">
-                          {group.description}
+                          {group.description || 'No description'}
                         </p>
                       </div>
                       <div
@@ -242,22 +248,8 @@ export const MemberDashboardPage: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-gutter-sm mb-gutter-md">
-                      <div className="flex -space-x-2">
-                        {recentExpenses.slice(0, 3).map((expense) => (
-                          <Avatar
-                            key={expense.id}
-                            name={expense.paidByName || 'Unknown'}
-                            size="sm"
-                            className="border-2 border-surface-container-lowest"
-                          />
-                        ))}
-                        {memberCount > 3 && (
-                          <Avatar
-                            name={`${memberCount - 3}+`}
-                            size="sm"
-                            className="border-2 border-surface-container-lowest bg-surface-container-high"
-                          />
-                        )}
+                      <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
+                        <UsersRound className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                       </div>
                       <span className="text-body-sm text-on-surface-variant">
                         {memberCount} {pluralize(memberCount, 'member')}

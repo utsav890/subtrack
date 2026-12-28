@@ -121,12 +121,17 @@ export const mockApiClient = {
       memberId: m.id,
       netBalance: balanceFor(m.id, groupId),
     }));
+    const membersById = new Map<string, GroupMember>(members.map((member: GroupMember) => [member.id, member]));
     return {
       group: summary.group,
       members,
       balances,
       currentMember: { id: membership.id },
-      recentExpenses: summary.recentExpenses,
+      recentExpenses: summary.recentExpenses.map((expense: any) => ({
+        ...expense,
+        groupName: summary.group.name,
+        paidByName: membersById.get(expense.paidBy)?.name || 'Unknown',
+      })),
     };
   },
 
@@ -209,7 +214,13 @@ export const mockApiClient = {
 
   // Expenses
   async listGroupExpenses(groupId: string) {
-    return mockService.getGroupExpenses(db, groupId);
+    const group = db.groups.find((item) => item.id === groupId);
+    const members = mockService.getGroupMembers(db, groupId);
+    return mockService.getGroupExpenses(db, groupId).map((expense: any) => ({
+      ...expense,
+      groupName: group?.name || 'Unknown group',
+      paidByName: members.find((member: GroupMember) => member.id === expense.paidBy)?.name || 'Unknown',
+    }));
   },
 
   async getExpense(expenseId: string) {
@@ -217,7 +228,14 @@ export const mockApiClient = {
     if (!e) throw new Error('Expense not found');
     const membership = memberOfGroup(e.groupId);
     if (!membership) throw new Error('Not a member of this group');
-    return e;
+    const group = db.groups.find((item) => item.id === e.groupId);
+    const payer = db.groupMembers.find((member) => member.id === e.paidBy);
+    return {
+      ...e,
+      groupName: group?.name,
+      paidByName: payer?.name || 'Unknown',
+      settlements: db.settlements.filter((settlement) => settlement.expenseId === e.id),
+    };
   },
 
   async createExpense(data: {
@@ -267,8 +285,12 @@ export const mockApiClient = {
         ...settlement,
         fromMember,
         toMember,
+        fromMemberName: fromMember?.name,
+        toMemberName: toMember?.name,
         group: group ? { id: group.id, name: group.name } : undefined,
+        groupName: group?.name,
         expense: expense ? { id: expense.id, title: expense.title, amount: expense.amount } : null,
+        expenseTitle: expense?.title,
         payments: db.payments.filter((payment) => payment.settlementId === settlement.id),
       };
     });

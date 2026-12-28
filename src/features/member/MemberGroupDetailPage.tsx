@@ -65,8 +65,8 @@ export const MemberGroupDetailPage: React.FC = () => {
         if (groupData) {
           const currentMember = members.find((m: any) => m.userId === user?.id);
           const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance || 0;
-          const totalExpenses = groupData.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
-          const memberCount = groupData.balances?.length || 0;
+          const totalExpenses = expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
+          const memberCount = members.length || groupData.balances?.length || 0;
           setData({
             group: groupData.group,
             members,
@@ -109,7 +109,7 @@ export const MemberGroupDetailPage: React.FC = () => {
         const currentMemberId = user ? `${user.id}` : '';
         const currentMember = members.find((m: any) => m.userId === currentMemberId);
         const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance || 0;
-        const totalExpenses = groupData.recentExpenses?.reduce((sum: number, e: any) => sum + Number(e.amount), 0) || 0;
+        const totalExpenses = expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
         setData({
           group: groupData.group!,
           members,
@@ -341,12 +341,11 @@ export const MemberGroupDetailPage: React.FC = () => {
           <CardContent className="p-0">
             <StaggerGroup respectReducedMotion className="space-y-0">
               {expenses.map((expense) => (
-                <motion.div key={expense.id} variants={memberListItemVariants} className="block">
+                <motion.div key={expense.id} variants={memberListItemVariants} className="flex items-center gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors">
                   <Link
                     to={`/member/expenses/${expense.id}`}
-                    className="block p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                    className="flex flex-1 items-center justify-between min-w-0"
                   >
-                  <div className="flex items-center justify-between">
                     <div className="flex items-center gap-gutter-md min-w-0">
                       <div className="w-12 h-12 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
                         <span className="material-symbols-outlined text-[24px] text-on-accent-tint" aria-hidden="true">
@@ -361,21 +360,21 @@ export const MemberGroupDetailPage: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-right shrink-0 ml-gutter-md">
-                        <p className="text-body-lg font-title text-on-surface money tabular-nums">
-                          {formatCurrency(expense.amount)}
-                        </p>
-                        <p className="text-body-sm text-on-surface-variant">
-                          {expense.participants?.length || 0} {pluralize(expense.participants?.length || 0, 'participant')}
-                        </p>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          leftIcon={<Trash2 className="h-4 w-4" />}
-                          onClick={() => handleDeleteExpense(expense.id)}
-                        />
-                      </div>
-                  </div>
-                </Link>
+                      <p className="text-body-lg font-title text-on-surface money tabular-nums">
+                        {formatCurrency(expense.amount)}
+                      </p>
+                      <p className="text-body-sm text-on-surface-variant">
+                        {expense.participants?.length || 0} {pluralize(expense.participants?.length || 0, 'participant')}
+                      </p>
+                    </div>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => handleDeleteExpense(expense.id)}
+                    aria-label={`Delete ${expense.title}`}
+                  />
                 </motion.div>
               ))}
             </StaggerGroup>
@@ -491,7 +490,9 @@ export const MemberGroupDetailPage: React.FC = () => {
                       <p className="text-body-lg font-title text-on-surface money tabular-nums text-warning">
                         {formatCurrency(settlement.amount)}
                       </p>
-                      <Button size="sm" variant="secondary">Record Payment</Button>
+                      <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
+                        Record Payment
+                      </Button>
                     </div>
                   </div>
                 ))}

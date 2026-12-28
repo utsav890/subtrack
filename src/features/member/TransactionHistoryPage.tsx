@@ -62,14 +62,26 @@ export const TransactionHistoryPage: React.FC = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const dashboard = await apiClient.getDashboardData();
-        // Get all expenses from all groups
-        const allExpenses = dashboard.groups.flatMap((g) => g.recentExpenses);
-        // We need to fetch all expenses, not just recent
-        // For now, use the dashboard data
+        const groupList = await apiClient.listGroups();
+        const [expenseLists, settlementLists] = await Promise.all([
+          Promise.all(groupList.map((group) => apiClient.listGroupExpenses(group.id).catch(() => []))),
+          Promise.all(groupList.map((group) => apiClient.listGroupSettlements(group.id).catch(() => []))),
+        ]);
+        const allExpenses = groupList.flatMap((group, index) =>
+          expenseLists[index].map((expense: any) => ({
+            ...expense,
+            groupName: expense.groupName || group.name,
+          })),
+        );
+        const allSettlements = groupList.flatMap((group, index) =>
+          settlementLists[index].map((settlement: any) => ({
+            ...settlement,
+            groupName: settlement.groupName || settlement.group?.name || group.name,
+          })),
+        );
         setExpenses(allExpenses);
-        setSettlements(dashboard.pendingSettlements);
-        setGroups(dashboard.groups.map((g) => g.group));
+        setSettlements(allSettlements);
+        setGroups(groupList);
       } catch (err) {
         // Error handled by empty state
       } finally {
@@ -223,6 +235,7 @@ export const TransactionHistoryPage: React.FC = () => {
                               {item.data.paidByName && ` • Paid by ${item.data.paidByName}`}
                               {item.data.fromMemberName && item.data.toMemberName && (
                                 <>
+                                  {' • '}
                                   {item.data.fromMemberName === user?.name ? 'You paid' : item.data.fromMemberName}
                                   {' '}
                                   <ArrowRight className="h-3 w-3 inline" />

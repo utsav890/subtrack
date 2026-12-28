@@ -398,11 +398,11 @@ export const SettlementPage: React.FC = () => {
                         </div>
                         <div className="min-w-0">
                           <p className="text-body-md font-medium text-on-surface">
-                            {isIOwe ? 'You owe' : 'You’re owed by'}
+                            {isIOwe ? 'You owe' : 'You’re owed by'}{' '}
                             {otherParty?.name || 'a group member'}
                           </p>
                           <p className="text-body-sm text-on-surface-variant">
-                            {settlement.expense?.title || 'Expense'} ·
+                            {settlement.expense?.title || 'Expense'} ·{' '}
                             {settlement.group?.name || 'Group'}
                           </p>
                           <p className="text-body-sm font-medium text-on-surface mt-1">
@@ -645,7 +645,7 @@ export const SettlementPage: React.FC = () => {
                           {otherParty?.name || 'a group member'}
                         </p>
                         <p className="text-body-sm text-on-surface-variant truncate">
-                          {settlement.expense?.title || 'Expense'} ·
+                          {settlement.expense?.title || 'Expense'} ·{' '}
                           {formatRelativeDate(
                             settlement.completedAt || settlement.createdAt,
                           )}

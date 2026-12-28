@@ -10,7 +10,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
+import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import type { Expense } from '../../types/domain';
 import { Users, FolderOpen, CreditCard, AlertCircle, CheckCircle, LogOut, Wallet, TrendingUp } from 'lucide-react';
@@ -228,7 +228,7 @@ export const AdminDashboardPage: React.FC = () => {
         <StaggerGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
           {[
             {
-              label: `Total ${pluralize(stats.totalUsers, 'User')}`,
+              label: 'Total Users',
               value: stats.totalUsers,
               icon: <Users className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -236,7 +236,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: `Total ${pluralize(stats.totalGroups, 'Group')}`,
+              label: 'Total Groups',
               value: stats.totalGroups,
               icon: <FolderOpen className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -244,7 +244,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: `Total ${pluralize(stats.totalExpenses, 'Expense')}`,
+              label: 'Total Expenses',
               value: stats.totalExpenses,
               icon: <CreditCard className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
@@ -260,7 +260,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: `Pending ${pluralize(stats.pendingSettlements, 'Settlement')}`,
+              label: 'Pending Settlements',
               value: stats.pendingSettlements,
               icon: <AlertCircle className="h-5 w-5" />,
               iconBg: 'bg-warning-container/20',
@@ -268,7 +268,7 @@ export const AdminDashboardPage: React.FC = () => {
               color: 'text-on-surface',
             },
             {
-              label: `Completed ${pluralize(stats.completedSettlements, 'Settlement')}`,
+              label: 'Completed Settlements',
               value: stats.completedSettlements,
               icon: <CheckCircle className="h-5 w-5" />,
               iconBg: 'bg-success-container/20',

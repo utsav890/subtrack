@@ -3,12 +3,11 @@ import { Link } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
-import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, pluralize } from '../../utils/format';
-import { Plus } from 'lucide-react';
+import { Plus, UsersRound } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { motion } from 'framer-motion';
 import { HoverCard, memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
@@ -116,22 +115,8 @@ export const MemberGroupsPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-gutter-sm mb-gutter-md">
-                    <div className="flex -space-x-2">
-                      {recentExpenses.slice(0, 3).map((expense) => (
-                        <Avatar
-                          key={expense.id}
-                          name={expense.paidByName || 'Unknown'}
-                          size="sm"
-                          className="border-2 border-surface-container-lowest"
-                        />
-                      ))}
-                      {memberCount > 3 && (
-                        <Avatar
-                          name={`${memberCount - 3}+`}
-                          size="sm"
-                          className="border-2 border-surface-container-lowest bg-surface-container-high"
-                        />
-                      )}
+                    <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
+                      <UsersRound className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                     </div>
                     <span className="text-body-sm text-on-surface-variant">
                       {memberCount} {pluralize(memberCount, 'member')}
@@ -214,13 +199,13 @@ export const MemberGroupsPage: React.FC = () => {
             <Button variant="secondary" onClick={() => setShowCreateDialog(false)} className="w-full sm:w-auto">
               Cancel
             </Button>
-            <Button type="submit" loading={creating} className="w-full sm:w-auto">
+            <Button type="submit" form="create-group-form" loading={creating} className="w-full sm:w-auto">
               Create Group
             </Button>
           </>
         }
       >
-        <form onSubmit={handleCreateGroup} className="space-y-gutter-md">
+        <form id="create-group-form" onSubmit={handleCreateGroup} className="space-y-gutter-md">
           <Input
             label="Group Name"
             placeholder="e.g. Weekend Crew"

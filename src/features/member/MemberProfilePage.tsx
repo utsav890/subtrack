@@ -10,6 +10,7 @@ import { StateBanner } from '../../components/ui/StateBanner';
 import { APP_VERSION, APP_NAME } from '../../lib/appVersion';
 import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2 } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
 import {
   getPwaInstallState,
   promptPwaInstall,
@@ -27,7 +28,8 @@ interface UserProfile {
 }
 
 export const MemberProfilePage: React.FC = () => {
-  const { user, logout, updateThemePreference } = useAuth();
+  const { user, logout, updateThemePreference, updateCurrentUser } = useAuth();
+  const { showToast } = useToast();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -91,11 +93,18 @@ export const MemberProfilePage: React.FC = () => {
     setError(null);
     setSuccess(null);
     try {
-      // In real app, call update profile API
-      await new Promise((r) => setTimeout(r, 500));
+      const name = formData.name.trim();
+      if (!name) {
+        setError('Display name is required.');
+        return;
+      }
+      const result = await apiClient.updateProfile({ name });
+      setProfile(result.user);
+      updateCurrentUser(result.user);
+      setFormData({ name: result.user.name, email: result.user.email });
       setSuccess('Profile updated successfully');
     } catch (err) {
-      setError('Failed to update profile');
+      setError(err instanceof Error ? err.message : 'Failed to update profile');
     } finally {
       setSaving(false);
     }
@@ -261,8 +270,8 @@ export const MemberProfilePage: React.FC = () => {
               label="Email"
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-              required
+              readOnly
+              hint="Email cannot be changed here."
             />
 
             <Button type="submit" loading={saving} className="w-full">
@@ -467,7 +476,19 @@ export const MemberProfilePage: React.FC = () => {
                 Permanently delete your account and all data. This cannot be undone.
               </p>
             </div>
-            <Button variant="destructive" className="w-full sm:w-auto">Delete Account</Button>
+            <Button
+              variant="destructive"
+              className="w-full sm:w-auto"
+              onClick={() =>
+                showToast({
+                  variant: 'info',
+                  title: 'Account deletion is not available yet',
+                  description: 'Contact the app owner if you need your account removed.',
+                })
+              }
+            >
+              Delete Account
+            </Button>
           </div>
         </CardContent>
       </Card>
