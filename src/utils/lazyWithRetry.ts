@@ -13,7 +13,17 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
   const load = () => {
     if (!attempted) {
       attempted = true;
-      return importFn().catch((retryErr) => {
+      let promise: Promise<{ default: T }>;
+      try {
+        promise = importFn();
+      } catch (syncErr) {
+        // Synchronous throw — hard reload to get fresh chunks
+        if (typeof window !== 'undefined') {
+          window.location.reload();
+        }
+        throw syncErr;
+      }
+      return promise.catch((retryErr) => {
         // Persistent failure — hard reload to get fresh chunks
         if (typeof window !== 'undefined') {
           window.location.reload();

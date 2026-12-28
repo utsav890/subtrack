@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass, WifiOff } from 'lucide-react';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
@@ -208,10 +208,18 @@ const NotFoundPage: React.FC = () => {
 
 const OnlineOnly: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  const hasReloadedOnRestore = useRef(false);
 
   useEffect(() => {
     const handleOffline = () => setIsOnline(false);
-    const handleOnline = () => window.location.reload();
+    const handleOnline = () => {
+      // Only reload once per session when connectivity is restored, to avoid
+      // an infinite reload loop when the network keeps flapping.
+      if (!hasReloadedOnRestore.current) {
+        hasReloadedOnRestore.current = true;
+        window.location.reload();
+      }
+    };
 
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
@@ -300,19 +308,19 @@ const AppRoutes: React.FC = () => {
                   >
                     <Routes>
                       {/* Member routes */}
-                      <Route path="/member/home" element={<MemberDashboardPage />} />
-                      <Route path="/member/groups" element={<MemberGroupsPage />} />
-                      <Route path="/member/add-expense" element={<AddExpenseRedirect />} />
-                      <Route path="/member/groups/:groupId/members/add" element={<AddGroupMemberPage />} />
-                      <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
-                      <Route path="/member/groups/:groupId/add-expense" element={<AddExpensePage />} />
-                      <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
-                      <Route path="/member/settlements" element={<SettlementPage />} />
-                      <Route path="/member/activity" element={<TransactionHistoryPage />} />
-                      <Route path="/member/personal" element={<PersonalExpensesPage />} />
-                      <Route path="/member/subscriptions" element={<SubscriptionsPage />} />
-                      <Route path="/member/profile" element={<MemberProfilePage />} />
-                      <Route path="/member/feedback" element={<FeedbackPage />} />
+                      <Route path="/member/home" element={<ErrorBoundary><MemberDashboardPage /></ErrorBoundary>} />
+                      <Route path="/member/groups" element={<ErrorBoundary><MemberGroupsPage /></ErrorBoundary>} />
+                      <Route path="/member/add-expense" element={<ErrorBoundary><AddExpenseRedirect /></ErrorBoundary>} />
+                      <Route path="/member/groups/:groupId/members/add" element={<ErrorBoundary><AddGroupMemberPage /></ErrorBoundary>} />
+                      <Route path="/member/groups/:groupId" element={<ErrorBoundary><MemberGroupDetailPage /></ErrorBoundary>} />
+                      <Route path="/member/groups/:groupId/add-expense" element={<ErrorBoundary><AddExpensePage /></ErrorBoundary>} />
+                      <Route path="/member/expenses/:expenseId" element={<ErrorBoundary><ExpenseDetailPage /></ErrorBoundary>} />
+                      <Route path="/member/settlements" element={<ErrorBoundary><SettlementPage /></ErrorBoundary>} />
+                      <Route path="/member/activity" element={<ErrorBoundary><TransactionHistoryPage /></ErrorBoundary>} />
+                      <Route path="/member/personal" element={<ErrorBoundary><PersonalExpensesPage /></ErrorBoundary>} />
+                      <Route path="/member/subscriptions" element={<ErrorBoundary><SubscriptionsPage /></ErrorBoundary>} />
+                      <Route path="/member/profile" element={<ErrorBoundary><MemberProfilePage /></ErrorBoundary>} />
+                      <Route path="/member/feedback" element={<ErrorBoundary><FeedbackPage /></ErrorBoundary>} />
 
                       {/* Admin routes */}
                       <Route path="/admin/dashboard" element={<AdminRoute><ErrorBoundary><AdminDashboardPage /></ErrorBoundary></AdminRoute>} />
