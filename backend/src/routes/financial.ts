@@ -36,7 +36,25 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   const groupIds = memberships.map((membership) => membership.groupId);
 
   const groupResults = await Promise.all(
-    memberships.map((membership) => loadGroupFinancialResult(membership.groupId))
+    memberships.map(async (membership) => {
+      try {
+        return await loadGroupFinancialResult(membership.groupId);
+      } catch (error) {
+        // One group's financial data should not break the whole dashboard.
+        console.error(
+          `Financial calculation failed for group ${membership.groupId}:`,
+          error,
+        );
+        return {
+          memberBalances: [],
+          pairwiseBalances: [],
+          smartTransfers: [],
+          totalExpensesPaise: 0,
+          totalOutstandingPaise: 0,
+          reconciliationDiffPaise: 0,
+        };
+      }
+    })
   );
   // recentExpenses for each group is independent of loadGroupFinancialResult,
   // so fetch all groups in parallel instead of one sequential round-trip per group.

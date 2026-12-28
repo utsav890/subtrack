@@ -97,7 +97,21 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
     },
   });
 
-  const balances = await getGroupBalanceSummary(group.id);
+  let balances;
+  try {
+    balances = await getGroupBalanceSummary(group.id);
+  } catch (error) {
+    // Financial calculation errors should not block viewing the group.
+    console.error(`Financial calculation failed for group ${group.id}:`, error);
+    balances = {
+      memberBalances: [],
+      pairwiseBalances: [],
+      smartTransfers: [],
+      totalExpenses: 0,
+      totalOutstanding: 0,
+      reconciliationDiffPaise: 0,
+    };
+  }
 
   const recentExpenses = await prisma.expense.findMany({
     where: { groupId: group.id, deletedAt: null, reversedAt: null },
