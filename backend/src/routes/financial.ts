@@ -35,22 +35,33 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   const allRecentExpenses: any[] = [];
   const groupIds = memberships.map((membership) => membership.groupId);
 
-  for (const membership of memberships) {
-    const result = await loadGroupFinancialResult(membership.groupId);
+  const groupResults = await Promise.all(
+    memberships.map((membership) => loadGroupFinancialResult(membership.groupId))
+  );
+  // recentExpenses for each group is independent of loadGroupFinancialResult,
+  // so fetch all groups in parallel instead of one sequential round-trip per group.
+  const recentExpensesByGroup = await Promise.all(
+    memberships.map((membership) =>
+      prisma.expense.findMany({
+        where: { groupId: membership.groupId, deletedAt: null, reversedAt: null },
+        orderBy: { date: 'desc' },
+        take: 5,
+        include: {
+          group: { select: { id: true, name: true } },
+          paidBy: { select: { id: true, name: true } },
+          shares: { include: { member: { select: { id: true, name: true } } } },
+        },
+      })
+    )
+  );
+
+  for (let i = 0; i < memberships.length; i += 1) {
+    const membership = memberships[i];
+    const result = groupResults[i];
+    const recentExpenses = recentExpensesByGroup[i];
     const myBalance = result.memberBalances.find((member) => member.memberId === membership.id)?.netBalancePaise ?? 0;
     if (myBalance > 0) totalOwedPaise += myBalance;
     else totalOwePaise += Math.abs(myBalance);
-
-    const recentExpenses = await prisma.expense.findMany({
-      where: { groupId: membership.groupId, deletedAt: null, reversedAt: null },
-      orderBy: { date: 'desc' },
-      take: 5,
-      include: {
-        group: { select: { id: true, name: true } },
-        paidBy: { select: { id: true, name: true } },
-        shares: { include: { member: { select: { id: true, name: true } } } },
-      },
-    });
 
     for (const expense of recentExpenses) {
       allRecentExpenses.push({

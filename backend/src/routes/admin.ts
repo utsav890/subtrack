@@ -25,6 +25,39 @@ const feedbackUpdateSchema = z.object({
 
 const router = Router();
 
+// Runs an async fn over `array` with bounded concurrency so independent
+// per-group calculations (e.g. dashboard roll-ups) don't overwhelm the
+// database with one sequential round-trip per group nor with unbounded
+// parallelism on very large super-admin listings.
+function chunk<T>(array: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < array.length; i += size) chunks.push(array.slice(i, i + size));
+  return chunks;
+}
+
+async function mapConcurrent<T, U>(
+  array: T[],
+  size: number,
+  fn: (item: T) => Promise<U>
+): Promise<U[]> {
+  const results: U[] = [];
+  for (const batch of chunk(array, size)) {
+    results.push(...(await Promise.all(batch.map(fn))));
+  }
+  return results;
+}
+
+const DASHBOARD_GROUP_CONCURRENCY = 8;
+
+function boundedLimit(value: unknown, def = 50, max = 200): number {
+  const parsed = parseInt(String(value ?? ''), 10);
+  return Number.isNaN(parsed) || parsed < 1 ? def : Math.min(parsed, max);
+}
+function boundedOffset(value: unknown): number {
+  const parsed = parseInt(String(value ?? ''), 10);
+  return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+}
+
 // All routes require Super Admin
 router.use(authenticate);
 router.use((req, res, next) => {
@@ -73,9 +106,13 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       prisma.payment.aggregate({ where: { status: 'CONFIRMED' }, _sum: { amount: true } }),
     ]);
 
+    const groupResults = await mapConcurrent(
+      groups,
+      DASHBOARD_GROUP_CONCURRENCY,
+      (group) => loadGroupFinancialResult(group.id)
+    );
     let totalOutstandingPaise = 0;
-    for (const group of groups) {
-      const result = await loadGroupFinancialResult(group.id);
+    for (const result of groupResults) {
       totalOutstandingPaise += result.totalOutstandingPaise;
     }
 
@@ -130,8 +167,8 @@ router.get('/users', async (req: Request, res: Response) => {
       prisma.user.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         select: {
           id: true,
           email: true,
@@ -387,8 +424,8 @@ router.get('/expenses', async (req: Request, res: Response) => {
       prisma.expense.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         include: {
           group: { select: { id: true, name: true } },
           paidBy: { select: { id: true, name: true } },
@@ -418,8 +455,8 @@ router.get('/settlements', async (req: Request, res: Response) => {
       prisma.settlement.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         include: {
           group: { select: { id: true, name: true } },
           expense: { select: { id: true, title: true } },
@@ -517,8 +554,8 @@ router.get('/activity', async (req: Request, res: Response) => {
       prisma.activity.findMany({
         where,
         orderBy: { timestamp: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
       }),
       prisma.activity.count({ where }),
     ]);

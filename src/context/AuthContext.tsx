@@ -41,26 +41,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let ignore = false;
     (async () => {
+      let refreshed: { user: ApiUser; groups?: ApiGroup[] } | null = null;
+      let myGroups: ApiGroup[] = [];
       try {
-        const refreshed = await refreshSessionViaCookie();
-        if (!refreshed || ignore) return;
-        const myGroups = await apiClient.listGroups();
-        if (ignore) return;
-        setUser(refreshed.user);
-        setGroups(myGroups);
-        setSelectedGroupId((prev) =>
-          prev && myGroups.some((g: ApiGroup) => g.id === prev) ? prev : myGroups[0]?.id ?? null
-        );
+        const refreshPromise = refreshSessionViaCookie();
+        // Start the group list in parallel with the token refresh instead of
+        // awaiting refresh first (serial waterfall). If the access token has
+        // expired, listGroups may 401; retry once after refresh completes.
+        const groupsPromise = apiClient.listGroups().catch(async (err) => {
+          if ((err as { statusCode?: number })?.statusCode === 401) {
+            await refreshPromise.catch(() => null);
+            return apiClient.listGroups();
+          }
+          throw err;
+        });
+        [refreshed, myGroups] = await Promise.all([refreshPromise, groupsPromise]);
       } catch {
-        if (!ignore) {
-          tokenStorage.clear();
-          setUser(null);
-          setGroups([]);
-          setSelectedGroupId(null);
-        }
-      } finally {
-        if (!ignore) setIsInitializing(false);
+        refreshed = null;
+        myGroups = [];
       }
+      if (ignore) return;
+      if (!refreshed) {
+        tokenStorage.clear();
+        setUser(null);
+        setGroups([]);
+        setSelectedGroupId(null);
+        setIsInitializing(false);
+        return;
+      }
+      setUser(refreshed.user);
+      setGroups(myGroups);
+      setSelectedGroupId((prev) =>
+        prev && myGroups.some((g: ApiGroup) => g.id === prev) ? prev : myGroups[0]?.id ?? null
+      );
+      setIsInitializing(false);
     })();
 
     return () => {

@@ -73,7 +73,11 @@ function statusFor(settlement: { amount: any }, payments: Array<{ amount: any; s
 }
 
 router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) => {
-  const { groupId, status } = req.query;
+  const { groupId, status, limit = '50', offset = '0' } = req.query;
+  // Bounded pagination so settlement history can never return an unbounded
+  // row set as a group's history grows.
+  const take = Math.min(Math.max(parseInt(String(limit), 10) || 50, 1), 200);
+  const skip = Math.max(parseInt(String(offset), 10) || 0, 0);
 
   const memberships = await prisma.groupMember.findMany({
     where: { userId: req.user!.id, status: 'ACTIVE' },
@@ -95,6 +99,8 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
   const settlements = await prisma.settlement.findMany({
     where,
     orderBy: { createdAt: 'desc' },
+    take,
+    skip,
     include: {
       group: { select: { id: true, name: true } },
       expense: { select: { id: true, title: true, amount: true, deletedAt: true, reversedAt: true } },
