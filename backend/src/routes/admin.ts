@@ -281,11 +281,10 @@ router.get('/groups', async (req: Request, res: Response) => {
         skip: parseInt(offset as string),
         include: {
           owner: { select: { id: true, name: true, email: true } },
-          _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: true } },
+          _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: { where: { deletedAt: null, reversedAt: null } } } },
           expenses: {
             select: { amount: true },
             orderBy: { createdAt: 'desc' },
-            take: 5,
           },
         },
       }),
@@ -310,7 +309,7 @@ router.get('/groups/:groupId', async (req: Request, res: Response) => {
           where: { status: 'ACTIVE' },
           include: { user: { select: { id: true, name: true, email: true } } },
         },
-        _count: { select: { expenses: true, settlements: true } },
+        _count: { select: { expenses: { where: { deletedAt: null, reversedAt: null } }, settlements: true } },
       },
     });
 

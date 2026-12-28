@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency, formatShortDate, pluralize } from '../../utils/format';
 import { Search, CreditCard, MoreVertical, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -47,33 +48,36 @@ export const AdminExpensesPage: React.FC = () => {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const categories = ['all', 'food', 'transport', 'entertainment', 'shopping', 'bills', 'travel', 'health', 'other'];
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [expenseList, groupList] = await Promise.all([
-          apiClient.adminListAllExpenses(),
-          apiClient.listGroups(),
-        ]);
-        setExpenses(
-          expenseList.map((e: any) => ({
-            ...e,
-            groupName: e.group?.name || 'Unknown group',
-            paidByName: e.paidBy?.name || 'Unknown',
-          }))
-        );
-        setGroups(groupList.map((g: any) => ({ id: g.id, name: g.name })));
-      } catch (err) {
-        // Error handled by empty state
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
+  const fetchData = useCallback(async () => {
+    setLoadError(null);
+    setLoading(true);
+    try {
+      const [expenseList, groupList] = await Promise.all([
+        apiClient.adminListAllExpenses(),
+        apiClient.listGroups(),
+      ]);
+      setExpenses(
+        expenseList.map((e: any) => ({
+          ...e,
+          groupName: e.group?.name || 'Unknown group',
+          paidByName: e.paidBy?.name || 'Unknown',
+        }))
+      );
+      setGroups(groupList.map((g: any) => ({ id: g.id, name: g.name })));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load expenses.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter((expense) => {
@@ -140,6 +144,16 @@ export const AdminExpensesPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load expenses"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={fetchData}
+        />
+      )}
+
       <PageHeading
         title="All Expenses"
         subtitle={`${filteredExpenses.length} ${pluralize(filteredExpenses.length, 'expense')} • ${formatCurrency(totalAmount)} total`}
@@ -294,11 +308,13 @@ export const AdminExpensesPage: React.FC = () => {
       ) : (
         <Card>
           <CardContent className="py-gutter-xl text-center">
-            <EmptyState
-              icon={<CreditCard className="h-5 w-5 text-on-surface-variant" />}
-              title="No expenses found"
-              description={search ? 'Try adjusting your search or filters' : selectedCategory !== 'all' ? 'No expenses match your filters' : 'No expenses in the system yet'}
-            />
+            {!loadError && (
+              <EmptyState
+                icon={<CreditCard className="h-5 w-5 text-on-surface-variant" />}
+                title="No expenses found"
+                description={search ? 'Try adjusting your search or filters' : selectedCategory !== 'all' ? 'No expenses match your filters' : 'No expenses in the system yet'}
+              />
+            )}
           </CardContent>
         </Card>
       )}

@@ -50,13 +50,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       let myGroups: ApiGroup[] = [];
       try {
         // Refresh the session first. If there is no token or it is invalid,
-        // refreshSessionViaCookie() returns null and we skip all follow-up calls
-        // instead of firing repeated /auth/refresh or /auth/me requests.
+        // refreshSessionViaCookie() returns null and we skip all follow-up calls.
         refreshed = await refreshSessionViaCookie();
 
         if (refreshed) {
           // Only fetch groups if the session is valid. If listGroups 401s (token
           // expired between refresh and this call), retry once after the refresh.
+          // Non-401 errors (429 rate-limit, 5xx, network) must NOT log the user
+          // out — keep the session and show an empty/error state instead.
           try {
             myGroups = await apiClient.listGroups();
           } catch (err) {
@@ -68,7 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 myGroups = [];
               }
             } else {
-              throw err;
+              myGroups = [];
             }
           }
         }

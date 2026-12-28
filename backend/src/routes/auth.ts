@@ -67,6 +67,17 @@ const passwordResetSubmitLimiter = rateLimit({
   message: { error: 'Too many reset attempts. Please try again later.' },
 });
 
+// Dedicated login rate limiter — stricter than the global API limiter to
+// mitigate brute-force / credential-stuffing attempts without throttling
+// dashboard reads or other authenticated traffic.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many login attempts. Please try again later.' },
+});
+
 const resetRequestMessage = 'If an account exists for that email, reset instructions will be sent.';
 const resetServiceUnavailableMessage = 'Password reset is temporarily unavailable. Please try again later.';
 
@@ -179,7 +190,7 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
 });
 
 // POST /auth/login
-router.post('/login', validate(loginSchema), async (req: Request, res: Response) => {
+router.post('/login', loginLimiter, validate(loginSchema), async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
 
