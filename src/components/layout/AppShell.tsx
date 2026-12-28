@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { History, Home, UserRound, UsersRound, MessageCircle } from 'lucide-react';
+import { History, Home, UsersRound, MessageCircle } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
 import { AppHeader } from './AppHeader';
 import { Sidebar } from './Sidebar';
@@ -76,7 +76,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   { to: '/member/home', label: 'Home', Icon: Home, extraActive: false },
                   { to: '/member/groups', label: 'Groups', Icon: UsersRound, extraActive: groupsContextActive },
                   { to: '/member/activity', label: 'Activity', Icon: History, extraActive: false },
-                  { to: '/member/profile', label: 'Profile', Icon: UserRound, extraActive: false },
                   { to: '/member/feedback', label: 'Feedback', Icon: MessageCircle, extraActive: false },
                 ].map(({ to, label, Icon, extraActive }) => (
                   <NavLink

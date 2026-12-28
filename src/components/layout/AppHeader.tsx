@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -87,12 +88,17 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </Button>
         )}
         {user && (
-          <div className="flex items-center gap-gutter-sm">
-            <Avatar name={user.name} src={user.avatar} size="sm" />
-            <span className="hidden sm:inline text-label-lg font-label text-on-surface">
+          <Link
+            to="/member/profile"
+            aria-label="Open profile"
+            title="Profile"
+            className="flex items-center gap-gutter-sm min-h-11 min-w-11 justify-center rounded-full px-1.5 hover:bg-surface-container transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Avatar name={user.name} src={user.avatar} size="md" />
+            <span className="hidden sm:inline text-label-lg font-label text-on-surface pr-1.5">
               {user.name}
             </span>
-          </div>
+          </Link>
         )}
       </div>
     </header>

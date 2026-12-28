@@ -1,5 +1,5 @@
 import { config } from '../config/env';
-import { supabaseAdmin, uploadFile, deleteFile, ensureBucketExists, STORAGE_BUCKET } from '../config/supabase';
+import { supabaseAdmin, uploadFile, deleteFile, ensureBucketExists, createSignedUrl, STORAGE_BUCKET } from '../config/supabase';
 import { prisma } from '../config/prisma';
 import { ApiError } from '../utils/errors';
 
@@ -48,6 +48,30 @@ export async function uploadQrCode(userId: string, file: Express.Multer.File): P
   return { ...result, fileName: file.originalname, fileSize: file.size, mimeType: file.mimetype };
 }
 
+export async function resolveAvatarUrl(avatarUrl?: string | null): Promise<string | null> {
+  if (!avatarUrl) return null;
+  if (avatarUrl.startsWith('preset:')) return avatarUrl;
+
+  let storagePath: string | null = null;
+  if (avatarUrl.startsWith('storage:')) {
+    storagePath = avatarUrl.slice('storage:'.length);
+  } else {
+    const publicPrefix = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
+    const idx = avatarUrl.indexOf(publicPrefix);
+    if (idx !== -1) {
+      storagePath = avatarUrl.slice(idx + publicPrefix.length).split('?')[0];
+    }
+  }
+
+  if (!storagePath) return avatarUrl;
+
+  try {
+    return await createSignedUrl(storagePath, 60 * 60 * 24);
+  } catch {
+    return null;
+  }
+}
+
 export async function uploadAvatar(userId: string, file: Express.Multer.File): Promise<UploadResult> {
   validateFile(file);
   await ensureBucketExists();
@@ -66,10 +90,12 @@ export async function uploadAvatar(userId: string, file: Express.Multer.File): P
 
   await prisma.user.update({
     where: { id: userId },
-    data: { avatarUrl: result.publicUrl },
+    data: { avatarUrl: `storage:${result.path}` },
   });
 
-  return { ...result, fileName: file.originalname, fileSize: file.size, mimeType: file.mimetype };
+  const signedUrl = await createSignedUrl(result.path, 60 * 60 * 24).catch(() => result.publicUrl);
+
+  return { ...result, publicUrl: signedUrl, fileName: file.originalname, fileSize: file.size, mimeType: file.mimetype };
 }
 
 export async function uploadReceipt(userId: string, file: Express.Multer.File, expenseId?: string): Promise<UploadResult> {

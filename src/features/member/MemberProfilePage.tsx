@@ -251,14 +251,18 @@ export const MemberProfilePage: React.FC = () => {
       {/* Profile Header */}
       <Card>
         <CardContent className="p-gutter-lg space-y-gutter-lg">
-          <div className="flex min-w-0 items-center gap-gutter-lg">
-            <Avatar name={profile?.name || 'User'} src={profile?.avatar} size="lg" />
+          <div className="flex min-w-0 items-center gap-gutter-md sm:gap-gutter-lg">
+            <Avatar
+              name={profile?.name || 'User'}
+              src={profile?.avatar}
+              size="lg"
+              className="h-16 w-16 text-base"
+            />
             <div className="min-w-0 flex-1">
-              <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
-              <p className="break-all text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
-              <div className="flex flex-wrap items-center gap-gutter-md mt-gutter-md">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
                 <span
-                  className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-label ${
                     profile?.role === 'super_admin'
                       ? 'bg-accent-tint text-on-accent-tint'
                       : 'bg-surface-container-high text-on-surface'
@@ -266,24 +270,38 @@ export const MemberProfilePage: React.FC = () => {
                 >
                   {profile?.role === 'super_admin' ? 'Super Admin' : 'Member'}
                 </span>
-                <span className="text-body-sm text-on-surface-variant">
-                  Member since{' '}
-                  {profile?.createdAt
-                    ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : '—'}
-                </span>
               </div>
+              <p className="break-all text-body-sm text-on-surface-variant mt-0.5">{profile?.email}</p>
+              <p className="text-body-xs text-on-surface-variant mt-1.5">
+                Member since{' '}
+                {profile?.createdAt
+                  ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
+                      month: 'long',
+                      year: 'numeric',
+                    })
+                  : '—'}
+              </p>
             </div>
           </div>
 
-          <div className="pt-gutter-md border-t border-outline-variant">
-            <p className="text-label-md font-label text-on-surface mb-gutter-sm">
-              Choose an avatar
-            </p>
-            <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Choose profile avatar">
+          <div className="pt-gutter-md border-t border-outline-variant space-y-gutter-sm">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-label-md font-label text-on-surface">
+                Choose an avatar
+              </p>
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 text-label-sm font-label text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer shrink-0">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{savingAvatar ? 'Uploading…' : 'Upload photo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={savingAvatar}
+                  onChange={handleAvatarUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-5 sm:grid-cols-9 gap-2.5 justify-items-center pt-1" role="group" aria-label="Choose profile avatar">
               <button
                 type="button"
                 disabled={savingAvatar}
@@ -322,17 +340,6 @@ export const MemberProfilePage: React.FC = () => {
                   </button>
                 );
               })}
-              <label className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 text-label-sm font-label text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer">
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{savingAvatar ? 'Uploading…' : 'Upload photo'}</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={savingAvatar}
-                  onChange={handleAvatarUpload}
-                  className="sr-only"
-                />
-              </label>
             </div>
           </div>
         </CardContent>

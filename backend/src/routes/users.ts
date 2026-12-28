@@ -5,7 +5,7 @@ import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl, uploadAvatar } from '../services/files';
+import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl, uploadAvatar, resolveAvatarUrl } from '../services/files';
 import multer from 'multer';
 
 const router = Router();
@@ -67,9 +67,12 @@ router.get('/me/profile', authenticate, asyncHandler(async (req: Request, res: R
     qrCodeUrl = await getQrCodeSignedUrl(user.id);
   }
 
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+
   res.json({
     user: {
       ...user,
+      avatarUrl: resolvedAvatarUrl,
       paymentProfile: user.paymentProfile ? { ...user.paymentProfile, qrCodeUrl } : null,
       groupCount: user._count.groupMembers,
     },
@@ -100,7 +103,8 @@ router.patch('/me/profile', authenticate, validate(updateProfileSchema), asyncHa
     category: 'MEMBER',
   });
 
-  res.json({ user });
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+  res.json({ user: { ...user, avatarUrl: resolvedAvatarUrl } });
 }));
 
 router.post('/me/profile/avatar', authenticate, upload.single('avatar'), asyncHandler(async (req: Request, res: Response) => {
@@ -277,7 +281,8 @@ router.get('/:userId', authenticate, requireSuperAdmin, asyncHandler(async (req:
     },
   });
 
-  res.json({ user });
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+  res.json({ user: { ...user, avatarUrl: resolvedAvatarUrl } });
 }));
 
 router.post('/:userId/suspend', authenticate, requireSuperAdmin, validate(suspendUserSchema), asyncHandler(async (req: Request, res: Response) => {

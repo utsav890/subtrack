@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sprout,
   Wallet,
@@ -55,6 +55,12 @@ export const Avatar: React.FC<AvatarProps> = ({
   size = 'md',
   className = '',
 }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
+
   const preset = src ? AVATAR_PRESETS.find((p) => p.id === src) : undefined;
 
   if (preset) {
@@ -75,11 +81,12 @@ export const Avatar: React.FC<AvatarProps> = ({
     );
   }
 
-  if (src && /^https?:\/\//i.test(src)) {
+  if (src && /^https?:\/\//i.test(src) && !imgError) {
     return (
       <img
         src={src}
         alt={name}
+        onError={() => setImgError(true)}
         className={[
           'rounded-full object-cover shrink-0 select-none border border-outline-variant',
           sizeMap[size],

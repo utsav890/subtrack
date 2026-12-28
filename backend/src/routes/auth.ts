@@ -10,6 +10,7 @@ import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { ApiError, asyncHandler } from '../utils/errors';
 import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
+import { resolveAvatarUrl } from '../services/files';
 import { validate } from '../middleware/validation';
 import {
   assertPasswordResetEmailConfigured,
@@ -225,7 +226,7 @@ router.post('/login', loginLimiter, validate(loginSchema), async (req: Request, 
         email: user.email,
         name: user.name,
         role: user.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(user.avatarUrl),
         themePreference: user.themePreference,
         createdAt: user.createdAt,
       },
@@ -296,7 +297,7 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
         email: user.email,
         name: user.name,
         role: user.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(user.avatarUrl),
         themePreference: user.themePreference,
         createdAt: user.createdAt,
       },
@@ -334,7 +335,7 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
         email: req.user!.email,
         name: req.user!.name,
         role: req.user!.role,
-        avatarUrl: req.user!.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(req.user!.avatarUrl),
         themePreference: req.user!.themePreference,
         createdAt: req.user!.createdAt,
       },
