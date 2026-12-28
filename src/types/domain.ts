@@ -2,7 +2,7 @@ export type UserRole = 'super_admin' | 'admin' | 'member';
 export type ThemePreference = 'light' | 'dark';
 export type GroupRole = 'admin' | 'member';
 export type MemberStatus = 'active' | 'invited' | 'inactive';
-export type SplitMethod = 'equal' | 'custom';
+export type SplitMethod = 'equal' | 'custom' | 'exact' | 'percentage' | 'shares';
 export type SettlementStatus = 'pending' | 'partial' | 'completed';
 export type PaymentMethod = 'upi' | 'cash' | 'bank_transfer';
 export type ExpenseCategory =
@@ -56,6 +56,13 @@ export interface ExpenseShare {
   paidAt?: string;
 }
 
+export interface ExpensePayer {
+  memberId: string;
+  amount: number | string;
+  amountPaise?: number;
+  member?: { id: string; name: string };
+}
+
 export interface Expense {
   id: string;
   groupId: string;
@@ -67,6 +74,7 @@ export interface Expense {
   participants: string[]; // memberIds
   splitMethod: SplitMethod;
   shares: ExpenseShare[];
+  payers?: ExpensePayer[];
   description?: string;
   createdBy: string; // userId
   createdAt: string;

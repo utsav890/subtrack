@@ -79,7 +79,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         whileTap={{ scale: 0.98 }}
         className={[
           'inline-flex items-center justify-center whitespace-nowrap transition-colors duration-state-change outline-none select-none cursor-pointer',
-          'disabled:opacity-50 disabled:cursor-not-allowed',
+          'disabled:bg-surface-container-high disabled:text-on-surface-variant disabled:border-outline-variant disabled:opacity-100 disabled:cursor-not-allowed',
           variantClasses[variant],
           sizeClasses[size],
           className,

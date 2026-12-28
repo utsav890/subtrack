@@ -7,7 +7,7 @@ import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
-import { calculateGroupBalances, getGroupBalanceSummary } from '../services/balance';
+import { calculateMemberBalance, getGroupBalanceSummary } from '../services/balance';
 
 const router = Router();
 
@@ -100,7 +100,7 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
   const balances = await getGroupBalanceSummary(group.id);
 
   const recentExpenses = await prisma.expense.findMany({
-    where: { groupId: group.id },
+    where: { groupId: group.id, deletedAt: null, reversedAt: null },
     orderBy: { date: 'desc' },
     take: 5,
     include: { paidBy: { select: { name: true } } },
@@ -112,7 +112,12 @@ router.get('/:groupId', authenticate, requireGroupMember(), asyncHandler(async (
       memberCount: group._count.members,
       expenseCount: group._count.expenses,
     },
+    currentMember: req.user!.groupMember,
     balances: balances.memberBalances,
+    pairwiseBalances: balances.pairwiseBalances,
+    smartTransfers: balances.smartTransfers,
+    totalExpenses: balances.totalExpenses,
+    totalOutstanding: balances.totalOutstanding,
     recentExpenses,
   });
 }));
@@ -211,6 +216,13 @@ router.patch('/:groupId', authenticate, requireSuperAdmin, validate(updateGroupS
 
 router.delete('/:groupId', authenticate, requireSuperAdmin, asyncHandler(async (req: Request, res: Response) => {
   const group = await prisma.group.findUniqueOrThrow({ where: { id: req.params.groupId } });
+  const [expenseCount, settlementCount] = await Promise.all([
+    prisma.expense.count({ where: { groupId: group.id } }),
+    prisma.settlement.count({ where: { groupId: group.id } }),
+  ]);
+  if (expenseCount > 0 || settlementCount > 0) {
+    throw ApiError.conflict('This group has financial history and cannot be deleted.');
+  }
 
   await prisma.group.delete({ where: { id: group.id } });
 
@@ -306,6 +318,28 @@ router.post('/:groupId/members', authenticate, requireGroupMember(), requireLoca
   res.status(existing ? 200 : 201).json({ member });
 }));
 
+router.delete('/:groupId/members/me', authenticate, requireGroupMember(), asyncHandler(async (req: Request, res: Response) => {
+  const member = req.user!.groupMember!;
+  const group = await prisma.group.findUniqueOrThrow({ where: { id: member.groupId }, select: { name: true, ownerId: true } });
+  if (group.ownerId === req.user!.id) {
+    throw ApiError.badRequest('The group owner cannot leave the group');
+  }
+  const balance = await calculateMemberBalance(member.groupId, member.id);
+  if (!balance.isZero()) {
+    throw ApiError.conflict('Settle your balance before leaving the group');
+  }
+  await prisma.groupMember.update({ where: { id: member.id }, data: { status: 'INACTIVE' } });
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'left group',
+    target: group.name,
+    category: 'MEMBER',
+    groupId: member.groupId,
+  });
+  res.json({ success: true });
+}));
+
 router.delete('/:groupId/members/:memberId', authenticate, requireSuperAdmin, asyncHandler(async (req: Request, res: Response) => {
   const { groupId, memberId } = req.params;
 
@@ -368,6 +402,18 @@ router.get('/:groupId/balances', authenticate, requireGroupMember(), asyncHandle
   const summary = await getGroupBalanceSummary(req.params.groupId);
   res.json(summary);
 }));
+
+router.get('/:groupId/settlement-plan', authenticate, requireGroupMember(), asyncHandler(async (req: Request, res: Response) => {
+  const summary = await getGroupBalanceSummary(req.params.groupId);
+  res.json({
+    groupId: summary.groupId,
+    groupName: summary.groupName,
+    transfers: summary.smartTransfers,
+    pairwiseBalances: summary.pairwiseBalances,
+    memberBalances: summary.memberBalances,
+  });
+}));
+
 
 router.get('/:groupId/activity', authenticate, requireGroupMember(), asyncHandler(async (req: Request, res: Response) => {
   const activities = await prisma.activity.findMany({

@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env';
 import { prisma } from '../config/prisma';
+import { supabaseAdmin } from '../config/supabase';
 
 export interface JWTPayload {
   userId: string;
@@ -19,27 +20,52 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return res.status(401).json({ error: 'Authentication required' });
     }
 
-    const decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        avatarUrl: true,
-        emailVerified: true,
-        tokenVersion: true,
-        themePreference: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    let decoded: JWTPayload | null = null;
+    try {
+      decoded = jwt.verify(token, config.jwtSecret) as JWTPayload;
+    } catch {
+      // Existing local JWT session was not valid. Supabase access tokens are
+      // verified with the Supabase Auth service as a second supported path.
+      decoded = null;
+    }
+
+    const userSelect = {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      avatarUrl: true,
+      emailVerified: true,
+      tokenVersion: true,
+      themePreference: true,
+      createdAt: true,
+      updatedAt: true,
+    };
+
+    let user = decoded
+      ? await prisma.user.findUnique({ where: { id: decoded.userId }, select: userSelect })
+      : null;
+
+    if (!user && token.split('.').length === 3) {
+      try {
+        const { data, error } = await supabaseAdmin.auth.getUser(token);
+        // Only accept a verified Supabase email identity. This prevents a
+        // Supabase account from claiming a local account with the same email.
+        if (!error && data.user?.email && data.user.email_confirmed_at) {
+          user = await prisma.user.findFirst({
+            where: { email: { equals: data.user.email, mode: 'insensitive' } },
+            select: userSelect,
+          });
+        }
+      } catch {
+        user = null;
+      }
+    }
 
     if (!user) {
-      return res.status(401).json({ error: 'User not found' });
+      return res.status(401).json({ error: 'Invalid or expired session' });
     }
-    if ((decoded.tokenVersion ?? 0) !== user.tokenVersion) {
+    if (decoded && (decoded.tokenVersion ?? 0) !== user.tokenVersion) {
       return res.status(401).json({ error: 'Session expired' });
     }
 

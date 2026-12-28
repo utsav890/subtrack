@@ -350,20 +350,28 @@ const realApiClient = {
     amount: number;
     category: ExpenseCategory;
     date: string;
-    paidBy: string;
+    paidBy?: string;
+    payers?: Array<{ memberId: string; amount: number | string }>;
     participants: string[];
     splitMethod: SplitMethod;
-    customShares?: Record<string, number>;
+    customShares?: Record<string, number | string>;
+    percentageShares?: Record<string, number | string>;
+    shareWeights?: Record<string, number | string>;
     description?: string;
+    idempotencyKey?: string;
   }) {
-    return fetchApi<Expense>('/expenses', {
+    const idempotencyKey = data.idempotencyKey || (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+    const result = await fetchApi<{ expense: Expense }>('/expenses', {
       method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({
         ...data,
+        idempotencyKey,
         category: data.category.toUpperCase(),
         splitMethod: data.splitMethod.toUpperCase(),
       }),
     });
+    return result.expense ?? result;
   },
 
   async updateExpense(expenseId: string, data: Partial<Expense>) {
@@ -470,76 +478,148 @@ const realApiClient = {
     return fetchApi('/notifications/read-all', { method: 'PATCH' });
   },
 
+  async getFinancialSummary() {
+    return fetchApi<any>('/financial/summary');
+  },
+
+  async getGroupSettlementPlan(groupId: string) {
+    return fetchApi<{
+      groupId: string;
+      groupName: string;
+      transfers: Array<{ fromMemberId: string; toMemberId: string; amount: string | number }>;
+      pairwiseBalances: Array<{ fromMemberId: string; toMemberId: string; amount: string | number }>;
+      memberBalances: Array<{ memberId: string; netBalance: string | number; netBalancePaise: number }>;
+    }>(`/groups/${groupId}/settlement-plan`);
+  },
+
+  async leaveGroup(groupId: string) {
+    return fetchApi<{ success: boolean }>(`/groups/${groupId}/members/me`, { method: 'DELETE' });
+  },
+
   // Dashboard
   async getDashboardData(): Promise<{
     totalOwed: number;
     totalOwe: number;
-    groups: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }>;
+    netBalance: number;
+    groups: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; currentMemberId?: string; recentExpenses: Expense[] }>;
     recentExpenses: Expense[];
     pendingSettlements: Settlement[];
+    upcomingSubscriptions: any[];
+    personalSummary: { month: string; spent: number; budget: number; utilizationPercent: number } | null;
   }> {
-    const groups = await apiClient.listGroups();
-    const groupSummaries: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }> = [];
-    let totalOwed = 0;
-    let totalOwe = 0;
-    const allRecentExpenses: Expense[] = [];
-    const allPendingSettlements: Settlement[] = [];
-
-    for (const group of groups ?? []) {
-      try {
-        const detail = await apiClient.getGroup(String(group.id));
-        const memberCount = (group as any).memberCount ?? (detail.group as any).memberCount ?? detail.balances?.length ?? 0;
-        const [allExpenses, allSettlements] = await Promise.all([
-          apiClient.listGroupExpenses(String(group.id)).catch(() => []),
-          apiClient.listGroupSettlements(String(group.id)).catch(() => []),
-        ]);
-        const totalExpenses = allExpenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
-        const currentMemberId = detail.currentMember?.id || '';
-        const myBalance = detail.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance ?? 0;
-        const groupRecentExpenses = (detail.recentExpenses || []).map((expense: any) =>
-          normalizeExpense({
-            ...expense,
-            groupName: expense.groupName ?? detail.group?.name ?? group.name,
-          }),
-        );
-
-        if (myBalance > 0) totalOwed += myBalance;
-        else totalOwe += Math.abs(myBalance);
-
-        groupSummaries.push({
-          group: detail.group,
-          memberCount: Number(memberCount),
-          totalExpenses,
-          myBalance,
-          recentExpenses: groupRecentExpenses,
-        });
-
-        allRecentExpenses.push(...groupRecentExpenses);
-        allPendingSettlements.push(
-          ...(allSettlements as NormalizedSettlement[]).filter((settlement) => settlement.status !== 'completed'),
-        );
-      } catch {
-        groupSummaries.push({
-          group,
-          memberCount: 0,
-          totalExpenses: 0,
-          myBalance: 0,
-          recentExpenses: [],
-        });
-      }
-    }
-
-    const recentExpenses = allRecentExpenses
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 5);
+    // One backend calculation feeds the dashboard. React never recalculates balances.
+    const summary = await fetchApi<any>('/financial/summary');
+    const groups = (summary.groups || []).map((row: any) => ({
+      group: row.group,
+      memberCount: Number(row.memberCount ?? 0),
+      totalExpenses: Number(row.totalExpenses ?? 0),
+      myBalance: Number(row.myBalance ?? 0),
+      currentMemberId: row.currentMemberId,
+      recentExpenses: (row.recentExpenses || []).map((expense: any) =>
+        normalizeExpense({ ...expense, groupName: expense.groupName ?? row.group?.name }),
+      ),
+    }));
 
     return {
-      totalOwed,
-      totalOwe,
-      groups: groupSummaries,
-      recentExpenses,
-      pendingSettlements: allPendingSettlements.slice(0, 5),
+      totalOwed: Number(summary.totalOwed ?? 0),
+      totalOwe: Number(summary.totalOwe ?? 0),
+      netBalance: Number(summary.netBalance ?? 0),
+      groups,
+      recentExpenses: (summary.recentExpenses || []).map((expense: any) => normalizeExpense(expense)),
+      pendingSettlements: (summary.pendingSettlements || []).map((settlement: any) => normalizeSettlement(settlement)),
+      upcomingSubscriptions: summary.upcomingSubscriptions || [],
+      personalSummary: summary.personalSummary
+        ? {
+          month: summary.personalSummary.month,
+          spent: Number(summary.personalSummary.spent ?? 0),
+          budget: Number(summary.personalSummary.budget ?? 0),
+          utilizationPercent: Number(summary.personalSummary.utilizationPercent ?? 0),
+        }
+        : null,
     };
+  },
+
+  // Personal expenses
+  async listPersonalExpenses(month?: string) {
+    const query = month ? `?month=${encodeURIComponent(month)}` : '';
+    const result = await fetchApi<any>(`/personal-expenses${query}`);
+    return {
+      expenses: (result.expenses || []).map((expense: any) => ({
+        ...expense,
+        amount: Number(expense.amount ?? 0),
+        amountPaise: Number(expense.amountPaise ?? 0),
+      })),
+      summary: {
+        ...result.summary,
+        totalSpent: Number(result.summary?.totalSpent ?? 0),
+        budget: Number(result.summary?.budget ?? 0),
+        remaining: Number(result.summary?.remaining ?? 0),
+        categoryBreakdown: (result.summary?.categoryBreakdown || []).map((row: any) => ({
+          ...row,
+          spent: Number(row.spent ?? 0),
+        })),
+        trends: (result.summary?.trends || []).map((row: any) => ({
+          ...row,
+          spent: Number(row.spent ?? 0),
+        })),
+      },
+    };
+  },
+
+  async createPersonalExpense(data: { title: string; amount: number | string; category: string; date?: string; description?: string; idempotencyKey?: string }) {
+    const idempotencyKey = data.idempotencyKey || (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+    const result = await fetchApi<{ expense: any }>('/personal-expenses', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({ ...data, idempotencyKey }),
+    });
+    return { ...result, expense: { ...result.expense, amount: Number(result.expense.amount ?? 0), amountPaise: Number(result.expense.amountPaise ?? 0) } };
+  },
+
+  async updatePersonalExpense(id: string, data: { title?: string; amount?: number | string; category?: string; date?: string; description?: string }) {
+    const result = await fetchApi<{ expense: any }>(`/personal-expenses/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+    return { ...result, expense: { ...result.expense, amount: Number(result.expense.amount ?? 0), amountPaise: Number(result.expense.amountPaise ?? 0) } };
+  },
+
+  async deletePersonalExpense(id: string) {
+    return fetchApi<{ success: boolean }>(`/personal-expenses/${id}`, { method: 'DELETE' });
+  },
+
+  async setPersonalBudget(data: { month?: string; amount: number | string }) {
+    return fetchApi<{ budget: any }>('/personal-expenses/budget', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // Subscriptions (member/group scope)
+  async listSubscriptions() {
+    return fetchApi<{ subscriptions: any[] }>('/subscriptions');
+  },
+
+  async createSubscription(data: { groupId: string; name: string; amount: number | string; billingCycle: string; nextRenewalDate: string; ownerMemberId?: string; participantIds?: string[]; memberShares?: Record<string, number | string> }) {
+    return fetchApi<{ subscription: any }>('/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async renewSubscription(id: string) {
+    return fetchApi<{ success: boolean; expense: any; message: string; alreadyProcessed?: boolean }>(`/subscriptions/${id}/renew`, { method: 'POST' });
+  },
+
+  async cancelSubscription(id: string) {
+    return fetchApi<{ success: boolean; message: string }>(`/subscriptions/${id}`, { method: 'DELETE' });
+  },
+
+  async updateSubscription(id: string, data: { name?: string; amount?: number | string; billingCycle?: string; nextRenewalDate?: string; isActive?: boolean }) {
+    return fetchApi<{ subscription: any }>(`/subscriptions/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
   },
 
   async getGroupSummary(groupId: string) {
@@ -724,14 +804,18 @@ const realApiClient = {
   },
 
   async adminRenewSubscription(id: string) {
-    return fetchApi<{ success: true; expense: any; message: string }>(
+    return fetchApi<{ success: true; expense: any; message: string; alreadyProcessed?: boolean }>(
       `/admin/subscriptions/${id}/renew`,
       { method: 'POST' }
     );
   },
+
+  async adminDeleteSubscription(id: string) {
+    return fetchApi<{ success: boolean; message: string }>(`/admin/subscriptions/${id}`, { method: 'DELETE' });
+  },
 };
 
-export const apiClient = USE_MOCK ? mockApiClient : realApiClient;
+export const apiClient = (USE_MOCK ? mockApiClient : realApiClient) as typeof realApiClient;
 
 export const tokenStorage = {
   getAccess: () => localStorage.getItem('access_token'),

@@ -17,6 +17,7 @@ import { StateBanner } from '../../components/ui/StateBanner';
 interface DashboardData {
   totalOwed: number;
   totalOwe: number;
+  netBalance: number;
   groups: Array<{
     group: any;
     memberCount: number;
@@ -26,6 +27,8 @@ interface DashboardData {
   }>;
   recentExpenses: any[];
   pendingSettlements: any[];
+  upcomingSubscriptions: any[];
+  personalSummary: { month: string; spent: number; budget: number; utilizationPercent: number } | null;
 }
 
 export const MemberDashboardPage: React.FC = () => {
@@ -121,8 +124,8 @@ export const MemberDashboardPage: React.FC = () => {
         />
       )}
 
-      {/* Balance Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+      {/* Balance Summary - all values come from /financial/summary */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
         <Card>
           <CardHeader className="pb-gutter-sm">
             <div className="flex items-center justify-between">
@@ -154,6 +157,78 @@ export const MemberDashboardPage: React.FC = () => {
             <p className="text-body-sm text-on-surface-variant mt-1">
               To friends across all groups
             </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-gutter-sm">
+            <span className="text-label-lg font-label text-on-surface-variant">Net balance</span>
+          </CardHeader>
+          <CardContent>
+            <div className={`text-3xl font-display money tabular-nums ${
+              (data?.netBalance || 0) > 0 ? 'text-success' : (data?.netBalance || 0) < 0 ? 'text-danger' : 'text-on-surface'
+            }`}>
+              {(data?.netBalance || 0) > 0 ? '+' : ''}{formatCurrency(data?.netBalance || 0)}
+            </div>
+            <p className="text-body-sm text-on-surface-variant mt-1">
+              {(data?.netBalance || 0) > 0 ? 'You should receive this amount' : (data?.netBalance || 0) < 0 ? 'You should pay this amount' : 'All balances are even'}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Monthly personal summary and upcoming renewals */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="text-title-md font-title text-on-surface">Personal spending</span>
+              <Link to="/member/personal" className="text-label-md font-label text-primary hover:underline">
+                Open
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-display text-on-surface money tabular-nums">
+              {formatCurrency(data?.personalSummary?.spent || 0)}
+            </p>
+            <p className="text-body-sm text-on-surface-variant mt-1">
+              {data?.personalSummary?.budget
+                ? `Budget ${formatCurrency(data.personalSummary.budget)} • ${data.personalSummary.utilizationPercent}% used`
+                : 'No monthly budget set yet'}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="text-title-md font-title text-on-surface">Upcoming renewals</span>
+              <Link to="/member/subscriptions" className="text-label-md font-label text-primary hover:underline">
+                Manage
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {data?.upcomingSubscriptions && data.upcomingSubscriptions.length > 0 ? (
+              <div className="space-y-gutter-sm">
+                {data.upcomingSubscriptions.slice(0, 3).map((subscription) => (
+                  <div key={subscription.id} className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                    <div className="min-w-0">
+                      <p className="font-medium text-on-surface truncate">{subscription.name}</p>
+                      <p className="text-on-surface-variant">
+                        {subscription.group?.name || 'Group'} • {formatRelativeDate(subscription.nextRenewalDate)}
+                      </p>
+                    </div>
+                    <span className="font-medium text-on-surface money tabular-nums shrink-0">
+                      {formatCurrency(Number(subscription.amount || 0))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-body-sm text-on-surface-variant">No renewals in the next 30 days.</p>
+            )}
           </CardContent>
         </Card>
       </div>

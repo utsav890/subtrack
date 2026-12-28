@@ -68,6 +68,8 @@ export const SettlementPage: React.FC = () => {
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [youOwe, setYouOwe] = useState(0);
+  const [youAreOwed, setYouAreOwed] = useState(0);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -91,9 +93,10 @@ export const SettlementPage: React.FC = () => {
       return;
     }
 
-    const [memberRows, settlementRows] = await Promise.all([
+    const [memberRows, settlementRows, plan] = await Promise.all([
       apiClient.listGroupMembers(selectedGroupId),
       apiClient.listGroupSettlements(selectedGroupId),
+      apiClient.getGroupSettlementPlan(selectedGroupId).catch(() => null),
     ]);
 
     let myMemberId: string | null = null;
@@ -102,6 +105,16 @@ export const SettlementPage: React.FC = () => {
     });
     setCurrentMemberId(myMemberId);
     setSettlements(settlementRows);
+
+    const myPlanBalance = plan?.memberBalances?.find((row) => row.memberId === myMemberId);
+    const netBalance = Number(myPlanBalance?.netBalance ?? 0);
+    if (myPlanBalance) {
+      setYouAreOwed(Math.max(0, netBalance));
+      setYouOwe(Math.max(0, -netBalance));
+    } else {
+      setYouAreOwed(0);
+      setYouOwe(0);
+    }
   }, [user, selectedGroupId]);
 
   useEffect(() => {
@@ -312,11 +325,7 @@ export const SettlementPage: React.FC = () => {
               You Owe
             </p>
             <p className="text-2xl font-display text-danger money tabular-nums mt-1">
-              {formatCurrency(
-                pendingSettlements
-                  .filter((s) => s.fromMemberId === currentMemberId)
-                  .reduce((total, s) => total + remainingFor(s), 0),
-              )}
+              {formatCurrency(youOwe)}
             </p>
           </CardContent>
         </Card>
@@ -326,11 +335,7 @@ export const SettlementPage: React.FC = () => {
               You’re Owed
             </p>
             <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {formatCurrency(
-                pendingSettlements
-                  .filter((s) => s.toMemberId === currentMemberId)
-                  .reduce((total, s) => total + remainingFor(s), 0),
-              )}
+              {formatCurrency(youAreOwed)}
             </p>
           </CardContent>
         </Card>

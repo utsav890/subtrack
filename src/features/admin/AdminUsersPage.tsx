@@ -151,13 +151,13 @@ export const AdminUsersPage: React.FC = () => {
               {filteredUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                  className="flex flex-col gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-gutter-md min-w-0">
+                  <div className="flex items-center gap-gutter-md min-w-0 w-full sm:w-auto">
                     <Avatar name={u.name} size="md" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-gutter-sm">
-                        <p className="text-body-md font-medium text-on-surface truncate">{u.name}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-gutter-xs">
+                        <p className="text-body-md font-medium text-on-surface break-words">{u.name}</p>
                         {u.id === user?.id && (
                           <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
                             You
@@ -170,13 +170,13 @@ export const AdminUsersPage: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <p className="text-body-sm text-on-surface-variant truncate">{u.email}</p>
+                      <p className="text-body-sm text-on-surface-variant break-all sm:truncate">{u.email}</p>
                       <p className="text-body-xs text-on-surface-variant">
                         Joined {formatRelativeDate(u.createdAt)}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-gutter-sm shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0 sm:justify-end">
                     <span
                       className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
                         u.status === 'active'

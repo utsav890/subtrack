@@ -50,6 +50,30 @@
       "destination": "https://subtrack-api-w248.onrender.com/notifications/:path*"
     },
     {
+      "source": "/financial",
+      "destination": "https://subtrack-api-w248.onrender.com/financial"
+    },
+    {
+      "source": "/financial/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/financial/:path*"
+    },
+    {
+      "source": "/personal-expenses",
+      "destination": "https://subtrack-api-w248.onrender.com/personal-expenses"
+    },
+    {
+      "source": "/personal-expenses/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/personal-expenses/:path*"
+    },
+    {
+      "source": "/subscriptions",
+      "destination": "https://subtrack-api-w248.onrender.com/subscriptions"
+    },
+    {
+      "source": "/subscriptions/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/subscriptions/:path*"
+    },
+    {
       "source": "/admin/:path*",
       "has": [
         {

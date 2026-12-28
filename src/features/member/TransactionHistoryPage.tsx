@@ -6,10 +6,11 @@ import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
-import { CATEGORY_ICONS } from '../../data/mockData';
+import { CategoryIcon } from '../../components/ui/CategoryIcon';
 import { ArrowRight, CheckCircle, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { StateBanner } from '../../components/ui/StateBanner';
 
 interface Expense {
   id: string;
@@ -57,11 +58,14 @@ export const TransactionHistoryPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterType>('all');
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
+        setLoadError(null);
         const groupList = await apiClient.listGroups();
         const [expenseLists, settlementLists] = await Promise.all([
           Promise.all(groupList.map((group) => apiClient.listGroupExpenses(group.id).catch(() => []))),
@@ -83,13 +87,13 @@ export const TransactionHistoryPage: React.FC = () => {
         setSettlements(allSettlements);
         setGroups(groupList);
       } catch (err) {
-        // Error handled by empty state
+        setLoadError(err instanceof Error ? err.message : 'Failed to load activity');
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, []);
+  }, [reloadToken]);
 
   const filteredItems = useMemo(() => {
     let items: Array<{ type: 'expense' | 'settlement'; data: any; date: string }> = [];
@@ -147,6 +151,16 @@ export const TransactionHistoryPage: React.FC = () => {
         title="Activity"
         subtitle="Your expense and settlement history"
       />
+
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load activity"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={() => setReloadToken((value) => value + 1)}
+        />
+      )}
 
       {/* Filters */}
       <Card>
@@ -209,9 +223,7 @@ export const TransactionHistoryPage: React.FC = () => {
                         <div className="flex items-center gap-gutter-md min-w-0">
                           {item.type === 'expense' ? (
                             <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                              <span className="material-symbols-outlined text-[20px] text-on-accent-tint" aria-hidden="true">
-                                {CATEGORY_ICONS[item.data.category as keyof typeof CATEGORY_ICONS] || 'receipt'}
-                              </span>
+                              <CategoryIcon category={item.data.category} className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                             </div>
                           ) : (
                             <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${

@@ -35,6 +35,9 @@ enum MemberStatus {
 enum SplitMethod {
   EQUAL
   CUSTOM
+  PERCENTAGE
+  EXACT
+  SHARES
 }
 
 enum SettlementStatus {
@@ -108,6 +111,10 @@ model User {
   feedbacks         Feedback[]
   feedbackAsAdmin   Feedback[] @relation("FeedbackAdmin")
   createdSubscriptions Subscription[] @relation("SubscriptionCreator")
+  personalExpenses  PersonalExpense[]
+  personalBudgets   PersonalBudget[]
+  financialTransactions FinancialTransaction[] @relation("TransactionCreator")
+  auditLogs         AuditLog[] @relation("AuditActor")
 
   @@index([email])
   @@index([role])
@@ -142,6 +149,8 @@ model Group {
   settlements Settlement[]
   activities  Activity[]
   subscriptions Subscription[]
+  financialTransactions FinancialTransaction[]
+  auditLogs   AuditLog[]
 
   @@index([ownerId])
 }
@@ -167,6 +176,9 @@ model GroupMember {
   fromSettlements Settlement[] @relation("SettlementFromMember")
   toSettlements   Settlement[] @relation("SettlementToMember")
   payments  Payment[]   @relation("PaymentMember")
+  expensePayers ExpensePayer[]
+  ownedSubscriptions Subscription[] @relation("SubscriptionOwner")
+  subscriptionMembers SubscriptionMember[]
 
   @@unique([groupId, userId])
   @@index([groupId])
@@ -186,6 +198,9 @@ model Expense {
   splitMethod   SplitMethod   @default(EQUAL)
   description   String?
   createdById   String        // User ID
+  idempotencyKey String?      @unique
+  deletedAt     DateTime?
+  reversedAt    DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
@@ -195,7 +210,11 @@ model Expense {
   participantsM GroupMember[]  @relation("ExpenseParticipant")
   creator       User           @relation("ExpenseCreator", fields: [createdById], references: [id], onDelete: Restrict)
   shares        ExpenseShare[]
+  payers        ExpensePayer[]
+  revisions     ExpenseRevision[]
   settlements   Settlement[]
+  billingCycles BillingCycle[]
+  transactions  FinancialTransaction[]
 
   @@index([groupId])
   @@index([paidById])
@@ -238,6 +257,7 @@ model Settlement {
   fromMember  GroupMember  @relation("SettlementFromMember", fields: [fromMemberId], references: [id], onDelete: Restrict)
   toMember    GroupMember  @relation("SettlementToMember", fields: [toMemberId], references: [id], onDelete: Restrict)
   payments    Payment[]
+  transactions FinancialTransaction[]
 
   @@index([groupId])
   @@index([fromMemberId])
@@ -261,11 +281,13 @@ model Payment {
   confirmedById     String?       // User ID of confirmer
   rejectedAt        DateTime?
   rejectedById      String?       // User ID of rejecter
+  idempotencyKey    String?       @unique
 
   // Relations
   settlement        Settlement    @relation(fields: [settlementId], references: [id], onDelete: Cascade)
   member            GroupMember   @relation("PaymentMember", fields: [memberId], references: [id], onDelete: Restrict)
   confirmer         User?         @relation("PaymentConfirmer", fields: [confirmedById], references: [id], onDelete: SetNull)
+  transactions      FinancialTransaction[]
 
   @@index([settlementId])
   @@index([memberId])
@@ -348,16 +370,173 @@ model Subscription {
   nextRenewalDate DateTime
   isActive      Boolean  @default(true)
   createdBy     String
+  ownerMemberId String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // Relations
   group   Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   creator User     @relation("SubscriptionCreator", fields: [createdBy], references: [id])
+  ownerMember   GroupMember? @relation("SubscriptionOwner", fields: [ownerMemberId], references: [id], onDelete: SetNull)
+  members       SubscriptionMember[]
+  billingCycles BillingCycle[]
 
   @@index([groupId])
   @@index([nextRenewalDate])
   @@index([isActive])
+}
+
+model ExpensePayer {
+  id          String   @id @default(cuid())
+  expenseId   String
+  memberId    String
+  amountPaise BigInt
+  createdAt   DateTime @default(now())
+
+  expense     Expense     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member      GroupMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, memberId])
+  @@index([expenseId])
+  @@index([memberId])
+}
+
+model ExpenseRevision {
+  id          String   @id @default(cuid())
+  expenseId   String
+  editedById  String
+  reason      String?
+  before      Json
+  after       Json
+  createdAt   DateTime @default(now())
+
+  expense     Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+  @@index([createdAt])
+}
+
+model FinancialTransaction {
+  id             String   @id @default(cuid())
+  groupId        String?
+  expenseId      String?
+  settlementId   String?
+  paymentId      String?
+  fromMemberId   String?
+  toMemberId     String?
+  amountPaise    BigInt
+  type           String
+  status         String   @default("CONFIRMED")
+  description    String?
+  idempotencyKey String?  @unique
+  reversalOfId   String?
+  createdBy      String
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  group      Group?     @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  expense    Expense?   @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  payment    Payment?   @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  creator    User       @relation("TransactionCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([groupId])
+  @@index([expenseId])
+  @@index([settlementId])
+  @@index([createdAt])
+  @@index([type])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorName  String
+  action     String
+  entityType String
+  entityId   String?
+  groupId    String?
+  before     Json?
+  after      Json?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User  @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([groupId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model BillingCycle {
+  id             String   @id @default(cuid())
+  subscriptionId String
+  cycleStart     DateTime
+  cycleEnd       DateTime
+  dueDate        DateTime
+  amountPaise    BigInt
+  status         String   @default("PENDING")
+  expenseId      String?
+  paidAt         DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  expense      Expense?     @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@unique([subscriptionId, cycleStart])
+  @@index([subscriptionId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model SubscriptionMember {
+  id             String   @id @default(cuid())
+  subscriptionId String
+  memberId       String
+  sharePaise     BigInt
+  createdAt      DateTime @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  member       GroupMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, memberId])
+  @@index([subscriptionId])
+  @@index([memberId])
+}
+
+model PersonalExpense {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  amountPaise BigInt
+  category    String
+  date        DateTime
+  description String?
+  deletedAt   DateTime?
+  idempotencyKey String? @unique
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([userId, category])
+}
+
+model PersonalBudget {
+  id          String   @id @default(cuid())
+  userId      String
+  month       String
+  amountPaise BigInt
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month])
+  @@index([userId])
 }
 
 model Feedback {

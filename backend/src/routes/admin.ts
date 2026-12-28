@@ -6,8 +6,11 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
-import { formatCurrency } from '../utils/currency';
+import { formatCurrency, fromPaise, toPaise } from '../utils/currency';
+import { loadGroupFinancialResult } from '../services/balance';
 import { logActivity } from '../services/activity';
+import { logAudit } from '../services/audit';
+import { recordTransaction } from '../services/ledger';
 
 const feedbackUpdateSchema = z.object({
   params: z.object({
@@ -41,29 +44,62 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       totalAmountResult,
       pendingSettlements,
       completedSettlements,
+      settlementVolumeResult,
+      activeUsers,
+      activeGroups,
+      totalSubscriptions,
+      activeSubscriptions,
+      pendingBillingCycles,
       recentUsers,
       recentExpenses,
+      groups,
+      confirmedPaymentResult,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.group.count(),
-      prisma.expense.count(),
-      prisma.expense.aggregate({ _sum: { amount: true } }),
+      prisma.expense.count({ where: { deletedAt: null, reversedAt: null } }),
+      prisma.expense.aggregate({ where: { deletedAt: null, reversedAt: null }, _sum: { amount: true } }),
       prisma.settlement.count({ where: { status: { not: 'COMPLETED' } } }),
       prisma.settlement.count({ where: { status: 'COMPLETED' } }),
+      prisma.settlement.aggregate({ _sum: { amount: true } }),
+      prisma.user.count({ where: { groupMembers: { some: { status: 'ACTIVE' } } } }),
+      prisma.group.count({ where: { members: { some: { status: 'ACTIVE' } } } }),
+      prisma.subscription.count(),
+      prisma.subscription.count({ where: { isActive: true } }),
+      prisma.billingCycle.count({ where: { status: 'PENDING' } }),
       prisma.user.findMany({ take: 5, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, email: true, createdAt: true, role: true } }),
-      prisma.expense.findMany({ take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
+      prisma.expense.findMany({ where: { deletedAt: null, reversedAt: null }, take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
+      prisma.group.findMany({ select: { id: true } }),
+      prisma.payment.aggregate({ where: { status: 'CONFIRMED' }, _sum: { amount: true } }),
     ]);
 
+    let totalOutstandingPaise = 0;
+    for (const group of groups) {
+      const result = await loadGroupFinancialResult(group.id);
+      totalOutstandingPaise += result.totalOutstandingPaise;
+    }
+
     const totalAmount = totalAmountResult._sum.amount ? totalAmountResult._sum.amount.toNumber() : 0;
+    const settlementVolume = settlementVolumeResult._sum.amount ? settlementVolumeResult._sum.amount.toNumber() : 0;
+    const confirmedPaymentVolume = confirmedPaymentResult._sum.amount ? confirmedPaymentResult._sum.amount.toNumber() : 0;
 
     res.json({
       stats: {
         totalUsers,
+        activeUsers,
         totalGroups,
+        activeGroups,
         totalExpenses,
         totalAmount,
+        totalOutstanding: fromPaise(totalOutstandingPaise),
+        totalOutstandingPaise,
+        settlementVolume,
+        confirmedPaymentVolume,
         pendingSettlements,
         completedSettlements,
+        totalSubscriptions,
+        activeSubscriptions,
+        pendingBillingCycles,
       },
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
@@ -310,11 +346,25 @@ router.patch('/groups/:groupId', async (req: Request, res: Response) => {
 });
 
 // DELETE /admin/groups/:groupId
+// Groups with financial history are preserved. Only empty groups can be deleted.
 router.delete('/groups/:groupId', async (req: Request, res: Response) => {
   try {
-    await prisma.group.delete({ where: { id: req.params.groupId } });
+    const group = await prisma.group.findUnique({ where: { id: req.params.groupId } });
+    if (!group) throw ApiError.notFound('Group not found');
+    const [expenseCount, settlementCount] = await Promise.all([
+      prisma.expense.count({ where: { groupId: group.id } }),
+      prisma.settlement.count({ where: { groupId: group.id } }),
+    ]);
+    if (expenseCount > 0 || settlementCount > 0) {
+      throw ApiError.conflict('This group has financial history and cannot be deleted. Clear active records are preserved for audit.');
+    }
+    await prisma.group.delete({ where: { id: group.id } });
     res.json({ success: true });
   } catch (error) {
+    if (error instanceof ApiError) {
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     console.error('Delete group error:', error);
     res.status(500).json({ error: 'Failed to delete group' });
   }
@@ -323,11 +373,15 @@ router.delete('/groups/:groupId', async (req: Request, res: Response) => {
 // GET /admin/expenses - All expenses
 router.get('/expenses', async (req: Request, res: Response) => {
   try {
-    const { limit = '50', offset = '0', groupId, category } = req.query;
+    const { limit = '50', offset = '0', groupId, category, includeDeleted = 'false' } = req.query;
 
     const where: any = {};
     if (groupId) where.groupId = groupId;
     if (category) where.category = category;
+    if (includeDeleted !== 'true') {
+      where.deletedAt = null;
+      where.reversedAt = null;
+    }
 
     const [expenses, total] = await Promise.all([
       prisma.expense.findMany({
@@ -675,30 +729,51 @@ router.post(
   })
 );
 
-// ===== CLEAR ALL EXPENSES IN GROUP =====
+// ===== CLEAR ALL EXPENSES IN GROUP (soft delete, history preserved) =====
 router.delete(
   '/groups/:groupId/expenses/clear',
   asyncHandler(async (req: Request, res: Response) => {
     const { groupId } = req.params;
 
-    const group = await prisma.group.findUnique({
-      where: { id: groupId },
-    });
+    const group = await prisma.group.findUnique({ where: { id: groupId } });
     if (!group) {
       throw ApiError.notFound('Group not found');
     }
 
-    // Delete settlements first (they reference expenses)
-    await prisma.settlement.deleteMany({ where: { groupId } });
-
-    // Delete expense shares
-    await prisma.expenseShare.deleteMany({
-      where: { expense: { groupId } },
+    const activeExpenses = await prisma.expense.findMany({
+      where: { groupId, deletedAt: null, reversedAt: null },
+      select: { id: true, title: true, amount: true, paidById: true },
     });
 
-    // Delete expenses
-    const deletedExpenses = await prisma.expense.deleteMany({
-      where: { groupId },
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      await tx.expense.updateMany({
+        where: { groupId, deletedAt: null, reversedAt: null },
+        data: { deletedAt: now },
+      });
+      for (const expense of activeExpenses) {
+        await recordTransaction(tx, {
+          groupId,
+          expenseId: expense.id,
+          fromMemberId: expense.paidById,
+          amountPaise: toPaise(expense.amount),
+          type: 'EXPENSE_REVERSAL',
+          status: 'RECORDED',
+          description: `Admin cleared expense "${expense.title}" (soft delete)`,
+          idempotencyKey: `admin-clear-expense:${expense.id}`,
+          createdBy: req.user!.id,
+        });
+        await logAudit({
+          actorId: req.user!.id,
+          actorName: req.user!.name,
+          action: 'cleared expense',
+          entityType: 'EXPENSE',
+          entityId: expense.id,
+          groupId,
+          before: { title: expense.title, amountPaise: toPaise(expense.amount) },
+          after: { softDeleted: true, deletedAt: now },
+        }, tx);
+      }
     });
 
     await logActivity({
@@ -707,11 +782,14 @@ router.delete(
       action: 'clear expenses',
       target: group.name,
       category: 'EXPENSE',
+      groupId,
     });
 
     res.json({
       success: true,
-      message: `Cleared ${deletedExpenses.count} expenses`,
+      message: `Cleared ${activeExpenses.length} expenses. History is preserved.`,
+      deletedCount: activeExpenses.length,
+      softDeleted: true,
     });
   })
 );
@@ -957,38 +1035,11 @@ router.post(
   })
 );
 
-// ===== ORPHANED SETTLEMENTS CLEANUP =====
-router.delete('/settlements/orphaned', asyncHandler(async (req: Request, res: Response) => {
-  // Find all existing expense IDs, then delete settlements referencing non-existent expenses
-  const existingExpenseIds = await prisma.expense.findMany({
-    select: { id: true },
-  });
-  const existingIds = new Set(existingExpenseIds.map((e) => e.id));
-
-  // Get orphaned settlement IDs first (for logging)
-  const orphaned = await prisma.settlement.findMany({
-    where: {
-      expenseId: { not: null },
-    },
-    select: { id: true, expenseId: true },
-  });
-  const orphanedIds = orphaned
-    .filter((s) => s.expenseId && !existingIds.has(s.expenseId))
-    .map((s) => s.id);
-
-  const result = await prisma.settlement.deleteMany({
-    where: { id: { in: orphanedIds } },
-  });
-
-  await logActivity({
-    actorId: req.user!.id,
-    actorName: req.user!.name,
-    action: 'cleaned orphaned settlements',
-    target: `${result.count} settlements`,
-    category: 'SETTLEMENT',
-  });
-
-  res.json({ success: true, deletedCount: result.count });
+// ===== ORPHANED SETTLEMENTS =====
+// Historical orphan settlements are preserved. They do not affect active
+// balances because the financial engine links payments to active expenses.
+router.delete('/settlements/orphaned', asyncHandler(async (_req: Request, _res: Response) => {
+  throw ApiError.conflict('Historical settlements are preserved for audit and cannot be deleted.');
 }));
 
 export default router;

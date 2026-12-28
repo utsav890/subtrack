@@ -14,7 +14,11 @@ import settlementsRoutes from './routes/settlements';
 import usersRoutes from './routes/users';
 import notificationsRoutes from './routes/notifications';
 import adminRoutes from './routes/admin';
+import adminSubscriptionsRoutes from './routes/adminSubscriptions';
 import feedbackRoutes from './routes/feedback';
+import financialRoutes from './routes/financial';
+import personalExpensesRoutes from './routes/personalExpenses';
+import subscriptionsRoutes from './routes/subscriptions';
 
 const app = express();
 
@@ -58,6 +62,10 @@ app.use('/expenses', expensesRoutes);
 app.use('/settlements', settlementsRoutes);
 app.use('/users', usersRoutes);
 app.use('/notifications', notificationsRoutes);
+app.use('/financial', financialRoutes);
+app.use('/personal-expenses', personalExpensesRoutes);
+app.use('/subscriptions', subscriptionsRoutes);
+app.use('/admin/subscriptions', adminSubscriptionsRoutes);
 app.use('/admin', adminRoutes);
 app.use('/feedback', feedbackRoutes);
 

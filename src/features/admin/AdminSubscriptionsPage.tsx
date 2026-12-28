@@ -25,6 +25,7 @@ interface Subscription {
   group: { id: string; name: string };
   name: string;
   amount: number;
+  amountPaise?: number;
   currency: string;
   billingCycle: string;
   nextRenewalDate: string;
@@ -32,6 +33,15 @@ interface Subscription {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  ownerMember?: { id: string; name: string } | null;
+  members?: Array<{ id: string; sharePaise: number; member: { id: string; name: string } }>;
+  billingCycles?: Array<{
+    id: string;
+    dueDate: string;
+    amountPaise: number;
+    status: string;
+    expense?: { id: string; title: string; reversedAt?: string | null } | null;
+  }>;
 }
 
 export const AdminSubscriptionsPage: React.FC = () => {
@@ -118,6 +128,21 @@ export const AdminSubscriptionsPage: React.FC = () => {
       await loadData();
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to renew subscription' });
+    } finally {
+      setRenewing(null);
+    }
+  };
+
+  const handleDeleteSubscription = async (id: string) => {
+    const confirmed = confirm('Cancel this subscription? Billing history will stay saved.');
+    if (!confirmed) return;
+    setRenewing(id);
+    try {
+      const result = await apiClient.adminDeleteSubscription(id);
+      showToast({ variant: 'success', title: result.message || 'Subscription cancelled' });
+      await loadData();
+    } catch (err) {
+      showToast({ variant: 'error', title: err instanceof Error ? err.message : 'Failed to cancel subscription' });
     } finally {
       setRenewing(null);
     }
@@ -262,7 +287,14 @@ export const AdminSubscriptionsPage: React.FC = () => {
                         <p className="text-body-xs text-on-surface-variant">
                           Next renewal: {formatRelativeDate(sub.nextRenewalDate)}
                           {isOverdue && ' (overdue)'}
+                          {sub.ownerMember?.name ? ` • Paid by ${sub.ownerMember.name}` : ''}
+                          {sub.members?.length ? ` • ${sub.members.length} participants` : ''}
                         </p>
+                        {sub.billingCycles && sub.billingCycles.length > 0 && (
+                          <p className="text-body-xs text-on-surface-variant mt-0.5">
+                            {sub.billingCycles.length} billing cycle{sub.billingCycles.length === 1 ? '' : 's'} • latest: {sub.billingCycles[0].status.toLowerCase()}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-gutter-md shrink-0">
@@ -313,20 +345,10 @@ export const AdminSubscriptionsPage: React.FC = () => {
                           variant="ghost"
                           size="icon"
                           leftIcon={<Trash2 className="h-4 w-4 text-danger" />}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                'Are you sure you want to delete this subscription?'
-                              )
-                            ) {
-                              // Delete not implemented in backend yet
-                              showToast({
-                                variant: 'info',
-                                title: 'Delete not yet implemented',
-                              });
-                            }
-                          }}
-                          aria-label="Delete subscription"
+                          onClick={() => handleDeleteSubscription(sub.id)}
+                          disabled={renewing === sub.id || !sub.isActive}
+                          aria-label="Cancel subscription"
+                          title="Cancel subscription"
                         />
                       </div>
                     </div>

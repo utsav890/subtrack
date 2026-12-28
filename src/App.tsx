@@ -62,6 +62,12 @@ const TransactionHistoryPage = lazyWithRetry(() =>
 const MemberProfilePage = lazyWithRetry(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
 );
+const PersonalExpensesPage = lazyWithRetry(() =>
+  import('./features/member/PersonalExpensesPage').then((m) => ({ default: m.PersonalExpensesPage }))
+);
+const SubscriptionsPage = lazyWithRetry(() =>
+  import('./features/member/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage }))
+);
 const AdminSettlementsPage = lazyWithRetry(() =>
   import('./features/admin/SettlementsPage').then((m) => ({ default: m.AdminSettlementsPage }))
 );
@@ -303,6 +309,8 @@ const AppRoutes: React.FC = () => {
                       <Route path="/member/expenses/:expenseId" element={<ExpenseDetailPage />} />
                       <Route path="/member/settlements" element={<SettlementPage />} />
                       <Route path="/member/activity" element={<TransactionHistoryPage />} />
+                      <Route path="/member/personal" element={<PersonalExpensesPage />} />
+                      <Route path="/member/subscriptions" element={<SubscriptionsPage />} />
                       <Route path="/member/profile" element={<MemberProfilePage />} />
                       <Route path="/member/feedback" element={<FeedbackPage />} />
 

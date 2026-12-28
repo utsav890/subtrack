@@ -21,12 +21,17 @@ import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 
 interface AdminStats {
   totalUsers: number;
+  activeUsers: number;
   totalGroups: number;
+  activeGroups: number;
   totalExpenses: number;
   totalAmount: number;
+  totalOutstanding: number;
   settlementVolume: number;
   pendingSettlements: number;
   completedSettlements: number;
+  activeSubscriptions: number;
+  pendingBillingCycles: number;
 }
 
 interface ActivityItem {
@@ -53,12 +58,17 @@ export const AdminDashboardPage: React.FC = () => {
 
   const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
+    activeUsers: 0,
     totalGroups: 0,
+    activeGroups: 0,
     totalExpenses: 0,
     totalAmount: 0,
+    totalOutstanding: 0,
     settlementVolume: 0,
     pendingSettlements: 0,
     completedSettlements: 0,
+    activeSubscriptions: 0,
+    pendingBillingCycles: 0,
   });
   const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,35 +78,42 @@ export const AdminDashboardPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const [users, allExpenses, allSettlements, groups] = await Promise.all([
+      const [users, allExpenses, allSettlements, groups, dashboard] = await Promise.all([
         apiClient.adminListUsers(),
         apiClient.adminListAllExpenses(),
         apiClient.adminListAllSettlements(),
         apiClient.listGroups(),
+        apiClient.adminDashboard().catch(() => null),
       ]);
+      const apiStats: any = (dashboard as any)?.stats || {};
 
       const expensesArray = Array.isArray(allExpenses) ? allExpenses : [];
       const settlementsArray = Array.isArray(allSettlements) ? allSettlements : [];
       const groupsArray = Array.isArray(groups) ? groups : [];
       const usersArray = Array.isArray(users) ? users : [];
 
-      const totalAmount = expensesArray.reduce((sum: number, e: Expense) => sum + e.amount, 0);
+      const totalAmount = expensesArray.reduce((sum: number, e: Expense) => sum + Number(e.amount ?? 0), 0);
       const settlementVolume = settlementsArray.reduce((sum: number, s: any) => sum + Number(s.amount ?? 0), 0);
       const normalizedSettlements = settlementsArray.map((s) => ({
         ...s,
         status: (s.status ?? 'pending').toLowerCase(),
       }));
-      const pendingSettlements = normalizedSettlements.filter((s) => s.status === 'pending').length;
+      const pendingSettlements = normalizedSettlements.filter((s) => s.status !== 'completed').length;
       const completedSettlements = normalizedSettlements.filter((s) => s.status === 'completed').length;
 
       setStats({
-        totalUsers: usersArray.length,
-        totalGroups: groupsArray.length,
-        totalExpenses: expensesArray.length,
-        totalAmount,
-        settlementVolume,
-        pendingSettlements,
-        completedSettlements,
+        totalUsers: Number(apiStats.totalUsers ?? usersArray.length),
+        activeUsers: Number(apiStats.activeUsers ?? usersArray.filter((u: any) => String(u.status || 'active') === 'active').length),
+        totalGroups: Number(apiStats.totalGroups ?? groupsArray.length),
+        activeGroups: Number(apiStats.activeGroups ?? groupsArray.length),
+        totalExpenses: Number(apiStats.totalExpenses ?? expensesArray.length),
+        totalAmount: Number(apiStats.totalAmount ?? totalAmount),
+        totalOutstanding: Number(apiStats.totalOutstanding ?? 0),
+        settlementVolume: Number(apiStats.settlementVolume ?? settlementVolume),
+        pendingSettlements: Number(apiStats.pendingSettlements ?? pendingSettlements),
+        completedSettlements: Number(apiStats.completedSettlements ?? completedSettlements),
+        activeSubscriptions: Number(apiStats.activeSubscriptions ?? 0),
+        pendingBillingCycles: Number(apiStats.pendingBillingCycles ?? 0),
       });
 
       const activity: ActivityItem[] = [
@@ -230,14 +247,16 @@ export const AdminDashboardPage: React.FC = () => {
             {
               label: 'Total Users',
               value: stats.totalUsers,
+              note: `${stats.activeUsers} active`,
               icon: <Users className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
               iconColor: 'text-on-surface-variant',
               color: 'text-on-surface',
             },
             {
-              label: 'Total Groups',
-              value: stats.totalGroups,
+              label: 'Active Groups',
+              value: stats.activeGroups,
+              note: `${stats.totalGroups} total`,
               icon: <FolderOpen className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
               iconColor: 'text-on-surface-variant',
@@ -249,6 +268,15 @@ export const AdminDashboardPage: React.FC = () => {
               icon: <CreditCard className="h-5 w-5" />,
               iconBg: 'bg-surface-container-high',
               iconColor: 'text-on-surface-variant',
+              color: 'text-on-surface',
+            },
+            {
+              label: 'Outstanding Balances',
+              value: formatCurrency(stats.totalOutstanding),
+              note: 'Unsettled across all groups',
+              icon: <AlertCircle className="h-5 w-5" />,
+              iconBg: 'bg-warning-container/20',
+              iconColor: 'text-warning',
               color: 'text-on-surface',
             },
             {
@@ -275,6 +303,15 @@ export const AdminDashboardPage: React.FC = () => {
               iconColor: 'text-success',
               color: 'text-on-surface',
             },
+            {
+              label: 'Active Subscriptions',
+              value: stats.activeSubscriptions,
+              note: `${stats.pendingBillingCycles} pending cycles`,
+              icon: <Wallet className="h-5 w-5" />,
+              iconBg: 'bg-accent-tint',
+              iconColor: 'text-on-accent-tint',
+              color: 'text-on-surface',
+            },
           ].map((stat, idx) => (
             <motion.div
               key={stat.label}
@@ -294,6 +331,9 @@ export const AdminDashboardPage: React.FC = () => {
                       <p className={`text-3xl font-display ${stat.color} money tabular-nums mt-1 leading-tight`}>
                         {stat.value}
                       </p>
+                      {stat.note && (
+                        <p className="text-body-xs text-on-surface-variant mt-1">{stat.note}</p>
+                      )}
                     </div>
                     <div className={`w-10 h-10 rounded-xl ${stat.iconBg} ${stat.iconColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
                       {stat.icon}

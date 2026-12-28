@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
+import { CategoryIcon } from '../../components/ui/CategoryIcon';
 
 interface Expense {
   id: string;
@@ -216,9 +217,7 @@ export const AdminExpensesPage: React.FC = () => {
                     >
                   <div className="flex items-start gap-gutter-md min-w-0">
                     <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-[20px] text-on-accent-tint" aria-hidden="true">
-                        receipt
-                      </span>
+                      <CategoryIcon category={expense.category} className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-gutter-sm">

@@ -63,10 +63,10 @@ export const MemberGroupDetailPage: React.FC = () => {
           apiClient.listGroupSettlements(groupId),
         ]);
         if (groupData) {
-          const currentMember = members.find((m: any) => m.userId === user?.id);
-          const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance || 0;
-          const totalExpenses = expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
-          const memberCount = members.length || groupData.balances?.length || 0;
+          const currentMember = (groupData as any).currentMember || members.find((m: any) => m.userId === user?.id);
+          const myBalance = Number(groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance ?? 0);
+          const totalExpenses = Number((groupData as any).totalExpenses ?? expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0));
+          const memberCount = members.length || (groupData as any).memberCount || 0;
           setData({
             group: groupData.group,
             members,
@@ -106,16 +106,15 @@ export const MemberGroupDetailPage: React.FC = () => {
         apiClient.listGroupSettlements(groupId),
       ]);
       if (groupData) {
-        const currentMemberId = user ? `${user.id}` : '';
-        const currentMember = members.find((m: any) => m.userId === currentMemberId);
-        const myBalance = groupData.balances?.find((b: any) => b.memberId === currentMemberId)?.netBalance || 0;
-        const totalExpenses = expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0);
+        const currentMember = (groupData as any).currentMember || members.find((m: any) => m.userId === user?.id);
+        const myBalance = Number(groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance ?? 0);
+        const totalExpenses = Number((groupData as any).totalExpenses ?? expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0));
         setData({
           group: groupData.group!,
           members,
           expenses,
           settlements,
-          memberCount: groupData.balances?.length || 0,
+          memberCount: members.length || (groupData as any).memberCount || 0,
           totalExpenses,
           myBalance,
           recentExpenses: groupData.recentExpenses || [],
@@ -328,12 +327,6 @@ export const MemberGroupDetailPage: React.FC = () => {
     <div className="space-y-gutter-lg">
       <div className="flex items-center justify-between">
         <span className="text-title-md font-title text-on-surface">All Expenses</span>
-        <Button
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => navigate(`/member/groups/${group.id}/add-expense`)}
-        >
-          Add Expense
-        </Button>
       </div>
 
       {expenses.length > 0 ? (
@@ -599,15 +592,17 @@ export const MemberGroupDetailPage: React.FC = () => {
         title={group.name}
         subtitle={group.description}
         actions={
-          <Button variant="secondary" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate(`/member/groups/${group.id}/add-expense`)}>
-            Add Expense
-          </Button>
+          activeTab !== 'overview' ? (
+            <Button variant="secondary" leftIcon={<Plus className="h-4 w-4" />} onClick={() => navigate(`/member/groups/${group.id}/add-expense`)}>
+              Add Expense
+            </Button>
+          ) : undefined
         }
       />
 
       {/* Tab Navigation */}
       <div className="border-b border-outline-variant">
-        <nav className="flex gap-gutter-md overflow-x-auto pb-px" aria-label="Group tabs">
+        <nav className="hide-scrollbar flex gap-gutter-md overflow-x-auto pb-px" aria-label="Group tabs">
           {tabs.map((tab) => (
             <Link
               key={tab.id}

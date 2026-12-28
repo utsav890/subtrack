@@ -307,8 +307,8 @@ export const AdminSettlementsPage: React.FC = () => {
               description={search ? 'Try adjusting your search or filters' : 'Settlements will appear here as users report payments.'}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto -mx-gutter-md px-gutter-md sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[880px] text-left border-collapse">
                 <thead>
                   <tr className="border-b border-outline-variant">
                     <th className="p-gutter-sm text-label-sm font-label text-on-surface-variant whitespace-nowrap">Payer → Payee</th>
