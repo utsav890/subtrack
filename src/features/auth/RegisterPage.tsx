@@ -21,6 +21,7 @@ export const RegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');

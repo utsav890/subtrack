@@ -16,21 +16,22 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
+  // NOTE: The Express + Prisma backend requires a PostgreSQL DATABASE_URL
+  // to start (`src/index.ts` calls `prisma.$connect()`). No local PostgreSQL
+  // is available in this environment and Render returns 502 `no-deploy`, so
+  // the backend webServer cannot be started here. E2E tests that mock all
+  // API responses via page.route() can still run against the frontend alone.
+  // Tests requiring a live backend (e.g. analytics.spec.ts, billing.spec.ts,
+  // payments.spec.ts, subscriptions.spec.ts, reminders.spec.ts) cannot run
+  // without a deployed PostgreSQL backend.
   webServer: [
-    {
-      command:
-        'cmd /c "cd backend && set DATABASE_URL=sqlite:///./e2e_subtrack.db&& set AUTH_RATE_LIMIT_MAX_REQUESTS=100&& .venv\\Scripts\\python.exe -m app.seed && .venv\\Scripts\\python.exe -m uvicorn app.main:app --port 8000"',
-      url: 'http://localhost:8000/health',
-      reuseExistingServer: true,
-      timeout: 30_000,
-    },
     {
       command: 'npx vite --port 5173 --strictPort',
       url: 'http://localhost:5173',
       env: {
         VITE_API_BASE: '',
         VITE_API_BASE_URL: '',
-        VITE_API_PROXY_TARGET: 'http://localhost:8000',
+        VITE_API_PROXY_TARGET: 'http://localhost:3001',
         VITE_USE_MOCK: 'false',
       },
       reuseExistingServer: true,

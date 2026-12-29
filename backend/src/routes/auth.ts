@@ -10,6 +10,7 @@ import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { ApiError, asyncHandler } from '../utils/errors';
 import { logActivity } from '../services/activity';
 import { createNotification } from '../services/notifications';
+import { resolveAvatarUrl } from '../services/files';
 import { validate } from '../middleware/validation';
 import {
   assertPasswordResetEmailConfigured,
@@ -67,6 +68,17 @@ const passwordResetSubmitLimiter = rateLimit({
   message: { error: 'Too many reset attempts. Please try again later.' },
 });
 
+// Dedicated login rate limiter — stricter than the global API limiter to
+// mitigate brute-force / credential-stuffing attempts without throttling
+// dashboard reads or other authenticated traffic.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many login attempts. Please try again later.' },
+});
+
 const resetRequestMessage = 'If an account exists for that email, reset instructions will be sent.';
 const resetServiceUnavailableMessage = 'Password reset is temporarily unavailable. Please try again later.';
 
@@ -88,7 +100,7 @@ function setTokenCookie(res: Response, token: string) {
   res.cookie('access_token', token, {
     httpOnly: true,
     secure: config.nodeEnv === 'production',
-    sameSite: 'lax',
+    sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/',
   });
@@ -98,7 +110,7 @@ function clearTokenCookie(res: Response) {
   res.clearCookie('access_token', {
     httpOnly: true,
     secure: config.nodeEnv === 'production',
-    sameSite: 'lax',
+    sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
     path: '/',
   });
 }
@@ -179,7 +191,7 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
 });
 
 // POST /auth/login
-router.post('/login', validate(loginSchema), async (req: Request, res: Response) => {
+router.post('/login', loginLimiter, validate(loginSchema), async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
 
@@ -214,7 +226,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
         email: user.email,
         name: user.name,
         role: user.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(user.avatarUrl),
         themePreference: user.themePreference,
         createdAt: user.createdAt,
       },
@@ -236,7 +248,7 @@ router.post('/logout', authenticate, async (_req: Request, res: Response) => {
     res_.clearCookie('access_token', {
       httpOnly: true,
       secure: config.nodeEnv === 'production',
-      sameSite: 'lax',
+      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
       path: '/',
     });
     res.json({ success: true });
@@ -285,14 +297,23 @@ router.post('/refresh', async (req: Request, res: Response, next: NextFunction) 
         email: user.email,
         name: user.name,
         role: user.role,
-        avatarUrl: user.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(user.avatarUrl),
         themePreference: user.themePreference,
         createdAt: user.createdAt,
       },
     });
   } catch (error) {
-    console.error('Refresh error:', error);
-    res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: 'lax', path: '/' });
+    // Expected operational 401s (missing/expired/invalid token) are logged
+    // concisely without a stack trace so they don't spam production error
+    // trackers as red server errors. Unexpected errors still get full traces.
+    if (error instanceof ApiError && error.statusCode === 401) {
+      console.error('Refresh rejected:', error.message);
+    } else if (error instanceof jwt.TokenExpiredError || error instanceof jwt.JsonWebTokenError) {
+      console.error('Refresh rejected:', error.message);
+    } else {
+      console.error('Refresh error:', error);
+    }
+    res.clearCookie('access_token', { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: config.nodeEnv === 'production' ? 'none' : 'lax', path: '/' });
     next(ApiError.unauthorized('Invalid or expired token'));
   }
 });
@@ -314,7 +335,7 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
         email: req.user!.email,
         name: req.user!.name,
         role: req.user!.role,
-        avatarUrl: req.user!.avatarUrl,
+        avatarUrl: await resolveAvatarUrl(req.user!.avatarUrl),
         themePreference: req.user!.themePreference,
         createdAt: req.user!.createdAt,
       },

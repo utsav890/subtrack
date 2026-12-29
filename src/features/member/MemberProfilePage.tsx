@@ -2,13 +2,13 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
-import { Avatar } from '../../components/ui/Avatar';
+import { Avatar, AVATAR_PRESETS } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { APP_VERSION, APP_NAME } from '../../lib/appVersion';
-import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2 } from 'lucide-react';
+import { Settings, LogOut, Bell, Shield, Sun, Download, QrCode, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -33,6 +33,7 @@ export const MemberProfilePage: React.FC = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -163,6 +164,48 @@ export const MemberProfilePage: React.FC = () => {
     await logout();
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || savingAvatar) return;
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const { avatarUrl } = await apiClient.uploadMyAvatar(file);
+      setProfile((current) => (current ? { ...current, avatar: avatarUrl } : current));
+      if (user) {
+        updateCurrentUser({ ...user, avatar: avatarUrl });
+      }
+      showToast({ variant: 'success', title: 'Profile photo uploaded' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to upload photo',
+      });
+    } finally {
+      setSavingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSelectAvatar = async (avatarId: string | null) => {
+    if (savingAvatar) return;
+    setSavingAvatar(true);
+    setError(null);
+    try {
+      const result = await apiClient.updateProfile({ avatarUrl: avatarId });
+      setProfile(result.user);
+      updateCurrentUser(result.user);
+      showToast({ variant: 'success', title: 'Avatar updated' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update avatar',
+      });
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
   const handleThemeChange = async (preference: 'light' | 'dark') => {
     setSavingTheme(true);
     setThemeError(null);
@@ -207,15 +250,19 @@ export const MemberProfilePage: React.FC = () => {
 
       {/* Profile Header */}
       <Card>
-        <CardContent className="p-gutter-lg">
-          <div className="flex min-w-0 items-center gap-gutter-lg">
-            <Avatar name={profile?.name || 'User'} size="lg" />
+        <CardContent className="p-gutter-lg space-y-gutter-lg">
+          <div className="flex min-w-0 items-center gap-gutter-md sm:gap-gutter-lg">
+            <Avatar
+              name={profile?.name || 'User'}
+              src={profile?.avatar}
+              size="lg"
+              className="h-16 w-16 text-base"
+            />
             <div className="min-w-0 flex-1">
-              <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
-              <p className="break-all text-body-sm text-on-surface-variant mt-1">{profile?.email}</p>
-              <div className="flex flex-wrap items-center gap-gutter-md mt-gutter-md">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-headline-md font-headline text-on-surface">{profile?.name}</h2>
                 <span
-                  className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-label ${
                     profile?.role === 'super_admin'
                       ? 'bg-accent-tint text-on-accent-tint'
                       : 'bg-surface-container-high text-on-surface'
@@ -223,16 +270,76 @@ export const MemberProfilePage: React.FC = () => {
                 >
                   {profile?.role === 'super_admin' ? 'Super Admin' : 'Member'}
                 </span>
-                <span className="text-body-sm text-on-surface-variant">
-                  Member since{' '}
-                  {profile?.createdAt
-                    ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : '—'}
-                </span>
               </div>
+              <p className="break-all text-body-sm text-on-surface-variant mt-0.5">{profile?.email}</p>
+              <p className="text-body-xs text-on-surface-variant mt-1.5">
+                Member since{' '}
+                {profile?.createdAt
+                  ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
+                      month: 'long',
+                      year: 'numeric',
+                    })
+                  : '—'}
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-gutter-md border-t border-outline-variant space-y-gutter-sm">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-label-md font-label text-on-surface">
+                Choose an avatar
+              </p>
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container px-3 py-1.5 text-label-sm font-label text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer shrink-0">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{savingAvatar ? 'Uploading…' : 'Upload photo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={savingAvatar}
+                  onChange={handleAvatarUpload}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-5 sm:grid-cols-9 gap-2.5 justify-items-center pt-1" role="group" aria-label="Choose profile avatar">
+              <button
+                type="button"
+                disabled={savingAvatar}
+                onClick={() => handleSelectAvatar(null)}
+                aria-label="Use initials avatar"
+                aria-pressed={!profile?.avatar}
+                title="Initials"
+                className={[
+                  'rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                  !profile?.avatar
+                    ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
+                    : 'opacity-80 hover:opacity-100',
+                ].join(' ')}
+              >
+                <Avatar name={profile?.name || 'User'} size="md" />
+              </button>
+              {AVATAR_PRESETS.map((preset) => {
+                const selected = profile?.avatar === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={() => handleSelectAvatar(preset.id)}
+                    aria-label={`Choose ${preset.label} avatar`}
+                    aria-pressed={selected}
+                    title={preset.label}
+                    className={[
+                      'rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                      selected
+                        ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
+                        : 'opacity-80 hover:opacity-100',
+                    ].join(' ')}
+                  >
+                    <Avatar name={profile?.name || 'User'} src={preset.id} size="md" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </CardContent>

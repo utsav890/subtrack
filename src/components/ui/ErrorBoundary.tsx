@@ -11,6 +11,33 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
+const CHUNK_RELOAD_KEY = 'subtrack_chunk_reload_at';
+const CHUNK_RELOAD_COOLDOWN_MS = 15_000;
+
+function isChunkError(error: Error | null): boolean {
+  if (!error?.message) return false;
+  return (
+    error.message.includes('Failed to fetch dynamically imported') ||
+    error.message.includes('Importing a module script failed') ||
+    error.message.includes('Loading chunk') ||
+    error.message.includes('chunk-load')
+  );
+}
+
+function reloadOnceForChunk(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    if (Date.now() - last < CHUNK_RELOAD_COOLDOWN_MS) {
+      return false;
+    }
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    // sessionStorage unavailable; still allow a single reload attempt
+  }
+  window.location.reload();
+  return true;
+}
+
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -23,26 +50,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(_error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught an error:', _error, errorInfo);
-    // Detect chunk-load / dynamic import errors from errorInfo
-    const isChunkLoadError =
-      _error.message.includes('Failed to fetch dynamically imported') ||
-      _error.message.includes('Loading chunk') ||
-      _error.message.includes('chunk-load') ||
-      (errorInfo.componentStack && errorInfo.componentStack.includes('Suspense'));
-    if (isChunkLoadError) {
-      window.location.reload();
-      return;
+    if (isChunkError(_error)) {
+      reloadOnceForChunk();
     }
   }
 
   reset = () => {
     const { error } = this.state;
-    // If the error is a chunk-load / script-load error, hard-reload to fetch fresh chunks
-    if (error && (error.message.includes('Failed to fetch dynamically imported') ||
-        error.message.includes('import()') ||
-        error.message.includes('chunk-load') ||
-        error.message.includes('Loading chunk'))) {
-      window.location.reload();
+    if (isChunkError(error) && reloadOnceForChunk()) {
       return;
     }
     this.setState({ hasError: false, error: null });

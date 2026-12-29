@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/domain';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { slideInRight } from '../motion/MotionPrimitives';
 
 export interface NavItem {
@@ -27,6 +27,7 @@ export const memberNavItems: NavItem[] = [
   { to: '/member/groups', label: 'Groups', icon: 'folder_shared' },
   { to: '/member/personal', label: 'Personal', icon: 'account_balance_wallet' },
   { to: '/member/subscriptions', label: 'Subscriptions', icon: 'subscriptions' },
+  { to: '/member/wrapped', label: 'Wrapped', icon: 'auto_awesome' },
   { to: '/member/activity', label: 'Activity', icon: 'history' },
   { to: '/member/profile', label: 'Profile', icon: 'person' },
   { to: '/member/feedback', label: 'Feedback', icon: 'feedback' },

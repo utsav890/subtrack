@@ -6,6 +6,7 @@ import { asyncHandler } from '../middleware/index';
 import { ApiError } from '../utils/errors';
 import { fromPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
+import { loadNettedSettlements } from '../services/settlementNetting';
 
 const router = Router();
 
@@ -35,22 +36,51 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   const allRecentExpenses: any[] = [];
   const groupIds = memberships.map((membership) => membership.groupId);
 
-  for (const membership of memberships) {
-    const result = await loadGroupFinancialResult(membership.groupId);
+  const groupResults = await Promise.all(
+    memberships.map(async (membership) => {
+      try {
+        return await loadGroupFinancialResult(membership.groupId);
+      } catch (error) {
+        // One group's financial data should not break the whole dashboard.
+        console.error(
+          `Financial calculation failed for group ${membership.groupId}:`,
+          error,
+        );
+        return {
+          memberBalances: [],
+          pairwiseBalances: [],
+          smartTransfers: [],
+          totalExpensesPaise: 0,
+          totalOutstandingPaise: 0,
+          reconciliationDiffPaise: 0,
+        };
+      }
+    })
+  );
+  // recentExpenses for each group is independent of loadGroupFinancialResult,
+  // so fetch all groups in parallel instead of one sequential round-trip per group.
+  const recentExpensesByGroup = await Promise.all(
+    memberships.map((membership) =>
+      prisma.expense.findMany({
+        where: { groupId: membership.groupId, deletedAt: null, reversedAt: null },
+        orderBy: { date: 'desc' },
+        take: 5,
+        include: {
+          group: { select: { id: true, name: true } },
+          paidBy: { select: { id: true, name: true } },
+          shares: { include: { member: { select: { id: true, name: true } } } },
+        },
+      })
+    )
+  );
+
+  for (let i = 0; i < memberships.length; i += 1) {
+    const membership = memberships[i];
+    const result = groupResults[i];
+    const recentExpenses = recentExpensesByGroup[i];
     const myBalance = result.memberBalances.find((member) => member.memberId === membership.id)?.netBalancePaise ?? 0;
     if (myBalance > 0) totalOwedPaise += myBalance;
     else totalOwePaise += Math.abs(myBalance);
-
-    const recentExpenses = await prisma.expense.findMany({
-      where: { groupId: membership.groupId, deletedAt: null, reversedAt: null },
-      orderBy: { date: 'desc' },
-      take: 5,
-      include: {
-        group: { select: { id: true, name: true } },
-        paidBy: { select: { id: true, name: true } },
-        shares: { include: { member: { select: { id: true, name: true } } } },
-      },
-    });
 
     for (const expense of recentExpenses) {
       allRecentExpenses.push({
@@ -79,32 +109,9 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   }
 
   const memberIds = memberships.map((membership) => membership.id);
-  const settlementRows = groupIds.length > 0
-    ? await prisma.settlement.findMany({
-      where: {
-        groupId: { in: groupIds },
-        status: { not: 'COMPLETED' },
-        OR: [{ fromMemberId: { in: memberIds } }, { toMemberId: { in: memberIds } }],
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        group: { select: { id: true, name: true } },
-        expense: { select: { id: true, title: true, amount: true, deletedAt: true, reversedAt: true } },
-        fromMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
-        toMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
-        payments: {
-          include: { member: { select: { id: true, name: true } } },
-          orderBy: { paidAt: 'desc' },
-        },
-      },
-    })
+  const pendingSettlements = groupIds.length > 0
+    ? await loadNettedSettlements({ groupIds, memberIds })
     : [];
-
-  const pendingSettlements = settlementRows.filter((settlement) => {
-    if (settlement.status === 'COMPLETED') return false;
-    if (!settlement.expense) return true;
-    return !settlement.expense.deletedAt && !settlement.expense.reversedAt;
-  });
 
   const upcomingDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   const upcomingSubscriptions = groupIds.length > 0

@@ -1,4 +1,4 @@
-import { type Variants } from 'motion/react';
+import { type Variants } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
 /** Shared spring config for subtle, natural motion. */

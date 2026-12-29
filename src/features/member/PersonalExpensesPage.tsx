@@ -62,13 +62,13 @@ export const PersonalExpensesPage: React.FC = () => {
   const [editing, setEditing] = useState<PersonalExpense | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     title: '',
     amount: '',
     category: 'food',
     date: new Date().toISOString().slice(0, 10),
     description: '',
-  });
+  }));
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -115,7 +115,7 @@ export const PersonalExpensesPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.amount) return;
+    if (saving || !form.title.trim() || !form.amount) return;
     setSaving(true);
     try {
       const payload = {
@@ -164,6 +164,7 @@ export const PersonalExpensesPage: React.FC = () => {
 
   const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingBudget) return;
     setSavingBudget(true);
     try {
       await apiClient.setPersonalBudget({ month, amount: budgetInput || '0' });

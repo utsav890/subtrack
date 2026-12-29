@@ -35,3 +35,5 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
+      - key: RATE_LIMIT_MAX_REQUESTS
+        value: "750"

@@ -7,6 +7,7 @@ import { config } from './config/env';
 import { prisma } from './config/prisma';
 import { ensureBucketExists } from './config/supabase';
 import { errorHandler } from './utils/errors';
+import { bigintSerializationMiddleware } from './middleware/bigintSerialization';
 import authRoutes from './routes/auth';
 import groupsRoutes from './routes/groups';
 import expensesRoutes from './routes/expenses';
@@ -35,13 +36,14 @@ app.use(cors({
   credentials: true,
 }));
 
-// Rate limiting
+// Rate limiting — skip /health so uptime checks are never throttled.
 const limiter = rateLimit({
   windowMs: config.rateLimitWindowMs,
   max: config.rateLimitMaxRequests,
   message: { error: 'Too many requests, please try again later' },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/health',
 });
 app.use(limiter);
 
@@ -49,6 +51,9 @@ app.use(limiter);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+
+// BigInt → Number JSON serialization guard
+app.use(bigintSerializationMiddleware);
 
 // Health check
 app.get('/health', (_req, res) => {
@@ -84,9 +89,13 @@ async function start() {
     await prisma.$connect();
     console.log('✓ Database connected');
 
-    // Ensure storage bucket exists
-    await ensureBucketExists();
-    console.log('✓ Storage bucket ready');
+    // Ensure storage bucket exists (non-fatal if Supabase Storage is temporarily unreachable)
+    try {
+      await ensureBucketExists();
+      console.log('✓ Storage bucket ready');
+    } catch (storageErr) {
+      console.warn('⚠ Storage bucket check failed (continuing startup):', storageErr);
+    }
 
     app.listen(config.port, () => {
       console.log(`🚀 Server running on http://localhost:${config.port}`);
@@ -109,6 +118,17 @@ process.on('SIGTERM', async () => {
   console.log('\nShutting down...');
   await prisma.$disconnect();
   process.exit(0);
+});
+
+// Log unhandled promise rejections and uncaught exceptions without swallowing
+// them (they are still fatal, but we capture context before exiting).
+process.on('unhandledRejection', (reason: unknown) => {
+  console.error('Unhandled rejection:', reason);
+});
+
+process.on('uncaughtException', (error: Error) => {
+  console.error('Uncaught exception:', error);
+  process.exit(1);
 });
 
 start();

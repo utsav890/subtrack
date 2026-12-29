@@ -27,7 +27,7 @@ async function signInAsSeededAdmin(page: Page) {
   await page.getByLabel('Email').fill('sacha@subtrack.dev');
   await page.getByLabel('Password').fill('ChangeMe123!');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/admin\/overview$/);
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
 }
 
 test.describe('SubTrack Phase 1 Smoke Suite', () => {
@@ -35,12 +35,12 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
     await signInAsSeededAdmin(page);
   });
 
-  test('Admin routes, overview metrics, modals, Escape & close controls', async ({ page }) => {
+  test('Admin routes, dashboard metrics, modals, Escape & close controls', async ({ page }) => {
     const errors = trackRuntimeErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Admin Dashboard' })).toBeVisible();
     await expect(page.getByText('Expected').first()).toBeVisible();
     await expect(page.getByText('Collected').first()).toBeVisible();
     await expect(page.getByText('Pending').first()).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
       { label: 'Activity', path: '/admin/activity', heading: 'Activity & Audit Log' },
       { label: 'Reports', path: '/admin/reports', heading: 'Reports & Exports' },
       { label: 'Settings', path: '/admin/settings', heading: 'Settings' },
-      { label: 'Overview', path: '/admin/overview', heading: 'Overview' },
+      { label: 'Overview', path: '/admin/dashboard', heading: 'Admin Dashboard' },
     ];
 
     const primaryNav = page.getByRole('navigation', { name: 'Primary' });
@@ -98,7 +98,7 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
   test('Member mode, role switcher, all member routes, and simulated checkout', async ({ page }) => {
     const errors = trackRuntimeErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/admin/overview');
+    await page.goto('/admin/dashboard');
 
     const switcher = page.getByLabel('Role view switcher');
     await expect(switcher).toBeVisible();
@@ -148,9 +148,9 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
     const errors = trackRuntimeErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
 
-    await page.goto('/admin/overview');
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-    await assertNoHorizontalOverflow(page, 'Mobile Admin /admin/overview');
+    await page.goto('/admin/dashboard');
+    await expect(page.getByRole('heading', { level: 1, name: 'Admin Dashboard' })).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Mobile Admin /admin/dashboard');
 
     await page.getByRole('button', { name: 'Generate billing cycle' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -158,7 +158,7 @@ test.describe('SubTrack Phase 1 Smoke Suite', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    for (const path of ['/admin/members', '/admin/billing']) {
+    for (const path of ['/admin/users', '/admin/settings']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await assertNoHorizontalOverflow(page, `Mobile Admin ${path}`);

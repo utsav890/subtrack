@@ -29,7 +29,7 @@ export async function uploadFile(
   file: Buffer,
   fileName: string,
   mimeType: string,
-  folder: 'qr-codes' | 'receipts'
+  folder: 'qr-codes' | 'receipts' | 'avatars'
 ): Promise<{ path: string; publicUrl: string }> {
   const timestamp = Date.now();
   const ext = fileName.split('.').pop() || 'png';

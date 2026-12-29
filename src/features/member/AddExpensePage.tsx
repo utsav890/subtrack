@@ -170,7 +170,7 @@ export const AddExpensePage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValid) return;
+    if (!isValid || submitting) return;
     setSubmitting(true);
     try {
       const exactShares = formData.splitMethod === 'exact'
@@ -623,7 +623,7 @@ export const AddExpensePage: React.FC = () => {
           <Button variant="tertiary" onClick={() => navigate(-1)} className="flex-1">
             Cancel
           </Button>
-          <Button type="submit" loading={submitting} className="flex-1" disabled={!isValid}>
+          <Button type="submit" loading={submitting} className="flex-1" disabled={submitting || !isValid}>
             <Save className="h-4 w-4" />
             Create Expense
           </Button>

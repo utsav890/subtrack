@@ -5,7 +5,7 @@ import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl } from '../services/files';
+import { uploadQrCode, deleteQrCode, getQrCodeSignedUrl, uploadAvatar, resolveAvatarUrl } from '../services/files';
 import multer from 'multer';
 
 const router = Router();
@@ -22,7 +22,15 @@ const upload = multer({
 const updateProfileSchema = z.object({
   body: z.object({
     name: z.string().min(1).max(100).optional(),
-    avatarUrl: z.string().url().optional(),
+    avatarUrl: z
+      .string()
+      .max(500)
+      .refine(
+        (val) => /^preset:[a-z0-9-]+$/i.test(val) || /^https?:\/\/.+/i.test(val),
+        'Avatar must be a preset or valid http(s) URL',
+      )
+      .nullable()
+      .optional(),
     themePreference: z.enum(['LIGHT', 'DARK']).optional(),
   }),
 });
@@ -59,9 +67,12 @@ router.get('/me/profile', authenticate, asyncHandler(async (req: Request, res: R
     qrCodeUrl = await getQrCodeSignedUrl(user.id);
   }
 
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+
   res.json({
     user: {
       ...user,
+      avatarUrl: resolvedAvatarUrl,
       paymentProfile: user.paymentProfile ? { ...user.paymentProfile, qrCodeUrl } : null,
       groupCount: user._count.groupMembers,
     },
@@ -92,7 +103,24 @@ router.patch('/me/profile', authenticate, validate(updateProfileSchema), asyncHa
     category: 'MEMBER',
   });
 
-  res.json({ user });
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+  res.json({ user: { ...user, avatarUrl: resolvedAvatarUrl } });
+}));
+
+router.post('/me/profile/avatar', authenticate, upload.single('avatar'), asyncHandler(async (req: Request, res: Response) => {
+  if (!req.file) throw new Error('No file uploaded');
+
+  const result = await uploadAvatar(req.user!.id, req.file);
+
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'uploaded avatar',
+    target: 'account',
+    category: 'MEMBER',
+  });
+
+  res.status(201).json({ avatarUrl: result.publicUrl });
 }));
 
 router.get('/me/payment-profile', authenticate, asyncHandler(async (req: Request, res: Response) => {
@@ -253,7 +281,8 @@ router.get('/:userId', authenticate, requireSuperAdmin, asyncHandler(async (req:
     },
   });
 
-  res.json({ user });
+  const resolvedAvatarUrl = await resolveAvatarUrl(user.avatarUrl);
+  res.json({ user: { ...user, avatarUrl: resolvedAvatarUrl } });
 }));
 
 router.post('/:userId/suspend', authenticate, requireSuperAdmin, validate(suspendUserSchema), asyncHandler(async (req: Request, res: Response) => {

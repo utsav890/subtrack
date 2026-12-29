@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency, pluralize } from '../../utils/format';
 import { Plus, FolderOpen, Users, CreditCard, Trash2, Edit, Search, UserPlus, MoreVertical } from 'lucide-react';
 import { Input, Select } from '../../components/ui/FormControls';
@@ -47,38 +48,41 @@ export const AdminGroupsPage: React.FC = () => {
   const [directAddUserId, setDirectAddUserId] = useState('');
   const [directAddRole, setDirectAddRole] = useState<'ADMIN' | 'MEMBER'>('MEMBER');
   const [directAddLoading, setDirectAddLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const fetchGroups = useCallback(async () => {
+    setLoadError(null);
+    setLoading(true);
+    try {
+      const groupList = await apiClient.adminListGroups();
+      // Enhance with stats from balances and recentExpenses
+      const enhancedGroups = groupList.map((g: any) => {
+        const memberCount = (g as any).memberCount ?? (g as any)._count?.members ?? 0;
+        const totalExpenses = (g as any).expenseCount ?? (g as any)._count?.expenses ?? 0;
+        const totalAmount = (g as any).expenses?.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0) || 0;
+        return {
+          ...g,
+          memberCount,
+          totalExpenses,
+          totalAmount,
+        };
+      });
+      setGroups(enhancedGroups);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load groups.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        setLoading(true);
-        const groupList = await apiClient.adminListGroups();
-        // Enhance with stats from balances and recentExpenses
-        const enhancedGroups = groupList.map((g: any) => {
-          const memberCount = (g as any).memberCount ?? (g as any)._count?.members ?? 0;
-          const totalExpenses = (g as any).expenseCount ?? (g as any)._count?.expenses ?? 0;
-          const totalAmount = (g as any).expenses?.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0) || 0;
-          return {
-            ...g,
-            memberCount,
-            totalExpenses,
-            totalAmount,
-          };
-        });
-        setGroups(enhancedGroups);
-      } catch {
-        // Group list load failure is surfaced by the empty state below.
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchGroups();
-  }, []);
+  }, [fetchGroups]);
 
   const filteredGroups = groups.filter(
     (g) =>
-      g.name.toLowerCase().includes(search.toLowerCase()) ||
-      g.description.toLowerCase().includes(search.toLowerCase())
+      (g.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
+      (g.description ?? '').toLowerCase().includes(search.toLowerCase())
   );
 
   const handleCreateGroup = async (e: React.FormEvent) => {
@@ -115,8 +119,12 @@ export const AdminGroupsPage: React.FC = () => {
       // Refresh groups to get updated member counts
       const groupList = await apiClient.adminListGroups();
       setGroups(groupList);
-    } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to add member' });
+    } catch (err: any) {
+      showToast({
+        variant: 'error',
+        title: 'Failed to add member',
+        description: err?.message || 'Please try again.',
+      });
     } finally {
       setDirectAddLoading(false);
     }
@@ -145,6 +153,16 @@ export const AdminGroupsPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load groups"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={fetchGroups}
+        />
+      )}
+
       <PageHeading
         title="Group Management"
         subtitle={groups.length === 1 ? 'Manage 1 group' : `Manage all ${groups.length} ${pluralize(groups.length, 'group')}`}
@@ -283,18 +301,20 @@ export const AdminGroupsPage: React.FC = () => {
       ) : (
         <Card>
           <CardContent className="py-gutter-xl text-center">
-            <EmptyState
-              icon={<FolderOpen className="h-5 w-5 text-on-surface-variant" />}
-              title={search ? 'No groups found' : 'No groups yet'}
-              description={search ? 'Try adjusting your search' : 'Create your first group to get started'}
-              action={
-                !search && (
-                  <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
-                    Create Group
-                  </Button>
-                )
-              }
-            />
+            {!loadError && (
+              <EmptyState
+                icon={<FolderOpen className="h-5 w-5 text-on-surface-variant" />}
+                title={search ? 'No groups found' : 'No groups yet'}
+                description={search ? 'Try adjusting your search' : 'Create your first group to get started'}
+                action={
+                  !search && (
+                    <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
+                      Create Group
+                    </Button>
+                  )
+                }
+              />
+            )}
           </CardContent>
         </Card>
       )}

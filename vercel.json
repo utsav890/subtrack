@@ -26,6 +26,14 @@
       "destination": "https://subtrack-api-w248.onrender.com/expenses/:path*"
     },
     {
+      "source": "/feedback",
+      "destination": "https://subtrack-api-w248.onrender.com/feedback"
+    },
+    {
+      "source": "/feedback/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/feedback/:path*"
+    },
+    {
       "source": "/settlements",
       "destination": "https://subtrack-api-w248.onrender.com/settlements"
     },

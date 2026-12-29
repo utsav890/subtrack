@@ -38,3 +38,6 @@ __pycache__/
 # Playwright
 playwright-report/
 test-results/
+
+# Internal SubTrack report markdowns
+SUBTRACK_*.md

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -37,20 +38,47 @@ function appVersionPlugin(info: VersionInfo): Plugin {
   }
 }
 
+function getAutoVersion(baseVersion: string): string {
+  try {
+    const isShallow = execSync('git rev-parse --is-shallow-repository', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim()
+    if (isShallow === 'true') return baseVersion
+
+    const commitCount = parseInt(
+      execSync('git rev-list --count HEAD', {
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .toString()
+        .trim(),
+      10,
+    )
+    if (!Number.isFinite(commitCount) || commitCount <= 0) return baseVersion
+
+    const [major = '1', minor = '0', patch = '0'] = baseVersion.split('.')
+    const computedPatch = Math.max(parseInt(patch, 10) || 0, commitCount - 109)
+    return `${major}.${minor}.${computedPatch}`
+  } catch {
+    return baseVersion
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8000'
-  const version =
-    env.VITE_APP_VERSION ||
-    process.env.VITE_APP_VERSION ||
-    pkg.version ||
-    '1.0.0'
+  const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:3001'
   const buildDate =
     env.VITE_BUILD_DATE ||
     process.env.VITE_BUILD_DATE ||
     process.env.BUILD_DATE ||
     new Date().toISOString().slice(0, 10)
+  const baseVersion = pkg.version || '1.0.2'
+  const version =
+    env.VITE_APP_VERSION ||
+    process.env.VITE_APP_VERSION ||
+    getAutoVersion(baseVersion)
   // A new build ID is generated for every deployment. Clients poll
   // /version.json and show the update notice when this ID changes.
   const buildId =
@@ -119,6 +147,21 @@ export default defineConfig(({ mode }) => {
         '/personal-expenses': apiTarget,
         '/subscriptions': apiTarget,
         '/admin': apiTarget,
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          // Extract the heavy animation library into its own vendor chunk so the
+          // main entry chunk (on the critical render path) stays smaller and the
+          // animation code can load in parallel. Route chunks that use `motion`
+          // reference this vendor chunk instead of duplicating code.
+          manualChunks: (id) => {
+            if (id.includes('framer-motion') || id.includes('motion-dom') || id.includes('motion-utils')) {
+              return 'vendor-framer-motion';
+            }
+          },
+        },
       },
     },
   }

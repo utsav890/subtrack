@@ -138,7 +138,7 @@ export const SubscriptionsPage: React.FC = () => {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.groupId || !form.name.trim() || !form.amount || form.participantIds.length === 0) return;
+    if (creating || !form.groupId || !form.name.trim() || !form.amount || form.participantIds.length === 0) return;
     setCreating(true);
     try {
       await apiClient.createSubscription({

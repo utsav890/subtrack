@@ -81,18 +81,44 @@ export interface Expense {
   updatedAt: string;
 }
 
+export interface NettedBreakdownItem {
+  settlementId: string;
+  expenseId: string | null;
+  expenseTitle: string;
+  direction: 'FORWARD' | 'OFFSET';
+  fromMemberId: string;
+  fromMemberName: string;
+  toMemberId: string;
+  toMemberName: string;
+  originalAmount: number;
+  remainingAmount: number;
+  pendingAmount: number;
+  date: string;
+}
+
 export interface Settlement {
   id: string;
+  isNetted?: boolean;
   groupId: string;
+  groupName?: string;
   fromMemberId: string;
   toMemberId: string;
+  fromMemberName?: string;
+  toMemberName?: string;
   amount: number;
   expenseId?: string;
+  expenseTitle?: string;
   status: SettlementStatus;
   notes?: string;
   createdAt: string;
   completedAt?: string;
   remainingAmount?: number;
+  payableRemainingAmount?: number;
+  grossForwardAmount?: number;
+  grossOffsetAmount?: number;
+  primarySettlementId?: string;
+  settlementIds?: string[];
+  canDelete?: boolean;
   totalPaid?: number;
   pendingAmount?: number;
   group?: { id: string; name: string };
@@ -100,6 +126,8 @@ export interface Settlement {
   fromMember?: SettlementMember;
   toMember?: SettlementMember;
   payments?: SettlementPayment[];
+  awaitingPayments?: SettlementPayment[];
+  breakdown?: NettedBreakdownItem[];
 }
 
 export interface SettlementMember {

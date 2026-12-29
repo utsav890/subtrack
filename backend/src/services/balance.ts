@@ -179,9 +179,34 @@ export async function getUserGlobalBalances(userId: string): Promise<{
   let totalOwePaise = 0;
   const groupBalances: { groupId: string; groupName: string; balance: Decimal; balancePaise: number }[] = [];
 
-  for (const membership of memberships) {
-    const result = await loadGroupFinancialResult(membership.groupId);
-    const myBalance = result.memberBalances.find((member) => member.memberId === membership.id);
+  const groupResults = await Promise.all(
+    memberships.map(async (membership) => {
+      try {
+        return { membership, result: await loadGroupFinancialResult(membership.groupId) };
+      } catch (error) {
+        console.error(
+          `Financial calculation failed for group ${membership.groupId}:`,
+          error,
+        );
+        return {
+          membership,
+          result: {
+            memberBalances: [],
+            pairwiseBalances: [],
+            smartTransfers: [],
+            totalExpenses: 0,
+            totalOutstanding: 0,
+            reconciliationDiffPaise: 0,
+          },
+        };
+      }
+    })
+  );
+
+  for (const { membership, result } of groupResults) {
+    const myBalance = result.memberBalances.find(
+      (member) => member.memberId === membership.id,
+    );
     const balancePaise = myBalance?.netBalancePaise ?? 0;
     if (balancePaise > 0) totalOwedPaise += balancePaise;
     else totalOwePaise += Math.abs(balancePaise);

@@ -37,13 +37,14 @@ function createApiError(message: string, statusCode: number = 500, code?: string
 
 function normalizeUser(user: User): User {
   const themePreference = String(user.themePreference).toLowerCase() === 'dark' ? 'dark' : 'light';
+  const avatar = (user as any).avatar ?? (user as any).avatarUrl ?? undefined;
   switch (String(user.role).toUpperCase()) {
     case 'SUPER_ADMIN':
-      return { ...user, role: 'super_admin', themePreference };
+      return { ...user, avatar, role: 'super_admin', themePreference };
     case 'ADMIN':
-      return { ...user, role: 'admin', themePreference };
+      return { ...user, avatar, role: 'admin', themePreference };
     case 'MEMBER':
-      return { ...user, role: 'member', themePreference };
+      return { ...user, avatar, role: 'member', themePreference };
     default:
       throw new Error(`Unsupported user role: ${String(user.role)}`);
   }
@@ -135,17 +136,80 @@ function normalizeSettlement(settlement: ApiSettlementResponse): NormalizedSettl
     expense: settlement.expense
       ? { ...settlement.expense, amount: settlement.expense.amount === undefined ? undefined : Number(settlement.expense.amount) }
       : settlement.expense,
-    payments: settlement.payments?.map((payment) => ({
+    payments: (settlement.payments ?? (settlement as any).awaitingPayments)?.map((payment: any) => ({
       ...payment,
       amount: Number(payment.amount),
-      method: payment.method.toLowerCase() as PaymentMethod,
-      status: payment.status.toLowerCase() as SettlementPayment['status'],
+      method: String(payment.method || 'upi').toLowerCase() as PaymentMethod,
+      status: String(payment.status || 'awaiting_confirmation').toLowerCase() as SettlementPayment['status'],
+    })),
+    awaitingPayments: (settlement as any).awaitingPayments?.map((payment: any) => ({
+      ...payment,
+      amount: Number(payment.amount),
+      method: String(payment.method || 'upi').toLowerCase() as PaymentMethod,
+      status: String(payment.status || 'awaiting_confirmation').toLowerCase() as SettlementPayment['status'],
     })),
     ...(fromMemberName ? { fromMemberName } : {}),
     ...(toMemberName ? { toMemberName } : {}),
     ...(expenseTitle ? { expenseTitle } : {}),
     ...(groupName ? { groupName } : {}),
   };
+}
+
+// In-flight GET request deduplication with safe, reference-counted abort semantics.
+//
+// Only safe, idempotent GET requests are deduplicated: concurrent callers for the same
+// method+endpoint share a single network promise. Mutations (POST/PUT/PATCH/DELETE) and
+// requests carrying a caller-supplied AbortSignal are never coalesced, because they represent
+// discrete user intent that must reach the backend exactly once and/or be controlled by the
+// caller.
+//
+// Reference counting guarantees that one component navigating away cannot abort a shared GET
+// request that another component still needs. abortRequest() only aborts the underlying fetch
+// when this is the sole remaining consumer; otherwise it merely detaches this consumer.
+type InFlightEntry = {
+  promise: Promise<any>;
+  refCount: number;
+  controller: AbortController;
+};
+
+const inFlight = new Map<string, InFlightEntry>();
+
+function requestKey(method: string, endpoint: string): string {
+  return `${method.toUpperCase()} ${endpoint}`;
+}
+
+/**
+ * Cancel an in-flight request by its method+endpoint key. Returns true if a request was
+ * cancelled or detached. Safe to call for requests that have already settled (no-op).
+ *
+ * Aborts the underlying fetch only when this is the sole consumer. When multiple components
+ * share the same GET request, this just detaches the caller so the shared request continues
+ * for the remaining consumers.
+ */
+export function abortRequest(method: string, endpoint: string): boolean {
+  const key = requestKey(method, endpoint);
+  const entry = inFlight.get(key);
+  if (!entry) return false;
+  if (entry.refCount === 1) {
+    entry.controller.abort();
+    inFlight.delete(key);
+  }
+  // When refCount > 1: leave refCount untouched. The fetch continues for the remaining
+  // consumers, and each consumer's own `finally` block decrements refCount normally when the
+  // shared promise settles. Decrementing here too would cause a double-decrement (negative
+  // refCount) because the detached consumer's `finally` still runs.
+  return true;
+}
+
+/** Cancel every in-flight tracked request. Used on logout / navigation cleanup. */
+export function abortAllRequests(): void {
+  for (const entry of inFlight.values()) entry.controller.abort();
+  inFlight.clear();
+}
+
+/** Number of distinct requests currently tracked in flight (diagnostics only). */
+export function getInFlightCount(): number {
+  return inFlight.size;
 }
 
 async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
@@ -159,8 +223,40 @@ async function fetchApiList<T>(endpoint: string, key: string): Promise<T[]> {
 }
 
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+  const key = requestKey(method, endpoint);
+  const isMutation = method !== 'GET' && method !== 'HEAD';
+
+  // Only dedup idempotent GET requests that don't carry a caller-supplied AbortSignal.
+  // A custom signal could abort the shared fetch for other consumers, so those requests
+  // always run standalone.
+  const shouldDedup = !isMutation && !(options.signal instanceof AbortSignal);
+
+  if (shouldDedup) {
+    const existing = inFlight.get(key);
+    if (existing) {
+      existing.refCount += 1;
+      // Await the shared promise and release this consumer's reference once it
+      // settles, mirroring the cleanup below so the entry is removed when the
+      // last consumer detaches.
+      try {
+        return await existing.promise;
+      } finally {
+        existing.refCount -= 1;
+        if (existing.refCount <= 0) {
+          inFlight.delete(key);
+        }
+      }
+    }
+  }
+
   const token = localStorage.getItem('access_token');
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+
+  const controller = new AbortController();
+  const signal =
+    options.signal instanceof AbortSignal ? options.signal : controller.signal;
+
   const headers: HeadersInit = {
     ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     'X-Requested-With': 'XMLHttpRequest',
@@ -168,31 +264,61 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
     ...options.headers,
   };
 
-  let response: Response;
+  const run = async (): Promise<T> => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        signal,
+        headers,
+        credentials: 'include',
+      });
+    } catch (err) {
+      // Aborted requests surface as a DOMException named 'AbortError'. Surface those
+      // as a distinct, cancellable error rather than a generic network failure.
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        const abortError = new Error('Request cancelled') as Error & { code: string };
+        abortError.code = 'ABORTED';
+        throw abortError;
+      }
+      throw createApiError(
+        'Unable to connect to the server. Please check your internet connection and try again.',
+        0,
+        'NETWORK_ERROR'
+      );
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw createApiError(error.message || error.detail || error.error || 'Request failed', response.status);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return response.json();
+  };
+
+  let entry: InFlightEntry | undefined;
+  if (shouldDedup) {
+    entry = { promise: run(), refCount: 1, controller };
+    inFlight.set(key, entry);
+  }
+
   try {
-    response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-      credentials: 'include',
-    });
-  } catch (err) {
-    throw createApiError(
-      'Unable to connect to the server. Please check your internet connection and try again.',
-      0,
-      'NETWORK_ERROR'
-    );
+    return await (entry?.promise ?? run());
+  } finally {
+    // Release tracking once this consumer's await settles so a subsequent identical GET
+    // (e.g. after a navigation refetch) is allowed to proceed. The underlying shared fetch
+    // only stops being tracked once the last consumer detaches (refCount reaches 0).
+    if (entry) {
+      entry.refCount -= 1;
+      if (entry.refCount <= 0) {
+        inFlight.delete(key);
+      }
+    }
   }
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw createApiError(error.message || error.detail || error.error || 'Request failed', response.status);
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json();
 }
 
 const realApiClient = {
@@ -233,7 +359,7 @@ const realApiClient = {
 
   async updateProfile(data: {
     name?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
     themePreference?: User['themePreference'];
   }) {
     const body = {
@@ -269,9 +395,11 @@ const realApiClient = {
       balances: Array<{ memberId: string; netBalance: number }>;
       currentMember: { id: string } | null;
       recentExpenses: Expense[];
+      nettedSettlements?: ApiSettlementResponse[];
     }>(`/groups/${groupId}`);
     return {
       ...result,
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
       recentExpenses: (result.recentExpenses ?? []).map((expense: any) =>
         normalizeExpense({
           ...expense,
@@ -396,6 +524,35 @@ const realApiClient = {
     return settlements.map(normalizeSettlement);
   },
 
+  async listGroupSettlementsWithNetted(groupId: string) {
+    const result = await fetchApi<{
+      settlements?: ApiSettlementResponse[];
+      nettedSettlements?: ApiSettlementResponse[];
+    }>(`/settlements?groupId=${groupId}`);
+    return {
+      settlements: (result.settlements ?? []).map(normalizeSettlement),
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
+    };
+  },
+
+  async reportNettedPayment(
+    groupId: string,
+    data: { toMemberId: string; amount: number; method: PaymentMethod; reference?: string; notes?: string; screenshot?: File },
+  ) {
+    const formData = new FormData();
+    formData.append('toMemberId', data.toMemberId);
+    formData.append('amount', data.amount.toString());
+    formData.append('method', data.method.toUpperCase());
+    if (data.reference) formData.append('reference', data.reference);
+    if (data.notes) formData.append('notes', data.notes);
+    if (data.screenshot) formData.append('screenshot', data.screenshot);
+
+    return fetchApi(`/settlements/${groupId}/report-netted-payment`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
   async listMemberSettlements(memberId: string) {
     return fetchApi<Settlement[]>(`/settlements?memberId=${memberId}`);
   },
@@ -419,7 +576,11 @@ const realApiClient = {
     });
   },
 
-  async confirmPayment(paymentId: string) {
+  async confirmPayment(paymentId: string): Promise<{
+    payment: Record<string, unknown>;
+    settlementCompleted?: boolean;
+    completedSettlementIds?: string[];
+  }> {
     return fetchApi(`/settlements/payments/${paymentId}/confirm`, {
       method: 'POST',
       body: JSON.stringify({}),
@@ -446,6 +607,15 @@ const realApiClient = {
 
   async getPaymentProfile(userId: string) {
     return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl: string | null } | null }>(`/users/${userId}/payment-profile`);
+  },
+
+  async uploadMyAvatar(file: File) {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    return fetchApi<{ avatarUrl: string }>('/users/me/profile/avatar', {
+      method: 'POST',
+      body: formData,
+    });
   },
 
   async uploadMyQrCode(file: File) {
@@ -639,6 +809,17 @@ const realApiClient = {
     return fetchApiList<Settlement>('/admin/settlements', 'settlements');
   },
 
+  async adminListAllSettlementsWithNetted() {
+    const result = await fetchApi<{
+      settlements?: ApiSettlementResponse[];
+      nettedSettlements?: ApiSettlementResponse[];
+    }>('/admin/settlements');
+    return {
+      settlements: (result.settlements ?? []).map(normalizeSettlement),
+      nettedSettlements: (result.nettedSettlements ?? []).map(normalizeSettlement),
+    };
+  },
+
   async adminDeleteSettlement(settlementId: string) {
     return fetchApi<{
       deletedSettlementId: string;
@@ -823,13 +1004,23 @@ export const tokenStorage = {
   clear: () => localStorage.removeItem('access_token'),
 };
 
+let refreshPromise: Promise<{ user: User; groups?: Group[] } | null> | null = null;
+
 export async function refreshSessionViaCookie() {
-  try {
-    const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
-    return { ...result, user: normalizeUser(result.user) };
-  } catch {
-    return null;
-  }
+  // Single-flight deduplication: only one /auth/refresh call in flight at a time.
+  // Concurrent 401s or StrictMode double-effects share the same promise.
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const result = await fetchApi<{ user: User; groups?: Group[] }>('/auth/refresh', { method: 'POST' });
+      return { ...result, user: normalizeUser(result.user) };
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
 }
 
 export type ApiUser = User;

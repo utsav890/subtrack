@@ -1,6 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { useToast, type ToastVariant } from '../../context/ToastContext';
 
 const iconMap: Record<ToastVariant, React.ReactNode> = {

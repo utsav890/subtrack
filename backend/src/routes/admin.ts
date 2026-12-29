@@ -8,6 +8,7 @@ import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { formatCurrency, fromPaise, toPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
+import { loadNettedSettlements } from '../services/settlementNetting';
 import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
 import { recordTransaction } from '../services/ledger';
@@ -24,6 +25,39 @@ const feedbackUpdateSchema = z.object({
 });
 
 const router = Router();
+
+// Runs an async fn over `array` with bounded concurrency so independent
+// per-group calculations (e.g. dashboard roll-ups) don't overwhelm the
+// database with one sequential round-trip per group nor with unbounded
+// parallelism on very large super-admin listings.
+function chunk<T>(array: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < array.length; i += size) chunks.push(array.slice(i, i + size));
+  return chunks;
+}
+
+async function mapConcurrent<T, U>(
+  array: T[],
+  size: number,
+  fn: (item: T) => Promise<U>
+): Promise<U[]> {
+  const results: U[] = [];
+  for (const batch of chunk(array, size)) {
+    results.push(...(await Promise.all(batch.map(fn))));
+  }
+  return results;
+}
+
+const DASHBOARD_GROUP_CONCURRENCY = 8;
+
+function boundedLimit(value: unknown, def = 50, max = 200): number {
+  const parsed = parseInt(String(value ?? ''), 10);
+  return Number.isNaN(parsed) || parsed < 1 ? def : Math.min(parsed, max);
+}
+function boundedOffset(value: unknown): number {
+  const parsed = parseInt(String(value ?? ''), 10);
+  return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+}
 
 // All routes require Super Admin
 router.use(authenticate);
@@ -73,15 +107,22 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       prisma.payment.aggregate({ where: { status: 'CONFIRMED' }, _sum: { amount: true } }),
     ]);
 
+    const groupResults = await mapConcurrent(
+      groups,
+      DASHBOARD_GROUP_CONCURRENCY,
+      (group) => loadGroupFinancialResult(group.id)
+    );
     let totalOutstandingPaise = 0;
-    for (const group of groups) {
-      const result = await loadGroupFinancialResult(group.id);
+    for (const result of groupResults) {
       totalOutstandingPaise += result.totalOutstandingPaise;
     }
 
     const totalAmount = totalAmountResult._sum.amount ? totalAmountResult._sum.amount.toNumber() : 0;
     const settlementVolume = settlementVolumeResult._sum.amount ? settlementVolumeResult._sum.amount.toNumber() : 0;
     const confirmedPaymentVolume = confirmedPaymentResult._sum.amount ? confirmedPaymentResult._sum.amount.toNumber() : 0;
+
+    const nettedSettlements = await loadNettedSettlements({});
+    const pendingNettedCount = nettedSettlements.length;
 
     res.json({
       stats: {
@@ -95,12 +136,14 @@ router.get('/dashboard', async (req: Request, res: Response) => {
         totalOutstandingPaise,
         settlementVolume,
         confirmedPaymentVolume,
-        pendingSettlements,
+        pendingSettlements: pendingNettedCount,
+        rawPendingSettlements: pendingSettlements,
         completedSettlements,
         totalSubscriptions,
         activeSubscriptions,
         pendingBillingCycles,
       },
+      nettedSettlements,
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
         ...e,
@@ -130,8 +173,8 @@ router.get('/users', async (req: Request, res: Response) => {
       prisma.user.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         select: {
           id: true,
           email: true,
@@ -244,11 +287,10 @@ router.get('/groups', async (req: Request, res: Response) => {
         skip: parseInt(offset as string),
         include: {
           owner: { select: { id: true, name: true, email: true } },
-          _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: true } },
+          _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: { where: { deletedAt: null, reversedAt: null } } } },
           expenses: {
             select: { amount: true },
             orderBy: { createdAt: 'desc' },
-            take: 5,
           },
         },
       }),
@@ -273,7 +315,7 @@ router.get('/groups/:groupId', async (req: Request, res: Response) => {
           where: { status: 'ACTIVE' },
           include: { user: { select: { id: true, name: true, email: true } } },
         },
-        _count: { select: { expenses: true, settlements: true } },
+        _count: { select: { expenses: { where: { deletedAt: null, reversedAt: null } }, settlements: true } },
       },
     });
 
@@ -387,8 +429,8 @@ router.get('/expenses', async (req: Request, res: Response) => {
       prisma.expense.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         include: {
           group: { select: { id: true, name: true } },
           paidBy: { select: { id: true, name: true } },
@@ -418,8 +460,8 @@ router.get('/settlements', async (req: Request, res: Response) => {
       prisma.settlement.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
         include: {
           group: { select: { id: true, name: true } },
           expense: { select: { id: true, title: true } },
@@ -440,7 +482,12 @@ router.get('/settlements', async (req: Request, res: Response) => {
       };
     });
 
-    res.json({ settlements: settlementsWithCanDelete, total });
+    const nettedSettlements =
+      !status || String(status).toUpperCase() !== 'COMPLETED'
+        ? await loadNettedSettlements(groupId ? { groupIds: [String(groupId)] } : {})
+        : [];
+
+    res.json({ settlements: settlementsWithCanDelete, nettedSettlements, total });
   } catch (error) {
     console.error('Settlements list error:', error);
     res.status(500).json({ error: 'Failed to load settlements' });
@@ -517,8 +564,8 @@ router.get('/activity', async (req: Request, res: Response) => {
       prisma.activity.findMany({
         where,
         orderBy: { timestamp: 'desc' },
-        take: parseInt(limit as string),
-        skip: parseInt(offset as string),
+        take: boundedLimit(limit),
+        skip: boundedOffset(offset),
       }),
       prisma.activity.count({ where }),
     ]);
@@ -681,9 +728,14 @@ router.post(
       throw ApiError.notFound('Group not found');
     }
 
-    const targetUser = await prisma.user.findUnique({
+    let targetUser = await prisma.user.findUnique({
       where: { id: userId },
     });
+    if (!targetUser) {
+      targetUser = await prisma.user.findFirst({
+        where: { email: { equals: userId, mode: 'insensitive' } },
+      });
+    }
     if (!targetUser) {
       throw ApiError.notFound('User not found');
     }
@@ -693,7 +745,7 @@ router.post(
 
     // Check if already a member
     const existing = await prisma.groupMember.findUnique({
-      where: { groupId_userId: { groupId, userId } },
+      where: { groupId_userId: { groupId, userId: targetUser.id } },
     });
     if (existing) {
       if (existing.status === 'ACTIVE') {
@@ -708,7 +760,7 @@ router.post(
       await prisma.groupMember.create({
         data: {
           groupId,
-          userId,
+          userId: targetUser.id,
           name: targetUser.name,
           email: targetUser.email,
           role,

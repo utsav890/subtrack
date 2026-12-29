@@ -34,6 +34,7 @@ export const ResetPasswordPage: React.FC = () => {
     }
     setConfirmPasswordError(undefined);
 
+    if (submitting) return;
     setSubmitting(true);
     try {
       await apiClient.resetPassword({ token, password });
