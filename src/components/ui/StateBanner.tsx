@@ -9,6 +9,8 @@ export interface StateBannerProps {
   actionLabel?: string;
   onAction?: () => void;
   className?: string;
+  /** Compact layout for tight mobile headers and preview bars. */
+  compact?: boolean;
 }
 
 const styles = {
@@ -37,22 +39,32 @@ export const StateBanner: React.FC<StateBannerProps> = ({
   actionLabel,
   onAction,
   className = '',
+  compact = false,
 }) => {
   const s = styles[variant];
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
-      className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${s.box} ${className}`}
+      className={`rounded-xl border flex items-center justify-between ${compact ? 'px-3 py-2 gap-2' : 'px-4 py-3 flex-col sm:flex-row sm:items-center gap-3'} ${s.box} ${className}`}
     >
-      <div className="flex items-start gap-2.5">
+      <div className={`flex items-start min-w-0 ${compact ? 'gap-2' : 'gap-2.5'}`}>
         {s.icon}
-        <div>
-          <p className="text-sm font-medium">{title}</p>
-          {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
+        <div className="min-w-0">
+          <p className={`font-medium ${compact ? 'text-body-sm leading-tight' : 'text-sm'}`}>{title}</p>
+          {description && (
+            <p className={`text-on-surface-variant ${compact ? 'text-body-xs leading-tight mt-0.5' : 'text-xs mt-0.5'}`}>
+              {description}
+            </p>
+          )}
         </div>
       </div>
       {actionLabel && onAction && (
-        <Button variant="secondary" size="sm" onClick={onAction} className="self-start sm:self-center">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onAction}
+          className={`shrink-0 ${compact ? 'px-gutter-sm' : 'self-start sm:self-center'}`}
+        >
           {actionLabel}
         </Button>
       )}

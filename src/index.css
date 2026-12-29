@@ -195,6 +195,11 @@ html[data-theme='dark'] :focus-visible {
     background-color: var(--color-surface);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  body {
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -352,9 +357,9 @@ html[data-theme='dark'] :focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme='dark'] *,
-  html[data-theme='dark'] *::before,
-  html[data-theme='dark'] *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
