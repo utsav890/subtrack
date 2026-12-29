@@ -1,23 +1,36 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion, type Variants } from 'framer-motion';
+import {
+  AlertCircle,
+  CheckCircle,
+  ChevronRight,
+  Clock,
+  CreditCard,
+  Database,
+  FolderOpen,
+  LogOut,
+  MessageSquare,
+  Server,
+  TrendingUp,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
+import { useToast } from '../../context/ToastContext';
 import { apiClient } from '../../services/apiClient';
-import { APP_VERSION } from '../../lib/appVersion';
+import { APP_BUILD_DATE, APP_VERSION } from '../../lib/appVersion';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
-import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { formatCurrency, formatRelativeDate } from '../../utils/format';
-import { useToast } from '../../context/ToastContext';
-import type { Expense } from '../../types/domain';
-import { Users, FolderOpen, CreditCard, AlertCircle, CheckCircle, LogOut, Wallet, TrendingUp } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { StaggerGroup } from '../../components/ui/Motion';
-import { AnimatedCounter, staggerItem } from '../../components/motion/MotionPrimitives';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
+import { formatCurrency, formatRelativeDate } from '../../utils/format';
+import { AdminAnalytics, type MonthlyAnalyticsPoint } from './AdminAnalytics';
 
 interface AdminStats {
   totalUsers: number;
@@ -32,9 +45,12 @@ interface AdminStats {
   completedSettlements: number;
   activeSubscriptions: number;
   pendingBillingCycles: number;
+  pendingFeedback: number;
+  suspendedUsers: number;
 }
 
 interface ActivityItem {
+  key: string;
   type: 'expense' | 'settlement';
   title: string;
   payerName?: string;
@@ -45,9 +61,93 @@ interface ActivityItem {
   status?: string;
 }
 
-const statVariants = {
+interface HealthState {
+  status: 'checking' | 'operational' | 'degraded' | 'unavailable';
+  database: 'connected' | 'unavailable' | 'unknown';
+  checkedAt: string | null;
+}
+
+type Tone = 'accent' | 'neutral' | 'warning' | 'success' | 'danger';
+
+const TONE_STYLES: Record<Tone, { box: string; badge: string }> = {
+  accent: { box: 'bg-accent-tint text-on-accent-tint', badge: 'bg-accent-tint text-on-accent-tint' },
+  neutral: { box: 'bg-surface-container-high text-on-surface-variant', badge: 'bg-surface-container-high text-on-surface-variant' },
+  warning: { box: 'bg-warning-container/50 text-warning', badge: 'bg-warning-container/60 text-warning' },
+  success: { box: 'bg-success-container/60 text-success', badge: 'bg-success-container/70 text-success' },
+  danger: { box: 'bg-danger-container/60 text-danger', badge: 'bg-danger-container/70 text-danger' },
+};
+
+const gridVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.045, delayChildren: 0.02 } },
+};
+
+const cardVariants: Variants = {
   hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'easeOut' } },
+};
+
+const listVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.03 } },
+};
+
+const listItemVariants: Variants = {
+  hidden: { opacity: 0, y: 6 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.18, ease: 'easeOut' } },
+};
+
+function toNumber(value: unknown, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function formatCheckedTime(iso: string | null): string {
+  if (!iso) return 'Not checked yet';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Not checked yet';
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(date);
+}
+
+const MetricValue: React.FC<{ value: number; currency?: boolean; className?: string }> = ({
+  value,
+  currency = false,
+  className = '',
+}) => {
+  const prefersReduced = useReducedMotion();
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const [display, setDisplay] = useState(() => (prefersReduced ? safeValue : 0));
+
+  useEffect(() => {
+    if (prefersReduced) {
+      setDisplay(safeValue);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const duration = 650;
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(safeValue * eased);
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        setDisplay(safeValue);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [safeValue, prefersReduced]);
+
+  const text = currency
+    ? formatCurrency(Math.round(display * 100) / 100)
+    : Math.round(display).toLocaleString('en-IN');
+  return <span className={className}>{text}</span>;
 };
 
 export const AdminDashboardPage: React.FC = () => {
@@ -55,6 +155,8 @@ export const AdminDashboardPage: React.FC = () => {
   const { role, setRole } = useAppState();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(prefersReducedMotion);
 
   const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
@@ -69,74 +171,110 @@ export const AdminDashboardPage: React.FC = () => {
     completedSettlements: 0,
     activeSubscriptions: 0,
     pendingBillingCycles: 0,
+    pendingFeedback: 0,
+    suspendedUsers: 0,
   });
+  const [analytics, setAnalytics] = useState<MonthlyAnalyticsPoint[]>([]);
   const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
+  const [health, setHealth] = useState<HealthState>({
+    status: 'checking',
+    database: 'unknown',
+    checkedAt: null,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setHealth({ status: 'checking', database: 'unknown', checkedAt: null });
+
+    const [dashboardResult, healthResult] = await Promise.allSettled([
+      apiClient.adminDashboard({ months: 12 }),
+      apiClient.adminHealthCheck(),
+    ]);
+
+    if (healthResult.status === 'fulfilled') {
+      const payload: any = healthResult.value || {};
+      const database = payload.database === 'connected' ? 'connected' : 'unavailable';
+      const isHealthy = payload.status === 'ok' && database === 'connected';
+      setHealth({
+        status: isHealthy ? 'operational' : 'degraded',
+        database,
+        checkedAt: payload.timestamp || new Date().toISOString(),
+      });
+    } else {
+      setHealth({
+        status: 'unavailable',
+        database: 'unknown',
+        checkedAt: new Date().toISOString(),
+      });
+    }
+
+    if (dashboardResult.status === 'rejected') {
+      const reason = dashboardResult.reason;
+      setError(reason instanceof Error ? reason.message : 'Failed to load dashboard');
+      setLoading(false);
+      return;
+    }
+
     try {
-      setLoading(true);
-      setError(null);
-      const [users, allExpenses, allSettlements, groups, dashboard] = await Promise.all([
-        apiClient.adminListUsers(),
-        apiClient.adminListAllExpenses(),
-        apiClient.adminListAllSettlements(),
-        apiClient.listGroups(),
-        apiClient.adminDashboard().catch(() => null),
-      ]);
-      const apiStats: any = (dashboard as any)?.stats || {};
+      const dashboard: any = dashboardResult.value || {};
+      const apiStats: any = dashboard.stats || {};
 
-      const expensesArray = Array.isArray(allExpenses) ? allExpenses : [];
-      const settlementsArray = Array.isArray(allSettlements) ? allSettlements : [];
-      const groupsArray = Array.isArray(groups) ? groups : [];
-      const usersArray = Array.isArray(users) ? users : [];
-
-      const totalAmount = expensesArray.reduce((sum: number, e: Expense) => sum + Number(e.amount ?? 0), 0);
-      const settlementVolume = settlementsArray.reduce((sum: number, s: any) => sum + Number(s.amount ?? 0), 0);
-      const normalizedSettlements = settlementsArray.map((s) => ({
-        ...s,
-        status: (s.status ?? 'pending').toLowerCase(),
-      }));
-      const pendingSettlements = normalizedSettlements.filter((s) => s.status !== 'completed').length;
-      const completedSettlements = normalizedSettlements.filter((s) => s.status === 'completed').length;
+      const expensesArray: any[] = Array.isArray(dashboard.recentExpenses)
+        ? dashboard.recentExpenses
+        : [];
+      const settlementsArray: any[] = Array.isArray(dashboard.recentSettlements)
+        ? dashboard.recentSettlements
+        : Array.isArray(dashboard.nettedSettlements)
+          ? dashboard.nettedSettlements
+          : [];
 
       setStats({
-        totalUsers: Number(apiStats.totalUsers ?? usersArray.length),
-        activeUsers: Number(apiStats.activeUsers ?? usersArray.filter((u: any) => String(u.status || 'active') === 'active').length),
-        totalGroups: Number(apiStats.totalGroups ?? groupsArray.length),
-        activeGroups: Number(apiStats.activeGroups ?? groupsArray.length),
-        totalExpenses: Number(apiStats.totalExpenses ?? expensesArray.length),
-        totalAmount: Number(apiStats.totalAmount ?? totalAmount),
-        totalOutstanding: Number(apiStats.totalOutstanding ?? 0),
-        settlementVolume: Number(apiStats.settlementVolume ?? settlementVolume),
-        pendingSettlements: Number(apiStats.pendingSettlements ?? pendingSettlements),
-        completedSettlements: Number(apiStats.completedSettlements ?? completedSettlements),
-        activeSubscriptions: Number(apiStats.activeSubscriptions ?? 0),
-        pendingBillingCycles: Number(apiStats.pendingBillingCycles ?? 0),
+        totalUsers: toNumber(apiStats.totalUsers),
+        activeUsers: toNumber(apiStats.activeUsers),
+        totalGroups: toNumber(apiStats.totalGroups),
+        activeGroups: toNumber(apiStats.activeGroups),
+        totalExpenses: toNumber(apiStats.totalExpenses),
+        totalAmount: toNumber(apiStats.totalAmount),
+        totalOutstanding: toNumber(apiStats.totalOutstanding),
+        settlementVolume: toNumber(apiStats.settlementVolume),
+        pendingSettlements: toNumber(apiStats.pendingSettlements),
+        completedSettlements: toNumber(apiStats.completedSettlements),
+        activeSubscriptions: toNumber(apiStats.activeSubscriptions),
+        pendingBillingCycles: toNumber(apiStats.pendingBillingCycles),
+        pendingFeedback: toNumber(apiStats.pendingFeedback),
+        suspendedUsers: toNumber(apiStats.suspendedUsers),
       });
 
-      const activity: ActivityItem[] = [
-        ...expensesArray.slice(0, 5).map((e: Expense): ActivityItem => ({
-          type: 'expense',
-          title: e.title,
-          payerName: (e as any).paidBy?.name,
-          amount: e.amount,
-          date: e.date,
-          groupName: (e as any).group?.name || 'Unknown',
-        })),
-        ...settlementsArray.slice(0, 5).map((s: any): ActivityItem => ({
-          type: 'settlement',
-          title: s.expenseTitle || s.expense?.title || 'Settlement',
-          payerName: s.fromMember?.name || s.fromMemberName,
-          payeeName: s.toMember?.name || s.toMemberName,
-          amount: Number(s.amount) || 0,
-          date: s.createdAt,
-          groupName: s.group?.name || 'Unknown',
-          status: (s.status ?? 'pending').toLowerCase(),
-        })),
-      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        .slice(0, 10);
+      setAnalytics(Array.isArray(dashboard.analytics) ? dashboard.analytics : []);
+
+      const expenseActivity: ActivityItem[] = expensesArray.map((expense: any, index) => ({
+        key: `expense-${expense.id ?? index}`,
+        type: 'expense',
+        title: expense.title || 'Expense',
+        payerName: expense.paidBy?.name ?? expense.paidByName ?? undefined,
+        amount: toNumber(expense.amount),
+        date: expense.date ?? expense.createdAt ?? '',
+        groupName: expense.group?.name ?? expense.groupName ?? 'Unknown group',
+      }));
+
+      const settlementActivity: ActivityItem[] = settlementsArray.map((settlement: any, index) => ({
+        key: `settlement-${settlement.id ?? index}`,
+        type: 'settlement',
+        title: settlement.expenseTitle || settlement.expense?.title || 'Settlement',
+        payerName: settlement.fromMemberName ?? settlement.fromMember?.name ?? undefined,
+        payeeName: settlement.toMemberName ?? settlement.toMember?.name ?? undefined,
+        amount: toNumber(settlement.amount),
+        date: settlement.date ?? settlement.createdAt ?? '',
+        groupName: settlement.groupName ?? settlement.group?.name ?? 'Unknown group',
+        status: String(settlement.status ?? 'pending').toLowerCase(),
+      }));
+
+      const activity = [...expenseActivity, ...settlementActivity]
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        .slice(0, 6);
 
       setRecentActivity(activity);
     } catch (err) {
@@ -162,6 +300,201 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const isViewingAsMember = role === 'member' && isSuperAdmin;
+
+  const metrics = useMemo<
+    Array<{
+      key: string;
+      label: string;
+      value: number;
+      currency?: boolean;
+      note?: string;
+      icon: LucideIcon;
+      tone: Tone;
+      prominent?: boolean;
+    }>
+  >(
+    () => [
+      {
+        key: 'expense-volume',
+        label: 'Expense Volume',
+        value: stats.totalAmount,
+        currency: true,
+        note: `${stats.totalExpenses.toLocaleString('en-IN')} valid expenses`,
+        icon: TrendingUp,
+        tone: 'accent',
+        prominent: true,
+      },
+      {
+        key: 'total-users',
+        label: 'Total Users',
+        value: stats.totalUsers,
+        note: `${stats.activeUsers.toLocaleString('en-IN')} active`,
+        icon: Users,
+        tone: 'neutral',
+      },
+      {
+        key: 'active-groups',
+        label: 'Active Groups',
+        value: stats.activeGroups,
+        note: `${stats.totalGroups.toLocaleString('en-IN')} total`,
+        icon: FolderOpen,
+        tone: 'neutral',
+      },
+      {
+        key: 'total-expenses',
+        label: 'Total Expenses',
+        value: stats.totalExpenses,
+        note: 'Active records',
+        icon: CreditCard,
+        tone: 'neutral',
+      },
+      {
+        key: 'outstanding',
+        label: 'Outstanding Balances',
+        value: stats.totalOutstanding,
+        currency: true,
+        note: 'Unsettled balances',
+        icon: AlertCircle,
+        tone: 'warning',
+      },
+      {
+        key: 'settlement-volume',
+        label: 'Settlement Volume',
+        value: stats.settlementVolume,
+        currency: true,
+        note: 'All settlements',
+        icon: Wallet,
+        tone: 'accent',
+      },
+      {
+        key: 'pending-settlements',
+        label: 'Pending Settlements',
+        value: stats.pendingSettlements,
+        note: 'Open balances',
+        icon: Clock,
+        tone: 'warning',
+      },
+      {
+        key: 'completed-settlements',
+        label: 'Completed Settlements',
+        value: stats.completedSettlements,
+        note: 'Settled',
+        icon: CheckCircle,
+        tone: 'success',
+      },
+      {
+        key: 'active-subscriptions',
+        label: 'Active Subscriptions',
+        value: stats.activeSubscriptions,
+        note: `${stats.pendingBillingCycles.toLocaleString('en-IN')} pending cycles`,
+        icon: CreditCard,
+        tone: 'accent',
+      },
+    ],
+    [stats],
+  );
+
+  const attentionItems = useMemo(
+    () =>
+      [
+        {
+          key: 'pending-feedback',
+          count: stats.pendingFeedback,
+          to: '/admin/feedback',
+          title: 'Pending feedback',
+          description: 'Open or in-progress reports',
+          icon: MessageSquare,
+          tone: 'accent' as Tone,
+        },
+        {
+          key: 'pending-settlements',
+          count: stats.pendingSettlements,
+          to: '/admin/settlements',
+          title: 'Pending settlements',
+          description: 'Unsettled balances to review',
+          icon: Clock,
+          tone: 'warning' as Tone,
+        },
+        {
+          key: 'suspended-accounts',
+          count: stats.suspendedUsers,
+          to: '/admin/users',
+          title: 'Suspended accounts',
+          description: 'Inactive member accounts',
+          icon: AlertCircle,
+          tone: 'danger' as Tone,
+        },
+      ].filter((item) => item.count > 0),
+    [stats],
+  );
+
+  const quickActions = [
+    {
+      key: 'users',
+      to: '/admin/users',
+      title: 'Manage Users',
+      description: 'View, suspend, activate',
+      icon: Users,
+    },
+    {
+      key: 'groups',
+      to: '/admin/groups',
+      title: 'Manage Groups',
+      description: 'View all groups',
+      icon: FolderOpen,
+    },
+    {
+      key: 'expenses',
+      to: '/admin/expenses',
+      title: 'All Expenses',
+      description: 'Monitor all expenses',
+      icon: CreditCard,
+    },
+    {
+      key: 'settlements',
+      to: '/admin/settlements',
+      title: 'Settlements',
+      description: 'Review payments and balances',
+      icon: Wallet,
+    },
+    {
+      key: 'feedback',
+      to: '/admin/feedback',
+      title: 'Feedback',
+      description: 'Read and reply to feedback',
+      icon: MessageSquare,
+    },
+  ];
+
+  const healthBadge = {
+    checking: {
+      label: 'Checking…',
+      className: 'bg-surface-container-high text-on-surface-variant',
+      dot: 'bg-on-surface-variant',
+    },
+    operational: {
+      label: 'Operational',
+      className: 'bg-success-container text-success',
+      dot: 'bg-success',
+    },
+    degraded: {
+      label: 'Degraded',
+      className: 'bg-warning-container text-warning',
+      dot: 'bg-warning',
+    },
+    unavailable: {
+      label: 'Unavailable',
+      className: 'bg-danger-container text-danger',
+      dot: 'bg-danger',
+    },
+  }[health.status];
+
+  const databaseLabel =
+    health.database === 'connected'
+      ? 'Connected'
+      : health.database === 'unavailable'
+        ? 'Unavailable'
+        : 'Unknown';
 
   if (loading) {
     return (
@@ -190,27 +523,24 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <div className="space-y-gutter-xl">
+      <div className="space-y-gutter-lg min-w-0">
         <PageHeading
           title="Admin Dashboard"
           subtitle={`Welcome, ${user?.name || 'Admin'}. Overview of all activity.`}
           actions={
-            <>
-              {isSuperAdmin && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<Wallet className="h-4 w-4" />}
-                  onClick={handleViewAsMember}
-                >
-                  View as Member
-                </Button>
-              )}
-            </>
+            isSuperAdmin ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Wallet className="h-4 w-4" />}
+                onClick={handleViewAsMember}
+              >
+                View as Member
+              </Button>
+            ) : undefined
           }
         />
 
-        {/* Error banner for non-super-admin on admin routes */}
         {!isSuperAdmin && (
           <StateBanner
             variant="warning"
@@ -219,205 +549,224 @@ export const AdminDashboardPage: React.FC = () => {
           />
         )}
 
-        {/* Hero Stat: Expense Volume */}
+        {/* KPI grid: two columns on mobile, three on larger screens */}
+        <section aria-label="Key metrics">
+          <motion.div
+            variants={gridVariants}
+            initial={reducedMotion ? false : 'hidden'}
+            animate="visible"
+            className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md"
+          >
+            {metrics.map((metric) => {
+              const Icon = metric.icon;
+              const tone = TONE_STYLES[metric.tone];
+              return (
+                <motion.div
+                  key={metric.key}
+                  variants={cardVariants}
+                  className={`h-full min-w-0 ${metric.prominent ? 'col-span-2 sm:col-span-1' : ''}`}
+                >
+                  <Card className={`h-full min-w-0 ${metric.prominent ? 'ring-1 ring-accent/70' : ''}`}>
+                    <CardContent className="p-gutter-md h-full flex flex-col justify-between gap-2 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`text-label-sm font-label text-on-surface-variant leading-snug min-w-0 ${
+                            metric.prominent ? 'text-body-sm' : ''
+                          }`}
+                        >
+                          {metric.label}
+                        </p>
+                        <span
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone.box}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`font-display text-on-surface money tabular-nums leading-tight truncate ${
+                            metric.prominent ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
+                          }`}
+                          title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
+                        >
+                          <MetricValue value={metric.value} currency={metric.currency} />
+                        </p>
+                        {metric.note && (
+                          <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">{metric.note}</p>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        </section>
+
+        {/* Admin Attention Centre */}
         <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-center justify-between gap-gutter-md">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-gutter-sm">
-                  <p className="text-label-sm font-label text-on-surface-variant">Expense Volume</p>
-                  <TrendingUp className="h-3.5 w-3.5 text-success shrink-0" aria-hidden="true" />
-                </div>
-                <AnimatedCounter
-                  value={stats.totalAmount}
-                  prefix="₹"
-                  className="block text-4xl font-display text-on-surface money tabular-nums mt-1 leading-tight"
-                />
+          <CardHeader className="flex items-center justify-between gap-gutter-sm">
+            <h2 className="text-title-md font-title text-on-surface">Admin Attention Centre</h2>
+            {attentionItems.length > 0 && (
+              <span className="inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full bg-warning-container text-warning text-label-sm font-label tabular-nums">
+                {attentionItems.length}
+              </span>
+            )}
+          </CardHeader>
+          <CardContent className="p-gutter-md">
+            {attentionItems.length === 0 ? (
+              <div className="flex items-center gap-2.5 text-body-sm text-on-surface-variant">
+                <CheckCircle className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
+                <span>No items need attention right now.</span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                <TrendingUp className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
-              </div>
-            </div>
+            ) : (
+              <ul className="space-y-2">
+                {attentionItems.map((item) => {
+                  const Icon = item.icon;
+                  const tone = TONE_STYLES[item.tone];
+                  return (
+                    <li key={item.key}>
+                      <Link
+                        to={item.to}
+                        className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11 hover:border-accent hover:bg-surface-container-low transition-colors"
+                      >
+                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone.box}`}>
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-body-sm font-medium text-on-surface truncate">
+                            {item.title}
+                          </span>
+                          <span className="block text-body-xs text-on-surface-variant truncate">
+                            {item.description}
+                          </span>
+                        </span>
+                        <span
+                          className={`inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full text-label-sm font-label tabular-nums shrink-0 ${tone.badge}`}
+                        >
+                          {item.count.toLocaleString('en-IN')}
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </CardContent>
         </Card>
 
-        {/* Stats Grid - 6 cards in balanced layout */}
-        <StaggerGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-          {[
-            {
-              label: 'Total Users',
-              value: stats.totalUsers,
-              note: `${stats.activeUsers} active`,
-              icon: <Users className="h-5 w-5" />,
-              iconBg: 'bg-surface-container-high',
-              iconColor: 'text-on-surface-variant',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Active Groups',
-              value: stats.activeGroups,
-              note: `${stats.totalGroups} total`,
-              icon: <FolderOpen className="h-5 w-5" />,
-              iconBg: 'bg-surface-container-high',
-              iconColor: 'text-on-surface-variant',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Total Expenses',
-              value: stats.totalExpenses,
-              icon: <CreditCard className="h-5 w-5" />,
-              iconBg: 'bg-surface-container-high',
-              iconColor: 'text-on-surface-variant',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Outstanding Balances',
-              value: formatCurrency(stats.totalOutstanding),
-              note: 'Unsettled across all groups',
-              icon: <AlertCircle className="h-5 w-5" />,
-              iconBg: 'bg-warning-container/20',
-              iconColor: 'text-warning',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Settlement Volume',
-              value: formatCurrency(stats.settlementVolume),
-              icon: <Wallet className="h-5 w-5" />,
-              iconBg: 'bg-accent-tint',
-              iconColor: 'text-on-accent-tint',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Pending Settlements',
-              value: stats.pendingSettlements,
-              icon: <AlertCircle className="h-5 w-5" />,
-              iconBg: 'bg-warning-container/20',
-              iconColor: 'text-warning',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Completed Settlements',
-              value: stats.completedSettlements,
-              icon: <CheckCircle className="h-5 w-5" />,
-              iconBg: 'bg-success-container/20',
-              iconColor: 'text-success',
-              color: 'text-on-surface',
-            },
-            {
-              label: 'Active Subscriptions',
-              value: stats.activeSubscriptions,
-              note: `${stats.pendingBillingCycles} pending cycles`,
-              icon: <Wallet className="h-5 w-5" />,
-              iconBg: 'bg-accent-tint',
-              iconColor: 'text-on-accent-tint',
-              color: 'text-on-surface',
-            },
-          ].map((stat, idx) => (
-            <motion.div
-              key={stat.label}
-              initial="hidden"
-              animate="visible"
-              variants={statVariants}
-              transition={{ delay: idx * 0.05 }}
-              className="group"
-            >
-              <Card>
-                <CardContent className="p-gutter-lg">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-label-sm font-label text-on-surface-variant group-hover:text-on-surface transition-colors">
-                        {stat.label}
-                      </p>
-                      <p className={`text-3xl font-display ${stat.color} money tabular-nums mt-1 leading-tight`}>
-                        {stat.value}
-                      </p>
-                      {stat.note && (
-                        <p className="text-body-xs text-on-surface-variant mt-1">{stat.note}</p>
-                      )}
-                    </div>
-                    <div className={`w-10 h-10 rounded-xl ${stat.iconBg} ${stat.iconColor} flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform`}>
-                      {stat.icon}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </StaggerGroup>
+        {/* Platform Analytics */}
+        <AdminAnalytics points={analytics} />
 
-        {/* Two-column split: Recent Activity + Quick Actions */}
-        <div className="grid grid-cols-1 gap-gutter-xl lg:grid-cols-2">
-          {/* Recent Activity (full width on mobile, left on desktop) */}
-          <div className="lg:col-span-1">
-            <Card>
-              <CardHeader>
-                <span className="text-title-md font-title text-on-surface">Recent Activity</span>
+        {/* Recent Activity + Quick Actions / System Status */}
+        <div className="grid grid-cols-1 gap-gutter-lg lg:grid-cols-5 min-w-0">
+          <div className="lg:col-span-3 min-w-0">
+            <Card className="h-full">
+              <CardHeader className="flex items-center justify-between gap-gutter-sm">
+                <h2 className="text-title-md font-title text-on-surface">Recent Activity</h2>
+                <Link
+                  to="/admin/expenses"
+                  aria-label="View all transactions"
+                  className="inline-flex items-center gap-1 min-h-8 px-2 rounded-lg text-label-sm font-label text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors"
+                >
+                  View All
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-gutter-sm sm:p-gutter-md">
                 {recentActivity.length > 0 ? (
-                  <div className="space-y-0">
-                    {recentActivity.map((item, idx) => {
+                  <motion.ul
+                    variants={listVariants}
+                    initial={reducedMotion ? false : 'hidden'}
+                    animate="visible"
+                    className="space-y-1"
+                  >
+                    {recentActivity.map((item) => {
                       const isSettlement = item.type === 'settlement';
-                      const status = isSettlement ? item.status : undefined;
-                      const displayTitle = isSettlement && item.payerName && item.payeeName
-                        ? `${item.payerName} → ${item.payeeName}`
-                        : item.title;
+                      const status = item.status ?? '';
+                      const completed = isSettlement && status === 'completed';
+                      const partial = isSettlement && status === 'partial';
+                      const mainTitle =
+                        isSettlement && item.payerName && item.payeeName
+                          ? `${item.payerName} → ${item.payeeName}`
+                          : item.title;
+                      const statusLabel = !isSettlement
+                        ? 'Expense'
+                        : completed
+                          ? 'Completed'
+                          : partial
+                            ? 'Partial'
+                            : 'Pending';
+                      const statusTone: Tone = !isSettlement
+                        ? 'accent'
+                        : completed
+                          ? 'success'
+                          : 'warning';
+                      const iconBox = !isSettlement
+                        ? 'bg-accent-tint text-on-accent-tint'
+                        : completed
+                          ? 'bg-success-container/60 text-success'
+                          : 'bg-warning-container/60 text-warning';
+                      const subParts = [
+                        isSettlement
+                          ? item.title
+                          : item.payerName
+                            ? `Paid by ${item.payerName}`
+                            : null,
+                        item.groupName,
+                        item.date ? formatRelativeDate(item.date) : null,
+                      ].filter(Boolean);
                       return (
-                        <motion.div
-                          key={`${item.type}-${item.date}-${item.title}-${idx}`}
-                          initial="hidden"
-                          animate="visible"
-                          variants={statVariants}
-                          transition={{ delay: 0.1 + idx * 0.03 }}
-                          className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
-                        >
-                          <div className="flex items-center gap-gutter-md min-w-0">
-                            <div
-                              className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                                item.type === 'expense'
-                                  ? 'bg-accent-tint text-on-accent-tint'
-                                  : status === 'completed'
-                                  ? 'bg-success-container/20 text-success'
-                                  : 'bg-warning-container/20 text-warning'
-                              }`}
-                            >
-                              {item.type === 'expense' ? (
-                                <CreditCard className="h-5 w-5" />
-                              ) : status === 'completed' ? (
-                                <CheckCircle className="h-5 w-5" />
-                              ) : (
-                                <AlertCircle className="h-5 w-5" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-body-md font-medium text-on-surface truncate">{displayTitle}</p>
-                              <p className="text-body-sm text-on-surface-variant truncate">
-                                {item.groupName} • {formatRelativeDate(item.date)}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0 ml-gutter-md">
-                            <p className={`text-body-md font-title money tabular-nums ${
-                              item.type === 'expense' ? 'text-on-surface' : status === 'completed' ? 'text-success' : 'text-warning'
-                            }`}>
-                              {formatCurrency(item.amount)}
-                            </p>
-                            <span
-                              className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label ${
-                                item.type === 'expense'
-                                  ? 'bg-accent-tint text-on-accent-tint'
-                                  : status === 'completed'
-                                  ? 'bg-success-container/20 text-success'
-                                  : 'bg-warning-container/20 text-warning'
-                              }`}
-                            >
-                              {item.type === 'expense' ? 'Expense' : status === 'completed' ? 'Completed' : 'Pending'}
+                        <motion.li key={item.key} variants={listItemVariants}>
+                          <Link
+                            to={isSettlement ? '/admin/settlements' : '/admin/expenses'}
+                            className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-surface-container-low transition-colors"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${iconBox}`}
+                              >
+                                {!isSettlement ? (
+                                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                                ) : completed ? (
+                                  <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                  <Clock className="h-4 w-4" aria-hidden="true" />
+                                )}
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-body-sm font-medium text-on-surface truncate">
+                                  {mainTitle}
+                                </span>
+                                <span className="block text-body-xs text-on-surface-variant truncate">
+                                  {subParts.join(' • ')}
+                                </span>
+                              </span>
                             </span>
-                          </div>
-                        </motion.div>
+                            <span className="text-right shrink-0">
+                              <span
+                                className={`block text-body-sm font-title money tabular-nums ${
+                                  !isSettlement
+                                    ? 'text-on-surface'
+                                    : completed
+                                      ? 'text-success'
+                                      : 'text-warning'
+                                }`}
+                              >
+                                {formatCurrency(item.amount)}
+                              </span>
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label ${TONE_STYLES[statusTone].badge}`}
+                              >
+                                {statusLabel}
+                              </span>
+                            </span>
+                          </Link>
+                        </motion.li>
                       );
                     })}
-                  </div>
+                  </motion.ul>
                 ) : (
                   <EmptyState
                     icon={<CreditCard className="h-5 w-5 text-on-surface-variant" />}
@@ -429,67 +778,99 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* Quick Actions + System Status (full width on mobile, right on desktop) */}
-          <div className="lg:col-span-1 space-y-gutter-lg">
+          <div className="lg:col-span-2 space-y-gutter-lg min-w-0">
+            {/* Quick Actions */}
             <Card>
               <CardHeader>
-                <span className="text-title-md font-title text-on-surface">Quick Actions</span>
+                <h2 className="text-title-md font-title text-on-surface">Quick Actions</h2>
               </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-                  <motion.div key="action-users" variants={staggerItem}>
-                    <a
-                      href="/admin/users"
-                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                    >
-                      <Users className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                      <p className="text-body-md font-medium text-on-surface">Manage Users</p>
-                      <p className="text-body-sm text-on-surface-variant mt-1">View, suspend, activate</p>
-                    </a>
-                  </motion.div>
-                  <motion.div key="action-groups" variants={staggerItem}>
-                    <a
-                      href="/admin/groups"
-                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                    >
-                      <FolderOpen className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                      <p className="text-body-md font-medium text-on-surface">Manage Groups</p>
-                      <p className="text-body-sm text-on-surface-variant mt-1">View all groups</p>
-                    </a>
-                  </motion.div>
-                  <motion.div key="action-expenses" variants={staggerItem}>
-                    <a
-                      href="/admin/expenses"
-                      className="block p-gutter-lg rounded-xl border border-outline-variant hover:border-accent hover:bg-surface-container-lowest transition-colors text-center"
-                    >
-                      <CreditCard className="h-8 w-8 mx-auto text-on-surface-variant mb-2" />
-                      <p className="text-body-md font-medium text-on-surface">All Expenses</p>
-                      <p className="text-body-sm text-on-surface-variant mt-1">Monitor all expenses</p>
-                    </a>
-                  </motion.div>
+              <CardContent className="p-gutter-sm sm:p-gutter-md">
+                <div className="grid grid-cols-1 gap-2">
+                  {quickActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <motion.div
+                        key={action.key}
+                        whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                      >
+                        <Link
+                          to={action.to}
+                          className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11 hover:border-accent hover:bg-surface-container-lowest transition-colors"
+                        >
+                          <span className="w-9 h-9 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-body-sm font-medium text-on-surface truncate">
+                              {action.title}
+                            </span>
+                            <span className="block text-body-xs text-on-surface-variant truncate">
+                              {action.description}
+                            </span>
+                          </span>
+                          <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                        </Link>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
 
+            {/* System Status */}
             <Card variant="outlined">
               <CardHeader>
-                <span className="text-title-md font-title text-on-surface">System Status</span>
+                <h2 className="text-title-md font-title text-on-surface">System Status</h2>
               </CardHeader>
-              <CardContent className="space-y-gutter-md">
-                <div className="flex items-center justify-between p-gutter-md bg-surface-container-lowest rounded-lg">
-                  <div>
+              <CardContent className="p-gutter-md space-y-2">
+                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
+                  <div className="min-w-0">
                     <p className="text-label-sm font-label text-on-surface-variant">Platform</p>
-                    <p className="text-body-sm font-medium text-on-surface">SubTrack v{APP_VERSION}</p>
+                    <p className="text-body-sm font-medium text-on-surface truncate">
+                      SubTrack v{APP_VERSION}
+                    </p>
+                    {APP_BUILD_DATE && (
+                      <p className="text-body-xs text-on-surface-variant">Build {APP_BUILD_DATE}</p>
+                    )}
                   </div>
-                  <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container text-label-xs font-label">
-                    <span className="w-1.5 h-1.5 rounded-full bg-success" />
-                    Operational
-                  </span>
                 </div>
-                <div className="flex items-center justify-between p-gutter-md bg-surface-container-lowest rounded-lg">
-                  <div>
+
+                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
+                  <div className="min-w-0">
+                    <p className="text-label-sm font-label text-on-surface-variant">Backend</p>
+                    <p className="text-body-sm font-medium text-on-surface">
+                      <motion.span
+                        key={health.status}
+                        initial={reducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.2 }}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-label ${healthBadge.className}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot}`} />
+                        {healthBadge.label}
+                      </motion.span>
+                    </p>
+                    <p className="text-body-xs text-on-surface-variant mt-0.5">
+                      Last checked {formatCheckedTime(health.checkedAt)}
+                    </p>
+                  </div>
+                  <Server className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
+                  <div className="min-w-0">
+                    <p className="text-label-sm font-label text-on-surface-variant">Database</p>
+                    <p className="text-body-sm font-medium text-on-surface">{databaseLabel}</p>
+                  </div>
+                  <Database className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
+                  <div className="min-w-0">
                     <p className="text-label-sm font-label text-on-surface-variant">Mode</p>
-                    <p className="text-body-sm font-medium text-on-surface">{role.charAt(0).toUpperCase() + role.slice(1)}</p>
+                    <p className="text-body-sm font-medium text-on-surface">
+                      {role.charAt(0).toUpperCase() + role.slice(1)}
+                    </p>
                   </div>
                   {isSuperAdmin && (
                     <Button
@@ -507,7 +888,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Return to Admin banner (shown when viewing as member via switcher) */}
         {isViewingAsMember && (
           <StateBanner
             variant="info"

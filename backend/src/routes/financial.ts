@@ -56,6 +56,15 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   const allRecentExpenses: any[] = [];
   const groupIds = memberships.map((membership) => membership.groupId);
 
+  // Member previews for the Groups page cards (names and avatars only).
+  const memberPreviews = groupIds.length > 0
+    ? await prisma.groupMember.findMany({
+        where: { groupId: { in: groupIds }, status: 'ACTIVE' },
+        orderBy: { joinedAt: 'asc' },
+        select: { id: true, groupId: true, name: true, avatarUrl: true },
+      })
+    : [];
+
   const groupResults = await Promise.all(
     memberships.map(async (membership) => {
       try {
@@ -124,6 +133,10 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
       currentMemberId: membership.id,
       currentMemberRole: membership.role,
       recentExpenses,
+      membersPreview: memberPreviews
+        .filter((member) => member.groupId === membership.groupId)
+        .slice(0, 5)
+        .map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl })),
       pairwiseBalances: result.pairwiseBalances,
     });
   }

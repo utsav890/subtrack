@@ -5,7 +5,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "tsx --test src/utils/currency.test.ts src/services/financialEngine.test.ts src/services/subscriptionService.test.ts src/middleware/bigintSerialization.test.ts src/routes/auth.test.ts src/routes/groups.member.test.ts src/routes/settlements.test.ts src/routes/security.test.ts src/routes/monthlyActivity.test.ts",
+    "test": "tsx --test src/utils/currency.test.ts src/services/financialEngine.test.ts src/services/subscriptionService.test.ts src/middleware/bigintSerialization.test.ts src/routes/auth.test.ts src/routes/groups.member.test.ts src/routes/settlements.test.ts src/routes/security.test.ts src/routes/monthlyActivity.test.ts src/services/dashboardAnalytics.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",

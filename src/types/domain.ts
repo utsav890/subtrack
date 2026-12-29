@@ -177,6 +177,7 @@ export interface GroupSummary {
   totalExpenses: number;
   myBalance: number; // positive = owed to me, negative = I owe
   recentExpenses: Expense[];
+  membersPreview?: Array<{ id?: string; name: string; avatarUrl?: string | null }>;
 }
 
 export interface MemberDashboardData {

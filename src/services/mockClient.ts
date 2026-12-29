@@ -625,7 +625,7 @@ export const mockApiClient = {
     return { success: true };
   },
 
-  async adminDashboard() {
+  async adminDashboard(_options?: { months?: number }) {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');
     const users = mockService.getAllUsers(db);
@@ -638,15 +638,32 @@ export const mockApiClient = {
     return {
       stats: {
         totalUsers: users.length,
+        activeUsers: users.length,
         totalGroups: groups.length,
+        activeGroups: groups.length,
         totalExpenses: expenses.length,
-        totalAmount: `$${totalAmount}`,
+        totalAmount,
+        totalOutstanding: 0,
+        settlementVolume: settlements.reduce((sum: number, s: any) => sum + Number(s.amount ?? 0), 0),
         pendingSettlements,
         completedSettlements,
+        activeSubscriptions: 0,
+        pendingBillingCycles: 0,
+        pendingFeedback: 0,
+        suspendedUsers: 0,
       },
+      analytics: [],
+      nettedSettlements: [],
       recentUsers: users.slice(0, 5),
-      recentExpenses: expenses.slice(0, 5).map((e: Expense) => ({ ...e, amount: `$${e.amount}` })),
+      recentExpenses: expenses.slice(0, 5).map((e: Expense) => ({ ...e, amount: Number(e.amount) })),
+      recentSettlements: [],
     };
+  },
+
+  async adminHealthCheck() {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    return { status: 'ok', database: 'connected', timestamp: new Date().toISOString() };
   },
 
   async adminListGroups() {

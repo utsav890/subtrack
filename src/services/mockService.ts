@@ -576,14 +576,14 @@ export const mockService = {
   getDashboardData(db: MockDatabase, userId: string): {
     totalOwed: number;
     totalOwe: number;
-    groups: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }[];
+    groups: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[]; membersPreview: Array<{ id: string; name: string; avatarUrl: string | null }> }[];
     recentExpenses: Expense[];
     pendingSettlements: Settlement[];
   } {
     const userGroups = this.getGroupsForUser(db, userId);
     let totalOwed = 0;
     let totalOwe = 0;
-    const groupSummaries: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[] }[] = [];
+    const groupSummaries: { group: Group; memberCount: number; totalExpenses: number; myBalance: number; recentExpenses: Expense[]; membersPreview: Array<{ id: string; name: string; avatarUrl: string | null }> }[] = [];
     const allPendingSettlements: Settlement[] = [];
 
     userGroups.forEach((group) => {
@@ -615,7 +615,12 @@ export const mockService = {
         }));
       allPendingSettlements.push(...pending);
 
-      groupSummaries.push({ group, memberCount: members.length, totalExpenses, myBalance, recentExpenses });
+      const membersPreview = members.slice(0, 5).map((member) => ({
+        id: member.id,
+        name: member.name,
+        avatarUrl: (member as any).avatar ?? (member as any).avatarUrl ?? null,
+      }));
+      groupSummaries.push({ group, memberCount: members.length, totalExpenses, myBalance, recentExpenses, membersPreview });
     });
 
     // Get recent expenses across all groups

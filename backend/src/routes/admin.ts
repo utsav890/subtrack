@@ -12,6 +12,7 @@ import { loadNettedSettlements } from '../services/settlementNetting';
 import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
 import { recordTransaction } from '../services/ledger';
+import { getAdminMonthlyAnalytics } from '../services/dashboardAnalytics';
 
 const feedbackUpdateSchema = z.object({
   params: z.object({
@@ -68,6 +69,19 @@ router.use((req, res, next) => {
   next();
 });
 
+// GET /admin/health - Authorized health check used by the admin dashboard.
+// Requires Super Admin (the router-level guard above runs first).
+router.get('/health', asyncHandler(async (_req: Request, res: Response) => {
+  const timestamp = new Date().toISOString();
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', database: 'connected', timestamp });
+  } catch (error) {
+    console.error('Admin health check database error:', error);
+    res.json({ status: 'degraded', database: 'unavailable', timestamp });
+  }
+}));
+
 // GET /admin/dashboard - Admin dashboard stats
 router.get('/dashboard', async (req: Request, res: Response) => {
   try {
@@ -88,6 +102,10 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       recentExpenses,
       groups,
       confirmedPaymentResult,
+      pendingFeedback,
+      suspendedUsers,
+      recentSettlements,
+      analytics,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.group.count(),
@@ -105,6 +123,24 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       prisma.expense.findMany({ where: { deletedAt: null, reversedAt: null }, take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
       prisma.group.findMany({ select: { id: true } }),
       prisma.payment.aggregate({ where: { status: 'CONFIRMED' }, _sum: { amount: true } }),
+      prisma.feedback.count({ where: { status: { in: ['open', 'in-progress'] } } }),
+      prisma.user.count({
+        where: {
+          role: { not: 'SUPER_ADMIN' },
+          groupMembers: { some: { status: 'INACTIVE' }, none: { status: 'ACTIVE' } },
+        },
+      }),
+      prisma.settlement.findMany({
+        take: 5,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          group: { select: { name: true } },
+          expense: { select: { title: true } },
+          fromMember: { select: { name: true } },
+          toMember: { select: { name: true } },
+        },
+      }),
+      getAdminMonthlyAnalytics(req.query.months),
     ]);
 
     const groupResults = await mapConcurrent(
@@ -142,12 +178,25 @@ router.get('/dashboard', async (req: Request, res: Response) => {
         totalSubscriptions,
         activeSubscriptions,
         pendingBillingCycles,
+        pendingFeedback,
+        suspendedUsers,
       },
       nettedSettlements,
+      analytics,
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
         ...e,
         amount: e.amount.toNumber(),
+      })),
+      recentSettlements: recentSettlements.map((s) => ({
+        id: s.id,
+        expenseTitle: s.expense?.title ?? 'Settlement',
+        fromMemberName: s.fromMember?.name ?? 'Unknown',
+        toMemberName: s.toMember?.name ?? 'Unknown',
+        amount: s.amount.toNumber(),
+        date: s.createdAt,
+        groupName: s.group?.name ?? 'Unknown',
+        status: String(s.status ?? 'PENDING').toLowerCase(),
       })),
     });
   } catch (error) {

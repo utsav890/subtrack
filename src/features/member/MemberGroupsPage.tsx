@@ -1,31 +1,170 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
+import { ChevronDown, ChevronRight, Clock, Plus, Search, SearchX, UsersRound, X } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { formatCurrency, pluralize } from '../../utils/format';
-import { Plus, UsersRound } from 'lucide-react';
+import { Avatar } from '../../components/ui/Avatar';
+import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
-import { motion } from 'framer-motion';
-import { HoverCard, memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { HoverCard } from '../../components/ui/Motion';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
 
+interface MemberPreview {
+  id?: string;
+  name: string;
+  avatarUrl?: string | null;
+}
+
 interface GroupSummary {
-  group: any;
+  group: {
+    id: string;
+    name: string;
+    description?: string;
+    updatedAt?: string;
+    createdAt?: string;
+    [key: string]: any;
+  };
   memberCount: number;
   totalExpenses: number;
   myBalance: number;
   recentExpenses: any[];
+  membersPreview?: MemberPreview[];
 }
+
+type SortKey = 'recent' | 'expenses' | 'members';
+
+const containerVariants: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } },
+};
+
+const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } },
+};
+
+function lastActivityTime(summary: GroupSummary): number {
+  let latest = 0;
+  for (const expense of summary.recentExpenses || []) {
+    const time = new Date(expense?.date ?? expense?.createdAt ?? '').getTime();
+    if (Number.isFinite(time) && time > latest) latest = time;
+  }
+  return latest;
+}
+
+function payerNameOf(expense: any): string | null {
+  const name =
+    expense?.paidByName ??
+    (expense?.paidBy && typeof expense.paidBy === 'object' ? expense.paidBy.name : null);
+  return typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+/**
+ * Prefer the authoritative member preview from the server. If it is missing,
+ * reuse names that are already present in the recent expense payload.
+ */
+function resolveMemberPreview(summary: GroupSummary): MemberPreview[] {
+  if (Array.isArray(summary.membersPreview) && summary.membersPreview.length > 0) {
+    return summary.membersPreview.filter((member) => member?.name?.trim());
+  }
+  const seen = new Set<string>();
+  const list: MemberPreview[] = [];
+  for (const expense of summary.recentExpenses || []) {
+    for (const share of Array.isArray(expense?.shares) ? expense.shares : []) {
+      const name = share?.member?.name;
+      if (typeof name === 'string' && name.trim() && !seen.has(name)) {
+        seen.add(name);
+        list.push({ name: name.trim() });
+      }
+    }
+    const payer = payerNameOf(expense);
+    if (payer && !seen.has(payer)) {
+      seen.add(payer);
+      list.push({ name: payer });
+    }
+  }
+  return list.slice(0, 5);
+}
+
+function balanceState(balance: number) {
+  if (balance > 0) {
+    return {
+      label: 'You are owed',
+      amountPrefix: '+',
+      badgeClass: 'bg-success-container/70 text-success',
+      valueClass: 'text-success',
+    };
+  }
+  if (balance < 0) {
+    return {
+      label: 'You owe',
+      amountPrefix: '',
+      badgeClass: 'bg-danger-container/70 text-danger',
+      valueClass: 'text-danger',
+    };
+  }
+  return {
+    label: 'Settled',
+    amountPrefix: '',
+    badgeClass: 'bg-surface-container-high text-on-surface-variant',
+    valueClass: 'text-on-surface',
+  };
+}
+
+/**
+ * Balance value from the authoritative server calculation. It animates only
+ * when the value actually changes after the first render.
+ */
+const AnimatedBalance: React.FC<{ value: number; className?: string }> = ({ value, className }) => {
+  const prefersReducedMotion = useReducedMotion();
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const [display, setDisplay] = useState(safeValue);
+  const previousRef = useRef(safeValue);
+
+  useEffect(() => {
+    const from = previousRef.current;
+    previousRef.current = safeValue;
+    if (from === safeValue) return;
+    if (prefersReducedMotion) {
+      setDisplay(safeValue);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const duration = 450;
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(from + (safeValue - from) * eased);
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        setDisplay(safeValue);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [safeValue, prefersReducedMotion]);
+
+  return (
+    <span className={className}>{formatCurrency(Math.abs(Math.round(display * 100) / 100))}</span>
+  );
+};
 
 export const MemberGroupsPage: React.FC = () => {
   const { showToast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(prefersReducedMotion);
   const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<SortKey>('recent');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -36,7 +175,7 @@ export const MemberGroupsPage: React.FC = () => {
       try {
         setLoading(true);
         const dashboard = await apiClient.getDashboardData();
-        setGroups(dashboard.groups);
+        setGroups(dashboard.groups as GroupSummary[]);
       } catch (err) {
         // Error handled by empty state
       } finally {
@@ -56,13 +195,43 @@ export const MemberGroupsPage: React.FC = () => {
       setNewGroupName('');
       setNewGroupDesc('');
       const dashboard = await apiClient.getDashboardData();
-      setGroups(dashboard.groups);
+      setGroups(dashboard.groups as GroupSummary[]);
     } catch (err) {
       showToast({ variant: 'error', title: 'Failed to create group' });
     } finally {
       setCreating(false);
     }
   };
+
+  const visibleGroups = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const filtered = query
+      ? groups.filter((summary) => summary.group.name.toLowerCase().includes(query))
+      : groups;
+
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      if (sort === 'expenses') {
+        return (
+          Number(b.totalExpenses ?? 0) - Number(a.totalExpenses ?? 0) ||
+          a.group.name.localeCompare(b.group.name)
+        );
+      }
+      if (sort === 'members') {
+        return (
+          Number(b.memberCount ?? 0) - Number(a.memberCount ?? 0) ||
+          a.group.name.localeCompare(b.group.name)
+        );
+      }
+      return (
+        lastActivityTime(b) - lastActivityTime(a) ||
+        a.group.name.localeCompare(b.group.name)
+      );
+    });
+    return sorted;
+  }, [groups, search, sort]);
+
+  const isSearching = search.trim().length > 0;
 
   if (loading) {
     return (
@@ -73,109 +242,253 @@ export const MemberGroupsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-gutter-xl">
+    <div className="space-y-gutter-lg min-w-0">
       <PageHeading
         title="Groups"
         subtitle="All your expense groups"
         actions={
-          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
+          <Button
+            className="w-full sm:w-auto"
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setShowCreateDialog(true)}
+          >
             Create Group
           </Button>
         }
       />
 
       {groups.length > 0 ? (
-        <StaggerGroup
-          respectReducedMotion
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md"
-        >
-          {groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => (
-            <motion.div key={group.id} variants={memberListItemVariants} className="block group">
-              <Link
-                to={`/member/groups/${group.id}`}
-                className="block"
+        <>
+          {/* Search and sort controls */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search groups by name"
+                placeholder="Search groups"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full min-h-11 sm:min-h-0 sm:h-9 pl-9 pr-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search text"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded-md text-on-surface-variant hover:text-on-surface"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <div className="relative shrink-0">
+              <select
+                aria-label="Sort groups"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortKey)}
+                className="w-full sm:w-44 min-h-11 sm:min-h-0 sm:h-9 appearance-none rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
               >
-                <HoverCard className="h-full">
-                  <Card className="h-full">
-                    <CardContent className="p-gutter-lg">
-                  <div className="flex items-start justify-between gap-gutter-md mb-gutter-md">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-title-md font-title text-on-surface truncate group-hover:text-primary">
-                        {group.name}
-                      </h3>
-                      <p className="text-body-sm text-on-surface-variant mt-0.5 truncate">
-                        {group.description || 'No description'}
-                      </p>
-                    </div>
-                    <div
-                      className={`w-2 h-2 rounded-full shrink-0 mt-1.5 ${
-                        myBalance > 0 ? 'bg-success' : myBalance < 0 ? 'bg-danger' : 'bg-secondary'
-                      }`}
-                    />
-                  </div>
+                <option value="recent">Sort: Recent activity</option>
+                <option value="expenses">Sort: Total expenses</option>
+                <option value="members">Sort: Member count</option>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
 
-                  <div className="flex items-center gap-gutter-sm mb-gutter-md">
-                    <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                      <UsersRound className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
-                    </div>
-                    <span className="text-body-sm text-on-surface-variant">
-                      {memberCount} {pluralize(memberCount, 'member')}
-                    </span>
-                  </div>
+          {isSearching && (
+            <p className="text-body-xs text-on-surface-variant" role="status" aria-live="polite">
+              {visibleGroups.length} of {groups.length} {pluralize(groups.length, 'group')}
+            </p>
+          )}
 
-                  <div className="space-y-1 text-body-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-on-surface-variant">Total expenses</span>
-                      <span className="font-medium text-on-surface money tabular-nums">
-                        {formatCurrency(totalExpenses)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-on-surface-variant">Your balance</span>
-                      <span
-                        className={`font-medium money tabular-nums ${
-                          myBalance > 0 ? 'text-success' : myBalance < 0 ? 'text-danger' : 'text-on-surface'
-                        }`}
-                      >
-                        {myBalance > 0 ? '+' : ''}{formatCurrency(myBalance)}
-                      </span>
-                    </div>
-                  </div>
+          {visibleGroups.length > 0 ? (
+            <motion.div
+              variants={containerVariants}
+              initial={reducedMotion ? false : 'hidden'}
+              animate="visible"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md"
+            >
+              <AnimatePresence>
+                {visibleGroups.map((summary) => {
+                  const { group, memberCount, totalExpenses, myBalance, recentExpenses } = summary;
+                  const balance = balanceState(Number(myBalance ?? 0));
+                  const preview = resolveMemberPreview(summary);
+                  const shownAvatars = preview.slice(0, 4);
+                  const extraMembers = Math.max(0, Number(memberCount ?? 0) - shownAvatars.length);
+                  return (
+                    <motion.div
+                      key={group.id}
+                      layout={!reducedMotion}
+                      variants={cardVariants}
+                      exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="h-full min-w-0"
+                    >
+                      <HoverCard className="h-full">
+                        <Link
+                          to={`/member/groups/${group.id}`}
+                          aria-label={`Open ${group.name} group details`}
+                          className="block h-full min-w-0"
+                        >
+                          <Card className="h-full min-w-0">
+                            <CardContent className="p-gutter-md sm:p-gutter-lg h-full flex flex-col gap-gutter-sm min-w-0">
+                              {/* Group name and balance status */}
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-title-md font-title text-on-surface truncate">
+                                    {group.name}
+                                  </h3>
+                                  <p className="text-body-sm text-on-surface-variant mt-0.5 truncate">
+                                    {group.description || 'No description'}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label shrink-0 ${balance.badgeClass}`}
+                                >
+                                  {balance.label}
+                                </span>
+                              </div>
 
-                  {recentExpenses.length > 0 && (
-                    <div className="mt-gutter-md pt-gutter-md border-t border-outline-variant">
-                      <p className="text-label-sm font-label text-on-surface-variant mb-1">
-                        Recent activity
-                      </p>
-                      <div className="space-y-1 max-h-24 overflow-y-auto">
-                        {recentExpenses.slice(0, 2).map((expense) => (
-                          <div
-                            key={expense.id}
-                            className="flex items-center justify-between text-body-sm"
-                          >
-                            <span className="text-on-surface-variant truncate pr-2">
-                              {expense.title}
-                            </span>
-                            <span className="font-medium text-on-surface money tabular-nums shrink-0">
-                              {formatCurrency(expense.amount)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </HoverCard>
-            </Link>
-          </motion.div>
-          ))}
-        </StaggerGroup>
+                              {/* Members */}
+                              <div className="flex items-center justify-between gap-3 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {shownAvatars.length > 0 && (
+                                    <div className="flex -space-x-2 shrink-0">
+                                      {shownAvatars.map((member, index) => (
+                                        <Avatar
+                                          key={member.id ?? `${member.name}-${index}`}
+                                          name={member.name}
+                                          src={member.avatarUrl}
+                                          size="sm"
+                                          className="ring-2 ring-surface-container-lowest"
+                                        />
+                                      ))}
+                                      {extraMembers > 0 && (
+                                        <span
+                                          className="h-7 w-7 rounded-full inline-flex items-center justify-center text-[11px] font-medium bg-surface-container-high text-on-surface-variant border border-outline-variant ring-2 ring-surface-container-lowest"
+                                          aria-label={`${extraMembers} more ${pluralize(extraMembers, 'member')}`}
+                                        >
+                                          +{extraMembers}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                  <span className="text-body-sm text-on-surface-variant whitespace-nowrap">
+                                    {memberCount} {pluralize(memberCount, 'member')}
+                                  </span>
+                                </div>
+                                <span className="inline-flex items-center gap-0.5 text-label-sm font-label text-on-surface-variant shrink-0">
+                                  Details
+                                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                                </span>
+                              </div>
+
+                              {/* Totals and authoritative balance */}
+                              <div className="grid grid-cols-2 gap-2 rounded-lg bg-surface-container-low/60 p-2.5 min-w-0">
+                                <div className="min-w-0">
+                                  <p className="text-label-sm font-label text-on-surface-variant">
+                                    Total expenses
+                                  </p>
+                                  <p className="text-body-md font-medium text-on-surface money tabular-nums truncate">
+                                    {formatCurrency(Number(totalExpenses ?? 0))}
+                                  </p>
+                                </div>
+                                <div className="min-w-0 text-right">
+                                  <p className="text-label-sm font-label text-on-surface-variant">
+                                    Your balance
+                                  </p>
+                                  <p
+                                    className={`text-body-md font-medium money tabular-nums truncate ${balance.valueClass}`}
+                                  >
+                                    {balance.amountPrefix}
+                                    <AnimatedBalance value={Number(myBalance ?? 0)} />
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Recent activity preview */}
+                              <div className="pt-gutter-sm border-t border-outline-variant min-w-0">
+                                <p className="text-label-sm font-label text-on-surface-variant mb-1.5">
+                                  Recent activity
+                                </p>
+                                {recentExpenses && recentExpenses.length > 0 ? (
+                                  <ul className="space-y-1.5">
+                                    {recentExpenses.slice(0, 2).map((expense, index) => {
+                                      const payer = payerNameOf(expense);
+                                      const dateLabel = expense?.date
+                                        ? formatRelativeDate(expense.date)
+                                        : null;
+                                      const meta = [payer ? `Paid by ${payer}` : null, dateLabel]
+                                        .filter(Boolean)
+                                        .join(' • ');
+                                      return (
+                                        <li
+                                          key={expense.id ?? `${group.id}-expense-${index}`}
+                                          className="flex items-start justify-between gap-2 text-body-sm min-w-0"
+                                        >
+                                          <span className="min-w-0">
+                                            <span className="block text-on-surface truncate">
+                                              {expense.title || 'Expense'}
+                                            </span>
+                                            {meta && (
+                                              <span className="block text-body-xs text-on-surface-variant truncate">
+                                                {meta}
+                                              </span>
+                                            )}
+                                          </span>
+                                          <span className="font-medium text-on-surface money tabular-nums shrink-0">
+                                            {formatCurrency(Number(expense.amount ?? 0))}
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                ) : (
+                                  <p className="inline-flex items-center gap-1.5 text-body-xs text-on-surface-variant">
+                                    <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    No recent activity yet.
+                                  </p>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        </Link>
+                      </HoverCard>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </motion.div>
+          ) : (
+            <Card>
+              <CardContent className="py-gutter-xl">
+                <EmptyState
+                  icon={<SearchX className="h-5 w-5 text-on-surface-variant" />}
+                  title="No groups found"
+                  description={`No groups match "${search.trim()}". Try a different name.`}
+                  action={
+                    <Button variant="tertiary" size="sm" onClick={() => setSearch('')}>
+                      Clear search
+                    </Button>
+                  }
+                />
+              </CardContent>
+            </Card>
+          )}
+        </>
       ) : (
         <Card>
           <CardContent className="py-gutter-xl text-center">
             <EmptyState
-              icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">folder_shared</span>}
+              icon={<UsersRound className="h-5 w-5 text-on-surface-variant" />}
               title="No groups yet"
               description="Create a group to start splitting expenses with friends."
               action={
@@ -187,12 +500,13 @@ export const MemberGroupsPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
-      
-      {/* Create Group Dialog */}
+
+      {/* Create Group Dialog (existing workflow and validation preserved) */}
       <Modal
         open={showCreateDialog}
         onClose={() => setShowCreateDialog(false)}
         title="Create Group"
+        description="Give your group a name. You can add members after you create it."
         size="sm"
         footer={
           <>

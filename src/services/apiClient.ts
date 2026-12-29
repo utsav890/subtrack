@@ -696,7 +696,7 @@ const realApiClient = {
     totalOwed: number;
     totalOwe: number;
     netBalance: number;
-    groups: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; currentMemberId?: string; recentExpenses: Expense[] }>;
+    groups: Array<{ group: Group; memberCount: number; totalExpenses: number; myBalance: number; currentMemberId?: string; recentExpenses: Expense[]; membersPreview?: Array<{ id?: string; name: string; avatarUrl?: string | null }> }>;
     recentExpenses: Expense[];
     pendingSettlements: Settlement[];
     upcomingSubscriptions: any[];
@@ -710,6 +710,13 @@ const realApiClient = {
       totalExpenses: Number(row.totalExpenses ?? 0),
       myBalance: Number(row.myBalance ?? 0),
       currentMemberId: row.currentMemberId,
+      membersPreview: Array.isArray(row.membersPreview)
+        ? row.membersPreview.map((member: any) => ({
+            id: member.id,
+            name: String(member.name ?? '').trim(),
+            avatarUrl: member.avatarUrl ?? null,
+          })).filter((member: { name: string }) => member.name)
+        : [],
       recentExpenses: (row.recentExpenses || []).map((expense: any) =>
         normalizeExpense({ ...expense, groupName: expense.groupName ?? row.group?.name }),
       ),
@@ -860,8 +867,17 @@ const realApiClient = {
     return fetchApi(`/admin/users/${userId}/activate`, { method: 'POST' });
   },
 
-  async adminDashboard() {
-    return fetchApi('/admin/dashboard');
+  async adminDashboard(options?: { months?: number }) {
+    const params = new URLSearchParams();
+    if (options?.months) params.set('months', String(options.months));
+    const query = params.toString();
+    return fetchApi(`/admin/dashboard${query ? `?${query}` : ''}`);
+  },
+
+  async adminHealthCheck() {
+    return fetchApi<{ status: string; database?: string; timestamp: string }>('/admin/health', {
+      signal: AbortSignal.timeout(8000),
+    });
   },
 
   async adminListGroups() {
