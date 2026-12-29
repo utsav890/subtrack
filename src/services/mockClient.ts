@@ -110,6 +110,69 @@ export const mockApiClient = {
     return mockService.getGroupsForUser(db, u.id);
   },
 
+  async getMonthlyActivitySummary(month: string) {
+    const u = requireUser();
+    const offset = new Date().getTimezoneOffset();
+    const [year, monthNumber] = month.split('-').map(Number);
+    const startMs = Date.UTC(year, monthNumber - 1, 1) + offset * 60_000;
+    const endMs = Date.UTC(year, monthNumber, 1) + offset * 60_000;
+    const memberships = db.groupMembers.filter((m) => m.userId === u.id && m.status === 'active');
+    const groupIds = new Set(memberships.map((m) => m.groupId));
+    const memberIds = new Set(memberships.map((m) => m.id));
+
+    let totalExpensesPaise = 0;
+    let expenseCount = 0;
+    for (const expense of db.expenses) {
+      if (!groupIds.has(expense.groupId)) continue;
+      if ((expense as any).deletedAt || (expense as any).reversedAt) continue;
+      const time = new Date(expense.date).getTime();
+      if (!(time >= startMs && time < endMs)) continue;
+      totalExpensesPaise += Math.round(expense.amount * 100);
+      expenseCount += 1;
+    }
+
+    let moneyReceivedPaise = 0;
+    let moneyPaidPaise = 0;
+    let receivedPaymentCount = 0;
+    let paidPaymentCount = 0;
+    const seen = new Set<string>();
+    for (const payment of db.payments) {
+      if (payment.status !== 'confirmed' || seen.has(payment.id)) continue;
+      const settlement = db.settlements.find((s) => s.id === payment.settlementId);
+      if (!settlement || !groupIds.has(settlement.groupId)) continue;
+      const time = new Date(payment.paidAt).getTime();
+      if (!(time >= startMs && time < endMs)) continue;
+      seen.add(payment.id);
+      const paise = Math.round(payment.amount * 100);
+      const isReceiver = memberIds.has(settlement.toMemberId);
+      const isPayer = memberIds.has(settlement.fromMemberId);
+      if (isReceiver && !isPayer) {
+        moneyReceivedPaise += paise;
+        receivedPaymentCount += 1;
+      } else if (isPayer && !isReceiver) {
+        moneyPaidPaise += paise;
+        paidPaymentCount += 1;
+      }
+    }
+
+    return {
+      month,
+      periodStart: new Date(startMs).toISOString(),
+      periodEnd: new Date(endMs).toISOString(),
+      currency: 'INR',
+      totalExpensesPaise,
+      totalExpenses: totalExpensesPaise / 100,
+      moneyReceivedPaise,
+      moneyReceived: moneyReceivedPaise / 100,
+      moneyPaidPaise,
+      moneyPaid: moneyPaidPaise / 100,
+      expenseCount,
+      receivedPaymentCount,
+      paidPaymentCount,
+      transactionCount: expenseCount + receivedPaymentCount + paidPaymentCount,
+    };
+  },
+
   async getGroup(groupId: string) {
     const u = requireUser();
     const membership = memberOfGroup(groupId);

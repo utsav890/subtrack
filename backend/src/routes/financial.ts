@@ -7,8 +7,28 @@ import { ApiError } from '../utils/errors';
 import { fromPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
 import { loadNettedSettlements } from '../services/settlementNetting';
+import {
+  assertTimezoneOffset,
+  currentMonthKey,
+  getMonthlyActivitySummary,
+} from '../services/monthlyActivity';
 
 const router = Router();
+
+router.get('/monthly-activity', authenticate, asyncHandler(async (req: Request, res: Response) => {
+  const rawOffset = req.query.timezoneOffset;
+  const timezoneOffset =
+    rawOffset === undefined || rawOffset === '' ? 0 : Number(rawOffset);
+  assertTimezoneOffset(timezoneOffset);
+
+  const rawMonth = req.query.month;
+  const month = typeof rawMonth === 'string' && rawMonth.trim()
+    ? rawMonth.trim()
+    : currentMonthKey(timezoneOffset);
+
+  const summary = await getMonthlyActivitySummary(req.user!.id, month, timezoneOffset);
+  res.json(summary);
+}));
 
 router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const memberships = await prisma.groupMember.findMany({

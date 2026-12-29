@@ -81,6 +81,23 @@ export type NormalizedExpense = Expense & {
   groupName?: string;
 };
 
+export interface MonthlyActivitySummaryResponse {
+  month: string;
+  periodStart: string;
+  periodEnd: string;
+  currency: string;
+  totalExpensesPaise: number;
+  totalExpenses: number;
+  moneyReceivedPaise: number;
+  moneyReceived: number;
+  moneyPaidPaise: number;
+  moneyPaid: number;
+  expenseCount: number;
+  receivedPaymentCount: number;
+  paidPaymentCount: number;
+  transactionCount: number;
+}
+
 function normalizeExpense(raw: ApiExpenseResponse | any): NormalizedExpense {
   const paidByRelation = raw.paidBy && typeof raw.paidBy === 'object' ? raw.paidBy : null;
   const groupRelation = raw.group && typeof raw.group === 'object' ? raw.group : null;
@@ -650,6 +667,14 @@ const realApiClient = {
 
   async getFinancialSummary() {
     return fetchApi<any>('/financial/summary');
+  },
+
+  async getMonthlyActivitySummary(month: string): Promise<MonthlyActivitySummaryResponse> {
+    const params = new URLSearchParams({
+      month,
+      timezoneOffset: String(new Date().getTimezoneOffset()),
+    });
+    return fetchApi<MonthlyActivitySummaryResponse>(`/financial/monthly-activity?${params.toString()}`);
   },
 
   async getGroupSettlementPlan(groupId: string) {
