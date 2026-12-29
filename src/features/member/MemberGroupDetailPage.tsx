@@ -91,7 +91,7 @@ export const MemberGroupDetailPage: React.FC = () => {
   }, [groupId, user]);
 
   const handleDeleteExpense = async (expenseId: string) => {
-    if (!confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+    if (!confirm('Delete this expense? It will be removed from active balances. Settlement history stays available.')) {
       return;
     }
     if (!groupId) return;
@@ -122,7 +122,11 @@ export const MemberGroupDetailPage: React.FC = () => {
         });
       }
     } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to delete expense' });
+      showToast({
+        variant: 'error',
+        title: 'Failed to delete expense',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
     }
   };
 

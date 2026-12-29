@@ -703,16 +703,9 @@ router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res
     throw ApiError.forbidden('Only the expense creator or group admin can delete this expense');
   }
 
-  const hasCompletedSettlement = expense.settlements.some((settlement) => settlement.status === 'COMPLETED');
-  const hasConfirmedPayment = expense.settlements.some((settlement) =>
-    settlement.payments.some((payment) => payment.status === 'CONFIRMED'),
-  );
-  if (hasCompletedSettlement || hasConfirmedPayment) {
-    throw ApiError.conflict(
-      'Cannot delete expense with completed settlements or confirmed payments. Reverse it instead to keep history.',
-    );
-  }
-
+  // Deleting an expense is a soft delete. Completed settlements, payments, and
+  // ledger rows are kept as history, so a settled expense can still be removed
+  // from active balances and lists.
   const deletedSettlementCount = await prisma.$transaction(async (tx) => {
     await tx.notification.deleteMany({
       where: { relatedId: { in: [expense.id, ...expense.settlements.map((settlement) => settlement.id)] } },

@@ -152,7 +152,11 @@ export const ExpenseDetailPage: React.FC = () => {
       showToast({ variant: 'success', title: 'Expense deleted' });
       navigate(`/member/groups/${groupId}`);
     } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to delete expense' });
+      showToast({
+        variant: 'error',
+        title: 'Failed to delete expense',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
     }
   };
 
@@ -543,7 +547,7 @@ export const ExpenseDetailPage: React.FC = () => {
         onClose={() => setShowDeleteDialog(false)}
         onConfirm={handleDelete}
         title="Delete Expense"
-        description="Are you sure you want to delete this expense? This will also remove any associated settlements and cannot be undone."
+        description="This expense will be removed from active balances. Settlement history stays available."
         confirmLabel="Delete"
       />
     </div>

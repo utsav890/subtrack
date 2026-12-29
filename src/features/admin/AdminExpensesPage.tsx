@@ -122,15 +122,16 @@ export const AdminExpensesPage: React.FC = () => {
   };
 
   const handleDeleteExpense = async (expenseId: string) => {
-    if (!confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
-      return;
-    }
     try {
       await apiClient.deleteExpense(expenseId);
       showToast({ variant: 'success', title: 'Expense deleted' });
       setExpenses(expenses.filter((e) => e.id !== expenseId));
     } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to delete expense' });
+      showToast({
+        variant: 'error',
+        title: 'Failed to delete expense',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
     }
   };
 
@@ -266,7 +267,7 @@ export const AdminExpensesPage: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setOpenMenuId(null);
-                                  if (confirm('Are you sure you want to delete this expense? This cannot be undone.')) {
+                                  if (confirm('Delete this expense? It will be removed from active balances. Settlement history stays available.')) {
                                     handleDeleteExpense(expense.id);
                                   }
                                 }}
