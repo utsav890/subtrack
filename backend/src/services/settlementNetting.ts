@@ -62,9 +62,12 @@ export interface NettedSettlementDTO {
     fromMemberName: string;
     toMemberId: string;
     toMemberName: string;
+    expenseAmount: number;
     originalAmount: number;
+    confirmedAmount: number;
     remainingAmount: number;
     pendingAmount: number;
+    paymentStatus: string;
     date: Date | string;
   }>;
 }
@@ -120,9 +123,12 @@ function mapNettedToDTO(n: NettedPairSettlement): NettedSettlementDTO {
       fromMemberName: b.fromMemberName,
       toMemberId: b.toMemberId,
       toMemberName: b.toMemberName,
+      expenseAmount: fromPaise(b.expenseAmountPaise).toNumber(),
       originalAmount: fromPaise(b.originalAmountPaise).toNumber(),
+      confirmedAmount: fromPaise(b.confirmedAmountPaise).toNumber(),
       remainingAmount: fromPaise(b.remainingAmountPaise).toNumber(),
       pendingAmount: fromPaise(b.pendingAmountPaise).toNumber(),
+      paymentStatus: b.paymentStatus,
       date: b.date,
     })),
   };
@@ -156,7 +162,7 @@ export async function loadNettedSettlements(options: {
     orderBy: { createdAt: 'asc' },
     include: {
       group: { select: { id: true, name: true } },
-      expense: { select: { id: true, title: true, date: true, deletedAt: true, reversedAt: true } },
+      expense: { select: { id: true, title: true, date: true, amount: true, deletedAt: true, reversedAt: true } },
       fromMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
       toMember: { select: { id: true, userId: true, name: true, email: true, upiHandle: true } },
       payments: {
@@ -181,6 +187,7 @@ export async function loadNettedSettlements(options: {
       expenseId: s.expenseId,
       expenseTitle: s.expense?.title || 'Group expense',
       expenseDate: s.expense?.date || s.createdAt,
+      expenseAmountPaise: s.expense?.amount == null ? null : toPaise(s.expense.amount),
       expenseDeletedOrReversed: Boolean(s.expense?.deletedAt || s.expense?.reversedAt),
       fromMemberId: s.fromMemberId,
       toMemberId: s.toMemberId,

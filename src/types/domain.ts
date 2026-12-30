@@ -81,6 +81,8 @@ export interface Expense {
   updatedAt: string;
 }
 
+export type NettedPaymentStatus = 'UNPAID' | 'PARTIAL' | 'AWAITING_CONFIRMATION' | 'PAID';
+
 export interface NettedBreakdownItem {
   settlementId: string;
   expenseId: string | null;
@@ -90,9 +92,12 @@ export interface NettedBreakdownItem {
   fromMemberName: string;
   toMemberId: string;
   toMemberName: string;
+  expenseAmount?: number;
   originalAmount: number;
+  confirmedAmount?: number;
   remainingAmount: number;
   pendingAmount: number;
+  paymentStatus?: NettedPaymentStatus | string;
   date: string;
 }
 
@@ -114,6 +119,7 @@ export interface Settlement {
   completedAt?: string;
   remainingAmount?: number;
   payableRemainingAmount?: number;
+  pendingAmountPaise?: number;
   grossForwardAmount?: number;
   grossOffsetAmount?: number;
   primarySettlementId?: string;

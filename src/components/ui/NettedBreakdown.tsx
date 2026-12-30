@@ -1,27 +1,51 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import type { NettedBreakdownItem } from '../../types/domain';
-import { formatCurrency } from '../../utils/format';
+import { formatCurrency, formatShortDate } from '../../utils/format';
 
 interface NettedBreakdownProps {
   breakdown?: NettedBreakdownItem[];
   grossForwardAmount?: number;
   grossOffsetAmount?: number;
+  netAmount?: number;
   fromMemberName?: string;
   toMemberName?: string;
+}
+
+function statusLabel(item: NettedBreakdownItem): string {
+  const key = String(item.paymentStatus || '').toUpperCase();
+  if (key === 'PAID') return 'Settled';
+  if (key === 'AWAITING_CONFIRMATION') return 'Awaiting confirmation';
+  if (key === 'PARTIAL') return 'Partially paid';
+  if (key === 'UNPAID') return 'Unpaid';
+  if (item.remainingAmount === 0) return 'Settled';
+  if ((item.pendingAmount ?? 0) > 0) return 'Awaiting confirmation';
+  if ((item.confirmedAmount ?? 0) > 0) return 'Partially paid';
+  return 'Unpaid';
 }
 
 export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
   breakdown,
   grossForwardAmount,
   grossOffsetAmount,
+  netAmount,
   fromMemberName,
   toMemberName,
 }) => {
   const [expanded, setExpanded] = useState(false);
 
   if (!breakdown || breakdown.length === 0) return null;
-  const hasOffset = (grossOffsetAmount ?? 0) > 0;
+
+  const forwardTotal = breakdown
+    .filter((item) => item.direction === 'FORWARD')
+    .reduce((sum, item) => sum + Number(item.remainingAmount ?? 0), 0);
+  const offsetTotal = breakdown
+    .filter((item) => item.direction === 'OFFSET')
+    .reduce((sum, item) => sum + Number(item.remainingAmount ?? 0), 0);
+  const derivedNet = Math.round((forwardTotal - offsetTotal) * 100) / 100;
+  const expectedNet = netAmount === undefined ? derivedNet : Number(netAmount);
+  const reconciles = Math.abs(derivedNet - expectedNet) < 0.005;
+  const hasOffset = (grossOffsetAmount ?? 0) > 0 || offsetTotal > 0 || forwardTotal > 0;
 
   return (
     <div className="mt-2">
@@ -45,38 +69,96 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
       </button>
 
       {expanded && (
-        <div className="mt-2 rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-2 text-body-sm">
-          {hasOffset && grossForwardAmount !== undefined && grossOffsetAmount !== undefined && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant text-xs text-on-surface-variant">
+        <div className="mt-2 rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-3 text-body-sm">
+          {/* Reconciliation summary */}
+          <div className="space-y-1.5 rounded-md bg-surface-container-lowest p-2.5 text-body-xs">
+            {hasOffset && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-on-surface-variant">
+                  <span>
+                    {fromMemberName || 'Payer'} owed:{' '}
+                    <strong className="text-on-surface tabular-nums">
+                      {formatCurrency(grossForwardAmount ?? forwardTotal)}
+                    </strong>
+                  </span>
+                  <span>
+                    Offset ({toMemberName || 'Receiver'} owed):{' '}
+                    <strong className="text-success tabular-nums">
+                      -{formatCurrency(grossOffsetAmount ?? offsetTotal)}
+                    </strong>
+                  </span>
+                </div>
+              </>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-1.5 text-on-surface">
               <span>
-                {fromMemberName || 'Payer'} owed: <strong className="text-on-surface">{formatCurrency(grossForwardAmount)}</strong>
+                Consolidated amount ({fromMemberName || 'Debtor'} → {toMemberName || 'Creditor'}):
               </span>
+              <strong className="tabular-nums">{formatCurrency(expectedNet)}</strong>
+            </div>
+            <div className="flex items-center gap-1.5 text-on-surface-variant">
+              <CheckCircle2
+                className={`h-3.5 w-3.5 shrink-0 ${reconciles ? 'text-success' : 'text-danger'}`}
+                aria-hidden="true"
+              />
               <span>
-                Offset ({toMemberName || 'Receiver'} owed): <strong className="text-success">-{formatCurrency(grossOffsetAmount)}</strong>
+                {reconciles
+                  ? 'Breakdown totals match the consolidated amount.'
+                  : `Breakdown totals ${formatCurrency(derivedNet)} do not match the consolidated amount.`}
               </span>
             </div>
-          )}
-          <div className="space-y-1.5">
+          </div>
+
+          {/* Obligation rows */}
+          <div className="space-y-2.5">
             {breakdown.map((item) => (
               <div
                 key={item.settlementId}
-                className="flex items-center justify-between gap-2 text-xs"
+                className="rounded-md border border-outline-variant/60 bg-surface-container-lowest p-2.5"
               >
-                <div className="min-w-0 truncate text-on-surface-variant">
-                  <span className="font-medium text-on-surface">{item.expenseTitle}</span>
-                  {' · '}
-                  <span>
-                    {item.fromMemberName} → {item.toMemberName}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-body-sm font-medium text-on-surface">
+                      {item.expenseTitle}
+                    </p>
+                    <p className="text-body-xs text-on-surface-variant">
+                      {formatShortDate(item.date)} · {item.fromMemberName} → {item.toMemberName}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 text-body-sm font-medium tabular-nums ${
+                      item.direction === 'OFFSET' ? 'text-success' : 'text-on-surface'
+                    }`}
+                  >
+                    {item.direction === 'OFFSET' ? '-' : '+'}
+                    {formatCurrency(item.remainingAmount)}
                   </span>
                 </div>
-                <span
-                  className={`shrink-0 font-medium tabular-nums ${
-                    item.direction === 'OFFSET' ? 'text-success' : 'text-on-surface'
-                  }`}
-                >
-                  {item.direction === 'OFFSET' ? '-' : '+'}
-                  {formatCurrency(item.remainingAmount)}
-                </span>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-xs text-on-surface-variant">
+                  <span>
+                    Original amount{' '}
+                    <strong className="font-medium text-on-surface tabular-nums">
+                      {formatCurrency(item.expenseAmount ?? item.originalAmount)}
+                    </strong>
+                  </span>
+                  <span>
+                    Debtor’s outstanding share{' '}
+                    <strong className="font-medium text-on-surface tabular-nums">
+                      {formatCurrency(item.remainingAmount)}
+                    </strong>
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${
+                      statusLabel(item) === 'Awaiting confirmation'
+                        ? 'bg-warning-container text-on-warning-container'
+                        : statusLabel(item) === 'Unpaid'
+                          ? 'bg-surface-container-high text-on-surface-variant'
+                          : 'bg-success-container text-on-success-container'
+                    }`}
+                  >
+                    {statusLabel(item)}
+                  </span>
+                </div>
               </div>
             ))}
           </div>

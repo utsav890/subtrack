@@ -491,9 +491,12 @@ const realApiClient = {
       group: Group;
       members: GroupMember[];
       balances: Array<{ memberId: string; netBalance: number }>;
+      pairwiseBalances?: Array<{ fromMemberId: string; toMemberId: string; amount: string | number }>;
       currentMember: { id: string } | null;
       recentExpenses: Expense[];
       nettedSettlements?: ApiSettlementResponse[];
+      totalExpenses?: string | number;
+      totalOutstanding?: string | number;
     }>(`/groups/${groupId}`);
     return {
       ...result,
@@ -635,7 +638,15 @@ const realApiClient = {
 
   async reportNettedPayment(
     groupId: string,
-    data: { toMemberId: string; amount: number; method: PaymentMethod; reference?: string; notes?: string; screenshot?: File },
+    data: {
+      toMemberId: string;
+      amount: number;
+      method: PaymentMethod;
+      reference?: string;
+      notes?: string;
+      screenshot?: File;
+      idempotencyKey?: string;
+    },
   ) {
     const formData = new FormData();
     formData.append('toMemberId', data.toMemberId);
@@ -644,9 +655,11 @@ const realApiClient = {
     if (data.reference) formData.append('reference', data.reference);
     if (data.notes) formData.append('notes', data.notes);
     if (data.screenshot) formData.append('screenshot', data.screenshot);
+    if (data.idempotencyKey) formData.append('idempotencyKey', data.idempotencyKey);
 
     return fetchApi(`/settlements/${groupId}/report-netted-payment`, {
       method: 'POST',
+      headers: data.idempotencyKey ? { 'Idempotency-Key': data.idempotencyKey } : undefined,
       body: formData,
     });
   },

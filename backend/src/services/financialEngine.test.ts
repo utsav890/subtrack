@@ -390,4 +390,112 @@ describe('mutual settlement netting (calculateNettedPairSettlements)', () => {
     assert.equal(ab.netAmountPaise, 30000);
     assert.equal(bc.netAmountPaise, 30000);
   });
+
+  it('groups multiple expenses in the same direction for the same pair', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', expenseTitle: 'Zepto', expenseAmountPaise: 49500, amountPaise: 16500 }),
+      rawSettlement({ id: 's2', expenseTitle: 'Cab', expenseAmountPaise: 41100, amountPaise: 13700 }),
+      rawSettlement({ id: 's3', expenseTitle: 'Snacks', expenseAmountPaise: 9450, amountPaise: 3150 }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].fromMemberId, 'A');
+    assert.equal(netted[0].toMemberId, 'B');
+    assert.equal(netted[0].netAmountPaise, 33350);
+    assert.equal(netted[0].grossOffsetPaise, 0);
+    assert.equal(netted[0].breakdown.length, 3);
+    const total = netted[0].breakdown.reduce((sum, item) => sum + item.remainingAmountPaise, 0);
+    assert.equal(total, netted[0].netAmountPaise);
+    for (const item of netted[0].breakdown) {
+      assert.ok(typeof item.expenseAmountPaise === 'number');
+      assert.equal(item.paymentStatus, 'UNPAID');
+    }
+  });
+
+  it('excludes fully settled and cancelled obligations but keeps partially settled ones', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'A', toMemberId: 'B', amountPaise: 30000, status: 'COMPLETED', confirmedPaise: 30000 }),
+      rawSettlement({ id: 's3', fromMemberId: 'B', toMemberId: 'A', amountPaise: 20000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+      rawSettlement({ id: 's4', fromMemberId: 'A', toMemberId: 'B', amountPaise: 40000, confirmedPaise: 10000, status: 'PARTIAL' }),
+      rawSettlement({ id: 's5', fromMemberId: 'A', toMemberId: 'B', amountPaise: 9999, expenseDeletedOrReversed: true }),
+    ]);
+    assert.equal(netted.length, 1);
+    // Forward open: 500 + 300 (partial remaining 200) = 800; offset 200; net 600.
+    assert.equal(netted[0].netAmountPaise, 60000);
+    assert.equal(netted[0].breakdown.length, 3);
+    const partial = netted[0].breakdown.find((item) => item.settlementId === 's4')!;
+    assert.equal(partial.originalAmountPaise, 40000);
+    assert.equal(partial.confirmedAmountPaise, 10000);
+    assert.equal(partial.remainingAmountPaise, 30000);
+    assert.equal(partial.paymentStatus, 'PARTIAL');
+  });
+
+  it('reports awaiting-confirmation payment status without reducing the net amount', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 50000, pendingPaise: 20000 }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].netAmountPaise, 50000);
+    assert.equal(netted[0].payableRemainingPaise, 30000);
+    assert.equal(netted[0].breakdown[0].paymentStatus, 'AWAITING_CONFIRMATION');
+    assert.equal(netted[0].breakdown[0].pendingAmountPaise, 20000);
+  });
+
+  it('preserves paise precision and reconciles breakdown with consolidated amount', () => {
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'A', toMemberId: 'B', amountPaise: 3333, expenseAmountPaise: 10000 }),
+      rawSettlement({ id: 's2', fromMemberId: 'A', toMemberId: 'B', amountPaise: 3333, expenseAmountPaise: 10000 }),
+      rawSettlement({ id: 's3', fromMemberId: 'B', toMemberId: 'A', amountPaise: 3334, expenseAmountPaise: 10000, fromMember: { id: 'B', name: 'Member B' }, toMember: { id: 'A', name: 'Member A' } }),
+    ]);
+    assert.equal(netted.length, 1);
+    assert.equal(netted[0].netAmountPaise, 3332);
+    const forward = netted[0].breakdown.filter((item) => item.direction === 'FORWARD').reduce((sum, item) => sum + item.remainingAmountPaise, 0);
+    const offset = netted[0].breakdown.filter((item) => item.direction === 'OFFSET').reduce((sum, item) => sum + item.remainingAmountPaise, 0);
+    assert.equal(forward, 6666);
+    assert.equal(offset, 3334);
+    assert.equal(forward - offset, netted[0].netAmountPaise);
+  });
+
+  it('updates group balances after a grouped net payment is confirmed', () => {
+    const expenses: EngineExpense[] = [
+      expense({
+        id: 'exp-a',
+        amountPaise: 49500,
+        paidById: 'utssav',
+        shares: [
+          { memberId: 'utssav', amountPaise: 33000 },
+          { memberId: 'am', amountPaise: 16500 },
+        ],
+      }),
+      expense({
+        id: 'exp-b',
+        amountPaise: 41100,
+        paidById: 'am',
+        shares: [
+          { memberId: 'utssav', amountPaise: 16300 },
+          { memberId: 'am', amountPaise: 24800 },
+        ],
+      }),
+    ];
+    const before = calculateGroupFinancials({ groupId: 'group-1', members, expenses, payments: [] });
+    const byIdBefore = Object.fromEntries(before.memberBalances.map((row) => [row.memberId, row.netBalancePaise]));
+    // utssav is owed 165, am is owed 163 -> net 2 rupees from am to utssav.
+    assert.equal(byIdBefore.am, -200);
+    assert.equal(byIdBefore.utssav, 200);
+
+    const netted = calculateNettedPairSettlements([
+      rawSettlement({ id: 's1', fromMemberId: 'am', toMemberId: 'utssav', amountPaise: 16500 }),
+      rawSettlement({ id: 's2', fromMemberId: 'utssav', toMemberId: 'am', amountPaise: 16300, fromMember: { id: 'utssav', name: 'Utsav' }, toMember: { id: 'am', name: 'AM' } }),
+    ]);
+    assert.equal(netted[0].netAmountPaise, 200);
+
+    const confirmed: EnginePayment[] = [
+      { id: 'pay-1', expenseId: 'exp-a', fromMemberId: 'am', toMemberId: 'utssav', amountPaise: 200, status: 'CONFIRMED' },
+    ];
+    const after = calculateGroupFinancials({ groupId: 'group-1', members, expenses, payments: confirmed });
+    const byIdAfter = Object.fromEntries(after.memberBalances.map((row) => [row.memberId, row.netBalancePaise]));
+    assert.equal(byIdAfter.am, 0);
+    assert.equal(byIdAfter.utssav, 0);
+    assert.equal(after.reconciliationDiffPaise, 0);
+  });
 });

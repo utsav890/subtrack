@@ -9,6 +9,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
+import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import {
@@ -73,6 +74,7 @@ export const SettlementPage: React.FC = () => {
   const [youOwe, setYouOwe] = useState(0);
   const [youAreOwed, setYouAreOwed] = useState(0);
   const [reportingId, setReportingId] = useState<string | null>(null);
+  const [confirmingSettlement, setConfirmingSettlement] = useState<Settlement | null>(null);
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi');
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -185,6 +187,10 @@ export const SettlementPage: React.FC = () => {
 
   const startPayment = useCallback(
     (settlement: Settlement) => {
+      if (settlement.isNetted) {
+        setConfirmingSettlement(settlement);
+        return;
+      }
       setReportingId(settlement.id);
       setPaymentMethod(
         settlement.toMember?.upiHandle ? 'upi' : 'cash',
@@ -255,6 +261,24 @@ export const SettlementPage: React.FC = () => {
     } finally {
       setSubmittingPayment(false);
     }
+    await refreshData();
+  };
+
+  const handleConfirmNetted = async (payload: NettedSettlementConfirmPayload) => {
+    if (!confirmingSettlement || !selectedGroupId) return;
+    await apiClient.reportNettedPayment(selectedGroupId, {
+      toMemberId: confirmingSettlement.toMemberId,
+      amount: payload.amount,
+      method: payload.method,
+      reference: payload.reference,
+      notes: payload.notes,
+      idempotencyKey: payload.idempotencyKey,
+    });
+    showToast({
+      variant: 'success',
+      title: 'Payment reported',
+      description: 'The recipient must confirm receipt before the balance is cleared.',
+    });
     await refreshData();
   };
 
@@ -452,6 +476,7 @@ export const SettlementPage: React.FC = () => {
                             breakdown={settlement.breakdown}
                             grossForwardAmount={settlement.grossForwardAmount}
                             grossOffsetAmount={settlement.grossOffsetAmount}
+                            netAmount={Number(settlement.amount)}
                             fromMemberName={settlement.fromMemberName || settlement.fromMember?.name}
                             toMemberName={settlement.toMemberName || settlement.toMember?.name}
                           />
@@ -479,7 +504,7 @@ export const SettlementPage: React.FC = () => {
                       )}
                     </div>
 
-                    {isIOwe && reportingId === settlement.id && (
+                    {isIOwe && !settlement.isNetted && reportingId === settlement.id && (
                       <form
                         onSubmit={(e) => handleReportPayment(e, settlement)}
                         className="mt-gutter-md space-y-gutter-md border-t border-outline-variant pt-gutter-md"
@@ -759,6 +784,14 @@ export const SettlementPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      <NettedSettlementConfirmDialog
+        open={Boolean(confirmingSettlement)}
+        settlement={confirmingSettlement}
+        currentMemberId={currentMemberId}
+        onClose={() => setConfirmingSettlement(null)}
+        onConfirm={handleConfirmNetted}
+      />
     </div>
   );
 };

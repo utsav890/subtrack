@@ -219,30 +219,38 @@ describe('settlement payment confirmation', () => {
     });
     replaceMethod(prisma.settlement, 'findMany', async () => openRows);
     replaceMethod(prisma.payment, 'findUnique', async () => null);
-    replaceMethod(prisma, '$transaction', async (callback: any) => {
-      const tx = {
-        settlement: {
-          findMany: async ({ where }: any) => {
-            if (where?.id?.in) return openRows.filter((r) => where.id.in.includes(r.id));
-            return openRows;
+    // Serialize transactions like PostgreSQL Serializable isolation does:
+    // the second concurrent transaction sees the first transaction's payments.
+    let transactionQueue: Promise<unknown> = Promise.resolve();
+    replaceMethod(prisma, '$transaction', (callback: any) => {
+      const run = () => (async () => {
+        const tx = {
+          settlement: {
+            findMany: async ({ where }: any) => {
+              if (where?.id?.in) return openRows.filter((r) => where.id.in.includes(r.id));
+              return openRows;
+            },
+            update: async () => ({}),
           },
-          update: async () => ({}),
-        },
-        payment: {
-          create: async ({ data }: any) => {
-            const p = { id: `pay-${createdPayments.length + 1}`, ...data, paidAt: new Date(), member: memberA };
-            createdPayments.push(p);
-            openRows[0].payments.push(p);
-            return p;
+          payment: {
+            create: async ({ data }: any) => {
+              const p = { id: `pay-${createdPayments.length + 1}`, ...data, paidAt: new Date(), member: memberA };
+              createdPayments.push(p);
+              openRows[0].payments.push(p);
+              return p;
+            },
           },
-        },
-        financialTransaction: {
-          findUnique: async () => null,
-          create: async () => ({}),
-        },
-        auditLog: { create: async () => ({}) },
-      };
-      return callback(tx);
+          financialTransaction: {
+            findUnique: async () => null,
+            create: async () => ({}),
+          },
+          auditLog: { create: async () => ({}) },
+        };
+        return callback(tx);
+      })();
+      const next = transactionQueue.then(run, run);
+      transactionQueue = next.then(() => undefined, () => undefined);
+      return next;
     });
     replaceMethod(prisma.notification, 'create', async () => ({}));
     replaceMethod(prisma.activity, 'create', async () => ({}));
@@ -267,22 +275,33 @@ describe('settlement payment confirmation', () => {
       assert.equal(getBody.nettedSettlements[0].amount, 139);
       assert.equal(getBody.nettedSettlements[0].fromMemberId, 'mem-a');
       assert.equal(getBody.nettedSettlements[0].toMemberId, 'mem-b');
+      assert.equal(getBody.nettedSettlements[0].breakdown.length, 2);
+      const groceries = getBody.nettedSettlements[0].breakdown.find((item: any) => item.settlementId === 'set-1');
+      assert.equal(groceries.direction, 'FORWARD');
+      assert.equal(groceries.expenseAmount, 302);
+      assert.equal(groceries.originalAmount, 302);
+      assert.equal(groceries.remainingAmount, 302);
+      assert.equal(groceries.paymentStatus, 'UNPAID');
+      const coffee = getBody.nettedSettlements[0].breakdown.find((item: any) => item.settlementId === 'set-2');
+      assert.equal(coffee.direction, 'OFFSET');
+      assert.equal(coffee.remainingAmount, 163);
 
-      // First netted payment succeeds (₹139)
-      const pay1 = await fetch(`http://127.0.0.1:${address.port}/settlements/group-1/report-netted-payment`, {
+      // Two concurrent netted payments for the full ₹139: only one succeeds.
+      const requestPayment = () => fetch(`http://127.0.0.1:${address.port}/settlements/group-1/report-netted-payment`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ toMemberId: 'mem-b', amount: 139, method: 'CASH' }),
       });
-      assert.equal(pay1.status, 201);
+      const responses = await Promise.all([requestPayment(), requestPayment()]);
+      const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
+      assert.deepEqual(statuses, [201, 400]);
+      assert.equal(createdPayments.length, 1);
+      assert.equal(createdPayments[0].amount.toString(), '139');
+      assert.equal(createdPayments[0].status, 'AWAITING_CONFIRMATION');
 
-      // Concurrent/second attempt for ₹139 is rejected because payableRemainingPaise is now 0
-      const pay2 = await fetch(`http://127.0.0.1:${address.port}/settlements/group-1/report-netted-payment`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ toMemberId: 'mem-b', amount: 139, method: 'CASH' }),
-      });
-      assert.equal(pay2.status, 400);
+      // After the reported payment, the net balance is reserved and cannot be reported again.
+      const payAgain = await requestPayment();
+      assert.equal(payAgain.status, 400);
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));

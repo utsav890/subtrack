@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
@@ -9,6 +9,7 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
+import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
@@ -27,6 +28,7 @@ interface GroupData {
   expenses: any[];
   settlements: any[];
   nettedSettlements?: any[];
+  pairwiseBalances?: Array<{ fromMemberId: string; toMemberId: string; amount: string | number }>;
   memberCount: number;
   totalExpenses: number;
   myBalance: number;
@@ -49,46 +51,80 @@ export const MemberGroupDetailPage: React.FC = () => {
   const [data, setData] = useState<GroupData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingSettlement, setConfirmingSettlement] = useState<any | null>(null);
+  const currentUserId = user?.id;
+
+  const loadGroupData = useCallback(async () => {
+    if (!groupId) return;
+    const [groupData, members, expenses, settlements] = await Promise.all([
+      apiClient.getGroup(groupId),
+      apiClient.listGroupMembers(groupId),
+      apiClient.listGroupExpenses(groupId),
+      apiClient.listGroupSettlements(groupId),
+    ]);
+    if (!groupData) {
+      setError('Group not found or access denied');
+      return;
+    }
+    const currentMember = (groupData as any).currentMember || members.find((m: any) => m.userId === currentUserId);
+    const myBalance = Number(groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance ?? 0);
+    const totalExpenses = Number((groupData as any).totalExpenses ?? expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0));
+    const memberCount = members.length || (groupData as any).memberCount || 0;
+    setData({
+      group: groupData.group,
+      members,
+      expenses,
+      settlements,
+      nettedSettlements: groupData.nettedSettlements || [],
+      pairwiseBalances: (groupData as any).pairwiseBalances || [],
+      memberCount,
+      totalExpenses,
+      myBalance,
+      recentExpenses: groupData.recentExpenses || [],
+      currentMember,
+    });
+    setError(null);
+  }, [groupId, currentUserId]);
 
   useEffect(() => {
     if (!groupId) return;
-    const fetchData = async () => {
+    let active = true;
+    (async () => {
       try {
         setLoading(true);
-        const [groupData, members, expenses, settlements] = await Promise.all([
-          apiClient.getGroup(groupId),
-          apiClient.listGroupMembers(groupId),
-          apiClient.listGroupExpenses(groupId),
-          apiClient.listGroupSettlements(groupId),
-        ]);
-        if (groupData) {
-          const currentMember = (groupData as any).currentMember || members.find((m: any) => m.userId === user?.id);
-          const myBalance = Number(groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance ?? 0);
-          const totalExpenses = Number((groupData as any).totalExpenses ?? expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0));
-          const memberCount = members.length || (groupData as any).memberCount || 0;
-          setData({
-            group: groupData.group,
-            members,
-            expenses,
-            settlements,
-            nettedSettlements: groupData.nettedSettlements || [],
-            memberCount,
-            totalExpenses,
-            myBalance,
-            recentExpenses: groupData.recentExpenses || [],
-            currentMember,
-          });
-        } else {
-          setError('Group not found or access denied');
-        }
+        await loadGroupData();
       } catch (err) {
-        setError('Failed to load group');
+        if (active) setError('Failed to load group');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
+    })();
+    return () => {
+      active = false;
     };
-    fetchData();
-  }, [groupId, user]);
+  }, [groupId, loadGroupData]);
+
+  const handleConfirmSettlement = async (payload: NettedSettlementConfirmPayload) => {
+    if (!groupId || !confirmingSettlement) return;
+    try {
+      await apiClient.reportNettedPayment(groupId, {
+        toMemberId: confirmingSettlement.toMemberId,
+        amount: payload.amount,
+        method: payload.method,
+        reference: payload.reference,
+        notes: payload.notes,
+        idempotencyKey: payload.idempotencyKey,
+      });
+      showToast({
+        variant: 'success',
+        title: 'Payment reported',
+        description: 'The creditor must confirm receipt before balances clear.',
+      });
+      await loadGroupData();
+    } catch (err) {
+      throw err instanceof Error ? err : new Error('Failed to report payment');
+    }
+  };
 
   const handleDeleteExpense = async (expenseId: string) => {
     if (!confirm('Delete this expense? It will be removed from active balances. Settlement history stays available.')) {
@@ -98,29 +134,7 @@ export const MemberGroupDetailPage: React.FC = () => {
     try {
       await apiClient.deleteExpense(expenseId);
       showToast({ variant: 'success', title: 'Expense deleted' });
-      // Refresh data
-      const [groupData, members, expenses, settlements] = await Promise.all([
-        apiClient.getGroup(groupId),
-        apiClient.listGroupMembers(groupId),
-        apiClient.listGroupExpenses(groupId),
-        apiClient.listGroupSettlements(groupId),
-      ]);
-      if (groupData) {
-        const currentMember = (groupData as any).currentMember || members.find((m: any) => m.userId === user?.id);
-        const myBalance = Number(groupData.balances?.find((b: any) => b.memberId === currentMember?.id)?.netBalance ?? 0);
-        const totalExpenses = Number((groupData as any).totalExpenses ?? expenses.reduce((sum: number, e: any) => sum + Number(e.amount ?? 0), 0));
-        setData({
-          group: groupData.group!,
-          members,
-          expenses,
-          settlements,
-          memberCount: members.length || (groupData as any).memberCount || 0,
-          totalExpenses,
-          myBalance,
-          recentExpenses: groupData.recentExpenses || [],
-          currentMember,
-        });
-      }
+      await loadGroupData();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -151,14 +165,24 @@ export const MemberGroupDetailPage: React.FC = () => {
     );
   }
 
-  const { group, members, expenses, settlements, nettedSettlements = [], memberCount, totalExpenses, myBalance, recentExpenses, currentMember } = data;
+  const { group, members, expenses, settlements, nettedSettlements = [], pairwiseBalances = [], memberCount, totalExpenses, myBalance, recentExpenses, currentMember } = data;
   const isAdmin = String(currentMember?.role).toUpperCase() === 'ADMIN';
+  const myMemberId = currentMember?.id;
+  const pairwise = pairwiseBalances || [];
+  const pairwiseOwedToMe = pairwise
+    .filter((pair) => pair.toMemberId === myMemberId)
+    .reduce((sum, pair) => sum + Number(pair.amount ?? 0), 0);
+  const pairwiseIOwe = pairwise
+    .filter((pair) => pair.fromMemberId === myMemberId)
+    .reduce((sum, pair) => sum + Number(pair.amount ?? 0), 0);
+  const amountOwedToMe = pairwise.length > 0 ? pairwiseOwedToMe : Math.max(0, myBalance);
+  const amountIOwe = pairwise.length > 0 ? pairwiseIOwe : Math.max(0, -myBalance);
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: <Receipt className="h-4 w-4" /> },
     { id: 'expenses', label: 'Expenses', icon: <CreditCard className="h-4 w-4" />, count: expenses.length },
     { id: 'members', label: 'Members', icon: <Users className="h-4 w-4" />, count: memberCount },
-    { id: 'settlements', label: 'Settlements', icon: <CreditCard className="h-4 w-4" />, count: settlements.filter((s: any) => s.status !== 'completed').length },
+    { id: 'settlements', label: 'Settlements', icon: <CreditCard className="h-4 w-4" />, count: nettedSettlements.length > 0 ? nettedSettlements.length : settlements.filter((s: any) => s.status !== 'completed').length },
   ];
 
   const renderOverview = () => {
@@ -169,45 +193,76 @@ export const MemberGroupDetailPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <span className="text-title-md font-title text-on-surface">Pending Settlements</span>
+            <div>
+              <span className="text-title-md font-title text-on-surface">Pending Settlements</span>
+              <p className="text-body-sm text-on-surface-variant mt-0.5">
+                {pendingSettlements.length} consolidated {pluralize(pendingSettlements.length, 'settlement')} across member pairs
+              </p>
+            </div>
             <Link to={`/member/groups/${group.id}?tab=settlements`} className="text-label-md font-label text-primary hover:underline">
               View all
             </Link>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="space-y-gutter-sm">
-            {pendingSettlements.slice(0, 3).map((settlement: any) => (
-              <div
-                key={settlement.id}
-                className="p-gutter-sm bg-surface-container-lowest rounded-lg"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    <div className="w-2 h-2 rounded-full bg-warning shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-body-md font-medium text-on-surface">
-                        {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
-                        <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
-                      </p>
-                      <p className="text-body-sm text-on-surface-variant truncate">
-                        {settlement.expenseTitle || 'Expense'}
-                      </p>
+          <div className="space-y-gutter-md">
+            {pendingSettlements.map((settlement: any) => {
+              const isDebtor = settlement.fromMemberId === myMemberId;
+              const obligationCount = settlement.breakdown?.length ?? 0;
+              const payable = Number(settlement.payableRemainingAmount ?? settlement.amount);
+              return (
+                <div
+                  key={settlement.id}
+                  className="p-gutter-sm sm:p-gutter-md bg-surface-container-lowest rounded-lg border border-outline-variant"
+                >
+                  <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex items-start gap-gutter-sm min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-warning-container flex items-center justify-center shrink-0">
+                        <CreditCard className="h-5 w-5 text-on-warning-container" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-body-md font-medium text-on-surface">
+                          {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
+                          <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
+                        </p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          {obligationCount} outstanding {pluralize(obligationCount, 'obligation')}
+                          {settlement.expenseTitle ? ` · ${settlement.expenseTitle}` : ''}
+                        </p>
+                        {isDebtor && payable <= 0 && (
+                          <p className="text-body-xs text-warning mt-1">Payment reported — awaiting creditor confirmation</p>
+                        )}
+                        {isDebtor && payable > 0 && payable < Number(settlement.amount) && (
+                          <p className="text-body-xs text-warning mt-1">
+                            Remaining to report: {formatCurrency(payable)} of {formatCurrency(settlement.amount)}
+                          </p>
+                        )}
+                      </div>
                     </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="shrink-0"
+                      disabled={isDebtor && payable <= 0}
+                      onClick={() => {
+                        if (isDebtor) setConfirmingSettlement(settlement);
+                        else navigate('/member/settlements');
+                      }}
+                    >
+                      Settle
+                    </Button>
                   </div>
-                  <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
-                    Settle
-                  </Button>
+                  <NettedBreakdown
+                    breakdown={settlement.breakdown}
+                    grossForwardAmount={settlement.grossForwardAmount}
+                    grossOffsetAmount={settlement.grossOffsetAmount}
+                    netAmount={Number(settlement.amount)}
+                    fromMemberName={settlement.fromMemberName}
+                    toMemberName={settlement.toMemberName}
+                  />
                 </div>
-                <NettedBreakdown
-                  breakdown={settlement.breakdown}
-                  grossForwardAmount={settlement.grossForwardAmount}
-                  grossOffsetAmount={settlement.grossOffsetAmount}
-                  fromMemberName={settlement.fromMemberName}
-                  toMemberName={settlement.toMemberName}
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
         </CardContent>
       </Card>
@@ -230,7 +285,7 @@ export const MemberGroupDetailPage: React.FC = () => {
               />
             </div>
 
-            <div className="mt-gutter-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+            <div className="mt-gutter-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-md">
               <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
                 <p className="text-label-sm font-label text-on-surface-variant">Members</p>
                 <p className="text-title-lg font-title text-on-surface money tabular-nums">{memberCount}</p>
@@ -240,16 +295,20 @@ export const MemberGroupDetailPage: React.FC = () => {
                 <p className="text-title-lg font-title text-on-surface money tabular-nums">{formatCurrency(totalExpenses)}</p>
               </div>
               <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">You are owed</p>
+                <p className="text-label-sm font-label text-on-surface-variant">Owed to you</p>
                 <p className="text-title-lg font-title text-on-surface money tabular-nums text-success">
-                  {myBalance > 0 ? formatCurrency(myBalance) : '₹0'}
+                  {formatCurrency(amountOwedToMe)}
                 </p>
               </div>
               <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
                 <p className="text-label-sm font-label text-on-surface-variant">You owe</p>
                 <p className="text-title-lg font-title text-on-surface money tabular-nums text-danger">
-                  {myBalance < 0 ? formatCurrency(Math.abs(myBalance)) : '₹0'}
+                  {formatCurrency(amountIOwe)}
                 </p>
+              </div>
+              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
+                <p className="text-label-sm font-label text-on-surface-variant">Pending settlements</p>
+                <p className="text-title-lg font-title text-on-surface money tabular-nums">{pendingSettlements.length}</p>
               </div>
             </div>
           </CardContent>
@@ -479,43 +538,62 @@ export const MemberGroupDetailPage: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-gutter-sm">
-                {pendingSettlements.map((settlement: any) => (
-                  <div
-                    key={settlement.id}
-                    className="p-gutter-md bg-surface-container-lowest rounded-lg"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-gutter-md min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-warning-container flex items-center justify-center shrink-0">
-                          <CreditCard className="h-5 w-5 text-on-warning-container" />
+                {pendingSettlements.map((settlement: any) => {
+                  const isDebtor = settlement.fromMemberId === myMemberId;
+                  const obligationCount = settlement.breakdown?.length ?? 0;
+                  const payable = Number(settlement.payableRemainingAmount ?? settlement.amount);
+                  return (
+                    <div
+                      key={settlement.id}
+                      className="p-gutter-md bg-surface-container-lowest rounded-lg border border-outline-variant"
+                    >
+                      <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex items-start gap-gutter-md min-w-0">
+                          <div className="w-10 h-10 rounded-lg bg-warning-container flex items-center justify-center shrink-0">
+                            <CreditCard className="h-5 w-5 text-on-warning-container" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-body-md font-medium text-on-surface">
+                              {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
+                              <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
+                            </p>
+                            <p className="text-body-sm text-on-surface-variant">
+                              {obligationCount} outstanding {pluralize(obligationCount, 'obligation')}
+                              {settlement.expenseTitle ? ` · ${settlement.expenseTitle}` : ''} • {formatRelativeDate(settlement.createdAt)}
+                            </p>
+                            {isDebtor && payable <= 0 && (
+                              <p className="text-body-xs text-warning mt-1">Payment reported — awaiting creditor confirmation</p>
+                            )}
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-body-md font-medium text-on-surface">
-                            {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'}
+                        <div className="text-right shrink-0 sm:ml-gutter-md flex flex-col items-end gap-gutter-xs">
+                          <p className="text-body-lg font-title text-on-surface money tabular-nums text-warning">
+                            {formatCurrency(settlement.amount)}
                           </p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
-                            {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.createdAt)}
-                          </p>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={isDebtor && payable <= 0}
+                            onClick={() => {
+                              if (isDebtor) setConfirmingSettlement(settlement);
+                              else navigate('/member/settlements');
+                            }}
+                          >
+                            Settle
+                          </Button>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 ml-gutter-md">
-                        <p className="text-body-lg font-title text-on-surface money tabular-nums text-warning">
-                          {formatCurrency(settlement.amount)}
-                        </p>
-                        <Button size="sm" variant="secondary" onClick={() => navigate('/member/settlements')}>
-                          Record Payment
-                        </Button>
-                      </div>
+                      <NettedBreakdown
+                        breakdown={settlement.breakdown}
+                        grossForwardAmount={settlement.grossForwardAmount}
+                        grossOffsetAmount={settlement.grossOffsetAmount}
+                        netAmount={Number(settlement.amount)}
+                        fromMemberName={settlement.fromMemberName}
+                        toMemberName={settlement.toMemberName}
+                      />
                     </div>
-                    <NettedBreakdown
-                      breakdown={settlement.breakdown}
-                      grossForwardAmount={settlement.grossForwardAmount}
-                      grossOffsetAmount={settlement.grossOffsetAmount}
-                      fromMemberName={settlement.fromMemberName}
-                      toMemberName={settlement.toMemberName}
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
@@ -658,6 +736,14 @@ export const MemberGroupDetailPage: React.FC = () => {
       {activeTab === 'expenses' && renderExpenses()}
       {activeTab === 'members' && renderMembers()}
       {activeTab === 'settlements' && renderSettlements()}
+
+      <NettedSettlementConfirmDialog
+        open={Boolean(confirmingSettlement)}
+        settlement={confirmingSettlement}
+        currentMemberId={myMemberId}
+        onClose={() => setConfirmingSettlement(null)}
+        onConfirm={handleConfirmSettlement}
+      />
     </div>
   );
 };

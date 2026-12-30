@@ -430,6 +430,7 @@ export interface RawSettlementForNetting {
   expenseId?: string | null;
   expenseTitle?: string | null;
   expenseDate?: Date | string | null;
+  expenseAmountPaise?: number | null;
   expenseDeletedOrReversed?: boolean;
   fromMemberId: string;
   toMemberId: string;
@@ -443,6 +444,8 @@ export interface RawSettlementForNetting {
   payments?: NettingPaymentRef[];
 }
 
+export type NettedPaymentStatus = 'UNPAID' | 'PARTIAL' | 'AWAITING_CONFIRMATION' | 'PAID';
+
 export interface NettedBreakdownItem {
   settlementId: string;
   expenseId: string | null;
@@ -452,11 +455,25 @@ export interface NettedBreakdownItem {
   fromMemberName: string;
   toMemberId: string;
   toMemberName: string;
+  expenseAmountPaise: number;
   originalAmountPaise: number;
   confirmedAmountPaise: number;
   remainingAmountPaise: number;
   pendingAmountPaise: number;
+  paymentStatus: NettedPaymentStatus;
   date: Date | string;
+}
+
+/** Derived status for one obligation in the open-breakdown view. */
+export function nettedPaymentStatusFor(
+  amountPaise: number,
+  confirmedPaise: number,
+  pendingPaise: number,
+): NettedPaymentStatus {
+  if (confirmedPaise >= amountPaise) return 'PAID';
+  if (pendingPaise > 0) return 'AWAITING_CONFIRMATION';
+  if (confirmedPaise > 0) return 'PARTIAL';
+  return 'UNPAID';
 }
 
 export interface NettedPairSettlement {
@@ -585,10 +602,12 @@ export function calculateNettedPairSettlements(
         fromMemberName: s.fromMember?.name || memberRefs.get(s.fromMemberId)?.name || 'Member',
         toMemberId: s.toMemberId,
         toMemberName: s.toMember?.name || memberRefs.get(s.toMemberId)?.name || 'Member',
+        expenseAmountPaise: s.expenseAmountPaise ?? s.amountPaise,
         originalAmountPaise: s.amountPaise,
         confirmedAmountPaise: s.confirmedPaise,
         remainingAmountPaise: Math.max(0, s.amountPaise - s.confirmedPaise),
         pendingAmountPaise: s.pendingPaise,
+        paymentStatus: nettedPaymentStatusFor(s.amountPaise, s.confirmedPaise, s.pendingPaise),
         date: s.expenseDate || s.createdAt,
       }));
 
