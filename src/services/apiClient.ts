@@ -10,6 +10,7 @@ import type {
   SettlementPayment,
   SplitMethod,
   User,
+  ThemePreference,
 } from '../types/domain';
 
 const API_BASE = import.meta.env.VITE_API_BASE
@@ -36,7 +37,9 @@ function createApiError(message: string, statusCode: number = 500, code?: string
 }
 
 function normalizeUser(user: User): User {
-  const themePreference = String(user.themePreference).toLowerCase() === 'dark' ? 'dark' : 'light';
+  const rawTheme = String(user.themePreference).toLowerCase();
+  const themePreference: ThemePreference =
+    rawTheme === 'dark' ? 'dark' : rawTheme === 'system' ? 'system' : 'light';
   const avatar = (user as any).avatar ?? (user as any).avatarUrl ?? undefined;
   switch (String(user.role).toUpperCase()) {
     case 'SUPER_ADMIN':
@@ -190,6 +193,7 @@ type InFlightEntry = {
 };
 
 const inFlight = new Map<string, InFlightEntry>();
+const activeUploads = new Set<XMLHttpRequest>();
 
 function requestKey(method: string, endpoint: string): string {
   return `${method.toUpperCase()} ${endpoint}`;
@@ -222,6 +226,14 @@ export function abortRequest(method: string, endpoint: string): boolean {
 export function abortAllRequests(): void {
   for (const entry of inFlight.values()) entry.controller.abort();
   inFlight.clear();
+  for (const xhr of Array.from(activeUploads)) {
+    try {
+      xhr.abort();
+    } catch {
+      // Ignore abort errors for finished uploads.
+    }
+  }
+  activeUploads.clear();
 }
 
 /** Number of distinct requests currently tracked in flight (diagnostics only). */
@@ -336,6 +348,75 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
       }
     }
   }
+}
+
+function uploadWithProgress<T>(
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}${endpoint}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    const token = localStorage.getItem('access_token');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    const finish = () => {
+      activeUploads.delete(xhr);
+    };
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      finish();
+      let payload: Record<string, unknown> = {};
+      try {
+        payload = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+      } catch {
+        payload = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (onProgress) onProgress(100);
+        resolve(payload as T);
+      } else {
+        const message =
+          (typeof payload.error === 'string' && payload.error) ||
+          (typeof payload.message === 'string' && payload.message) ||
+          'Request failed';
+        reject(createApiError(message, xhr.status));
+      }
+    };
+    xhr.onerror = () => {
+      finish();
+      reject(
+        createApiError(
+          'Unable to connect to the server. Please check your internet connection and try again.',
+          0,
+          'NETWORK_ERROR',
+        ),
+      );
+    };
+    xhr.onabort = () => {
+      finish();
+      const abortError = new Error('Request cancelled') as Error & { code: string };
+      abortError.code = 'ABORTED';
+      reject(abortError);
+    };
+
+    activeUploads.add(xhr);
+    xhr.send(formData);
+  });
+}
+
+export interface NotificationPreferences {
+  pushNotifications: boolean;
+  weeklyEmailSummaries: boolean;
+  settlementReminders: boolean;
 }
 
 const realApiClient = {
@@ -626,21 +707,33 @@ const realApiClient = {
     return fetchApi<{ profile: { upiHandle: string | null; qrCodeUrl: string | null } | null }>(`/users/${userId}/payment-profile`);
   },
 
-  async uploadMyAvatar(file: File) {
+  async uploadMyAvatar(file: File | Blob, onProgress?: (percent: number) => void) {
     const formData = new FormData();
-    formData.append('avatar', file);
-    return fetchApi<{ avatarUrl: string }>('/users/me/profile/avatar', {
-      method: 'POST',
-      body: formData,
+    formData.append('avatar', file, file instanceof File ? file.name : 'avatar.jpg');
+    return uploadWithProgress<{ avatarUrl: string }>('/users/me/profile/avatar', formData, onProgress);
+  },
+
+  async uploadMyQrCode(file: File, onProgress?: (percent: number) => void) {
+    const formData = new FormData();
+    formData.append('qrCode', file);
+    return uploadWithProgress<{ qrCodeUrl: string }>('/users/me/payment-profile/qr-code', formData, onProgress);
+  },
+
+  async getMyNotificationPreferences() {
+    return fetchApi<{ preferences: NotificationPreferences }>('/users/me/notification-preferences');
+  },
+
+  async updateMyNotificationPreferences(preferences: NotificationPreferences) {
+    return fetchApi<{ preferences: NotificationPreferences }>('/users/me/notification-preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(preferences),
     });
   },
 
-  async uploadMyQrCode(file: File) {
-    const formData = new FormData();
-    formData.append('qrCode', file);
-    return fetchApi<{ qrCodeUrl: string }>('/users/me/payment-profile/qr-code', {
-      method: 'POST',
-      body: formData,
+  async deleteMyAccount(data: { password: string; confirmation: 'DELETE' }) {
+    return fetchApi<{ success: boolean }>('/users/me', {
+      method: 'DELETE',
+      body: JSON.stringify(data),
     });
   },
 
@@ -831,6 +924,10 @@ const realApiClient = {
   // Admin
   async adminListUsers() {
     return (await fetchApiList<User>('/admin/users', 'users')).map(normalizeUser);
+  },
+
+  async adminGetUserDetail(userId: string) {
+    return fetchApi<AdminUserDetail>(`/admin/users/${userId}`);
   },
 
   async adminListAllExpenses() {
@@ -1062,6 +1159,29 @@ export async function refreshSessionViaCookie() {
     }
   })();
   return refreshPromise;
+}
+
+export interface AdminUserDetail {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    avatarUrl?: string | null;
+    emailVerified?: boolean;
+    createdAt: string;
+    updatedAt?: string;
+    status: 'active' | 'inactive';
+    groupMembers: Array<{ role: string; group: { id: string; name: string } }>;
+    _count?: { groupMembers: number; createdExpenses: number };
+  };
+  activity: {
+    expensesCreated: number;
+    expensesPaid: number;
+    settlementsTotal: number;
+    settlementsCompleted: number;
+    lastActivity: { timestamp: string; action: string; target: string } | null;
+  };
 }
 
 export type ApiUser = User;

@@ -262,27 +262,74 @@ router.get('/users', async (req: Request, res: Response) => {
 // GET /admin/users/:userId - Get user details
 router.get('/users/:userId', async (req: Request, res: Response) => {
   try {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: req.params.userId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        avatarUrl: true,
-        emailVerified: true,
-        createdAt: true,
-        updatedAt: true,
-        groupMembers: {
-          where: { status: 'ACTIVE' },
-          include: { group: { select: { id: true, name: true } } },
+    const userId = req.params.userId;
+    const [user, expensesPaid, settlements, lastActivity] = await Promise.all([
+      prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          avatarUrl: true,
+          emailVerified: true,
+          createdAt: true,
+          updatedAt: true,
+          groupMembers: {
+            where: { status: 'ACTIVE' },
+            include: { group: { select: { id: true, name: true } } },
+          },
+          paymentProfile: true,
+          _count: { select: { groupMembers: true, createdExpenses: true } },
         },
-        paymentProfile: true,
-        _count: { select: { groupMembers: true, createdExpenses: true } },
+      }),
+      // Read-only activity counts for the admin user details drawer.
+      prisma.expense.count({
+        where: {
+          deletedAt: null,
+          reversedAt: null,
+          paidBy: { userId },
+        },
+      }),
+      prisma.settlement.findMany({
+        where: {
+          OR: [
+            { fromMember: { userId } },
+            { toMember: { userId } },
+          ],
+        },
+        select: { status: true },
+      }),
+      prisma.activity.findFirst({
+        where: { actorId: userId },
+        orderBy: { timestamp: 'desc' },
+        select: { timestamp: true, action: true, target: true },
+      }),
+    ]);
+
+    const totalMemberships = user._count.groupMembers;
+    const activeMemberships = user.groupMembers.length;
+    const status =
+      user.role === 'SUPER_ADMIN' || totalMemberships === 0 || activeMemberships > 0
+        ? 'active'
+        : 'inactive';
+
+    res.json({
+      user: { ...user, status },
+      activity: {
+        expensesCreated: user._count.createdExpenses,
+        expensesPaid,
+        settlementsTotal: settlements.length,
+        settlementsCompleted: settlements.filter((s) => s.status === 'COMPLETED').length,
+        lastActivity: lastActivity
+          ? {
+              timestamp: lastActivity.timestamp,
+              action: lastActivity.action,
+              target: lastActivity.target,
+            }
+          : null,
       },
     });
-
-    res.json({ user });
   } catch (error) {
     console.error('User detail error:', error);
     res.status(500).json({ error: 'Failed to load user' });

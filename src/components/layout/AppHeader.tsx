@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
+import { getSystemPrefersDark, resolveThemePreference } from '../../utils/theme';
 
 interface AppHeaderProps {
   onOpenMobileNav: () => void;
@@ -21,11 +22,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const { showToast } = useToast();
   const [savingTheme, setSavingTheme] = useState(false);
 
+  const resolvedTheme = resolveThemePreference(user?.themePreference, getSystemPrefersDark());
+  const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+
   const handleToggleTheme = async () => {
     if (!user || savingTheme) return;
     setSavingTheme(true);
     try {
-      await updateThemePreference(user.themePreference === 'dark' ? 'light' : 'dark');
+      await updateThemePreference(nextTheme);
     } catch (error) {
       showToast({
         variant: 'error',
@@ -69,9 +73,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             size="icon"
             className="min-h-11 min-w-11 relative"
             onClick={handleToggleTheme}
-            aria-label={`Switch to ${user.themePreference === 'dark' ? 'light' : 'dark'} theme`}
-            aria-pressed={user.themePreference === 'dark'}
-            title={`Switch to ${user.themePreference === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={`Switch to ${nextTheme} theme`}
+            aria-pressed={resolvedTheme === 'dark'}
+            title={`Switch to ${nextTheme} theme`}
           >
             {savingTheme ? (
               <span className="relative flex h-5 w-5 items-center justify-center">
@@ -80,7 +84,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
               </span>
-            ) : user.themePreference === 'dark' ? (
+            ) : resolvedTheme === 'dark' ? (
               <Sun className="h-5 w-5" aria-hidden="true" />
             ) : (
               <Moon className="h-5 w-5" aria-hidden="true" />

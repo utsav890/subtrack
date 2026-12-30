@@ -1,89 +1,238 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Calendar,
+  ChevronDown,
+  Clock,
+  Eye,
+  Key,
+  Receipt,
+  Search,
+  Shield,
+  Users as UsersIcon,
+  UserCheck,
+  UserX,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { apiClient } from '../../services/apiClient';
+import { useToast } from '../../context/ToastContext';
+import { apiClient, type AdminUserDetail } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
-import { formatRelativeDate } from '../../utils/format';
-import { Search, UserX, UserCheck, Shield, Key } from 'lucide-react';
-import { useToast } from '../../context/ToastContext';
+import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { formatRelativeDate, formatShortDate } from '../../utils/format';
 
 interface User {
   id: string;
   email: string;
   name: string;
   avatar?: string;
-  role: 'super_admin' | 'member';
+  avatarUrl?: string | null;
+  role: string;
   status: 'active' | 'inactive';
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
+}
+
+type FilterKey = 'all' | 'active' | 'suspended' | 'super_admins';
+type SortKey = 'newest' | 'oldest' | 'name';
+
+const FILTERS: Array<{ key: FilterKey; label: string }> = [
+  { key: 'all', label: 'All users' },
+  { key: 'active', label: 'Active users' },
+  { key: 'suspended', label: 'Suspended users' },
+  { key: 'super_admins', label: 'Super Admins' },
+];
+
+const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
+  { value: 'newest', label: 'Newest joined' },
+  { value: 'oldest', label: 'Oldest joined' },
+  { value: 'name', label: 'Alphabetical' },
+];
+
+function joinedTime(user: User): number {
+  const time = new Date(user.createdAt || '').getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+function matchesFilter(user: User, filter: FilterKey): boolean {
+  switch (filter) {
+    case 'active':
+      return user.status === 'active';
+    case 'suspended':
+      return user.status === 'inactive';
+    case 'super_admins':
+      return user.role === 'super_admin';
+    case 'all':
+    default:
+      return true;
+  }
+}
+
+function StatusPill({ status }: { status: 'active' | 'inactive' }) {
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label whitespace-nowrap ${
+        status === 'active'
+          ? 'bg-success-container/20 text-success'
+          : 'bg-surface-container-high text-on-surface-variant'
+      }`}
+    >
+      {status === 'active' ? 'Active' : 'Suspended'}
+    </span>
+  );
 }
 
 export const AdminUsersPage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
+  const reducedMotion = Boolean(prefersReducedMotion);
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('newest');
+  const [protectionOpen, setProtectionOpen] = useState(true);
+
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [resetPasswordUserId, setResetPasswordUserId] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
 
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        setLoading(true);
-        const userList = await apiClient.adminListUsers();
-        setUsers(userList.map((u: any) => ({
+  const [detailsUser, setDetailsUser] = useState<User | null>(null);
+  const [details, setDetails] = useState<AdminUserDetail | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const detailsRequestId = useRef(0);
+
+  const fetchUsers = useCallback(async () => {
+    setLoadError(null);
+    setLoading(true);
+    try {
+      const userList = await apiClient.adminListUsers();
+      setUsers(
+        userList.map((u: any) => ({
           ...u,
+          avatar: u.avatar ?? u.avatarUrl ?? undefined,
+          role: String(u.role || 'member').toLowerCase() === 'super_admin' ? 'super_admin' : String(u.role || 'member').toLowerCase(),
           status: String(u.status || 'active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
-        })));
-      } catch {
-        // User list load failure is surfaced by the empty state below.
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchUsers();
+        })),
+      );
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load users.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const filteredUsers = users.filter(
-    (u) =>
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase())
-  );
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
-  const handleSuspend = async (userId: string) => {
-    if (userId === user?.id) return;
-    setActionLoading(userId);
+  const isProtected = (u: User) => u.role === 'super_admin' || u.id === user?.id;
+
+  const counts = useMemo(() => {
+    const active = users.filter((u) => u.status === 'active').length;
+    const suspended = users.filter((u) => u.status === 'inactive').length;
+    const superAdmins = users.filter((u) => u.role === 'super_admin').length;
+    return {
+      all: users.length,
+      active,
+      suspended,
+      super_admins: superAdmins,
+    } as Record<FilterKey, number>;
+  }, [users]);
+
+  const hasActiveFilters = search.trim().length > 0 || filter !== 'all';
+
+  const filteredUsers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const list = users.filter((u) => {
+      const matchesSearch =
+        !query ||
+        u.name.toLowerCase().includes(query) ||
+        u.email.toLowerCase().includes(query);
+      return matchesSearch && matchesFilter(u, filter);
+    });
+
+    const byNewest = (a: User, b: User) => joinedTime(b) - joinedTime(a);
+    switch (sortBy) {
+      case 'oldest':
+        list.sort((a, b) => joinedTime(a) - joinedTime(b));
+        break;
+      case 'name':
+        list.sort(
+          (a, b) =>
+            a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || byNewest(a, b),
+        );
+        break;
+      case 'newest':
+      default:
+        list.sort(byNewest);
+        break;
+    }
+    return list;
+  }, [users, search, filter, sortBy]);
+
+  const clearFilters = () => {
+    setSearch('');
+    setFilter('all');
+  };
+
+  const handleSuspend = async (target: User) => {
+    if (isProtected(target) || actionLoading) return;
+    if (
+      !confirm(
+        `Suspend ${target.name}? They will lose access to their groups until you activate the account again.`,
+      )
+    ) {
+      return;
+    }
+    setActionLoading(target.id);
     try {
-      await apiClient.adminSuspendUser(userId);
+      await apiClient.adminSuspendUser(target.id);
       setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, status: 'inactive' } : u))
+        prev.map((u) => (u.id === target.id ? { ...u, status: 'inactive' } : u)),
+      );
+      setDetails((current) =>
+        current && current.user.id === target.id
+          ? { ...current, user: { ...current.user, status: 'inactive' } }
+          : current,
       );
       showToast({ variant: 'success', title: 'User suspended' });
-    } catch (err) {
+    } catch {
       showToast({ variant: 'error', title: 'Failed to suspend user' });
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleActivate = async (userId: string) => {
-    setActionLoading(userId);
+  const handleActivate = async (target: User) => {
+    if (isProtected(target) || actionLoading) return;
+    setActionLoading(target.id);
     try {
-      await apiClient.adminActivateUser(userId);
-      showToast({ variant: 'success', title: 'User activated' });
+      await apiClient.adminActivateUser(target.id);
       setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, status: 'active' } : u))
+        prev.map((u) => (u.id === target.id ? { ...u, status: 'active' } : u)),
       );
-    } catch (err) {
+      setDetails((current) =>
+        current && current.user.id === target.id
+          ? { ...current, user: { ...current.user, status: 'active' } }
+          : current,
+      );
+      showToast({ variant: 'success', title: 'User activated' });
+    } catch {
       showToast({ variant: 'error', title: 'Failed to activate user' });
     } finally {
       setActionLoading(null);
@@ -91,20 +240,64 @@ export const AdminUsersPage: React.FC = () => {
   };
 
   const handleResetPassword = async (userId: string, password: string) => {
+    if (resetLoading) return;
     setResetLoading(true);
     try {
       await apiClient.adminResetPassword(userId, password);
       setResetPasswordUserId(null);
       setResetPassword('');
       showToast({ variant: 'success', title: 'Password reset successful' });
-    } catch (err) {
+    } catch {
       showToast({ variant: 'error', title: 'Failed to reset password' });
     } finally {
       setResetLoading(false);
     }
   };
 
+  const closeResetModal = () => {
+    if (resetLoading) return;
+    setResetPasswordUserId(null);
+    setResetPassword('');
+  };
 
+  const loadDetails = useCallback(async (userId: string) => {
+    const requestId = detailsRequestId.current + 1;
+    detailsRequestId.current = requestId;
+    setDetailsLoading(true);
+    setDetailsError(null);
+    try {
+      const result = await apiClient.adminGetUserDetail(userId);
+      if (detailsRequestId.current !== requestId) return;
+      setDetails(result);
+    } catch (err) {
+      if (detailsRequestId.current !== requestId) return;
+      setDetails(null);
+      setDetailsError(err instanceof Error ? err.message : 'Failed to load user details.');
+    } finally {
+      if (detailsRequestId.current === requestId) {
+        setDetailsLoading(false);
+      }
+    }
+  }, []);
+
+  const openDetails = (target: User) => {
+    setDetailsUser(target);
+    setDetails(null);
+    setDetailsError(null);
+    loadDetails(target.id);
+  };
+
+  const closeDetails = () => {
+    detailsRequestId.current += 1;
+    setDetailsUser(null);
+    setDetails(null);
+    setDetailsError(null);
+    setDetailsLoading(false);
+  };
+
+  const resetPasswordTarget = resetPasswordUserId
+    ? users.find((u) => u.id === resetPasswordUserId) ?? null
+    : null;
 
   if (loading) {
     return (
@@ -114,118 +307,247 @@ export const AdminUsersPage: React.FC = () => {
     );
   }
 
+  const listKey = `${search.trim()}|${filter}|${sortBy}`;
+
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
+      {loadError && (
+        <StateBanner
+          variant="error"
+          title="Could not load users"
+          description={loadError}
+          actionLabel="Retry"
+          onAction={fetchUsers}
+        />
+      )}
+
       <PageHeading
         title="User Management"
         subtitle={`Manage all ${users.length} users`}
         actions={
           <div className="flex items-center gap-gutter-sm">
-            <span className="text-body-sm text-on-surface-variant">
-              {users.filter(u => u.status === 'active').length} active • {users.filter(u => u.status === 'inactive').length} suspended
+            <span className="text-body-sm text-on-surface-variant tabular-nums">
+              {counts.active} active • {counts.suspended} suspended
             </span>
           </div>
         }
       />
 
-      {/* Search */}
+      {/* Search, filters and sorting */}
       <Card>
-        <CardContent className="p-gutter-md">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant" />
-            <input
-              type="text"
-              placeholder="Search users..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
-            />
+        <CardContent className="p-3 sm:p-gutter-md space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                aria-label="Search users"
+                placeholder="Search by name or email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full h-10 sm:h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+            </div>
+            <select
+              aria-label="Sort users"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className="h-10 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  Sort: {option.label}
+                </option>
+              ))}
+            </select>
           </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter users"
+          >
+            {FILTERS.map((item) => {
+              const active = filter === item.key;
+              return (
+                <motion.button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={active}
+                  whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                  onClick={() => setFilter(item.key)}
+                  className={`inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-full text-[11px] sm:text-label-sm font-label border transition-colors ${
+                    active
+                      ? 'bg-accent text-on-accent border-transparent'
+                      : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface hover:bg-surface-container-low'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={`inline-flex items-center justify-center min-w-4 px-1 rounded-full text-[10px] tabular-nums ${
+                      active ? 'bg-on-accent/15 text-on-accent' : 'bg-surface-container-high text-on-surface-variant'
+                    }`}
+                  >
+                    {counts[item.key]}
+                  </span>
+                </motion.button>
+              );
+            })}
+            <AnimatePresence initial={false}>
+              {hasActiveFilters && (
+                <motion.button
+                  key="clear-filters"
+                  type="button"
+                  onClick={clearFilters}
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                  transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease: 'easeOut' }}
+                  className="inline-flex items-center gap-1 min-h-9 px-2 rounded-full text-[11px] font-label text-on-surface-variant underline decoration-outline hover:text-on-surface"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                  Clear filters
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <p className="text-[11px] sm:text-body-xs text-on-surface-variant" aria-live="polite">
+            Showing {filteredUsers.length} of {users.length}{' '}
+            {users.length === 1 ? 'user' : 'users'}
+          </p>
         </CardContent>
       </Card>
 
       {filteredUsers.length > 0 ? (
         <Card>
           <CardContent className="p-0">
-            <div className="space-y-0">
-              {filteredUsers.map((u) => (
-                <div
-                  key={u.id}
-                  className="flex flex-col gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-center gap-gutter-md min-w-0 w-full sm:w-auto">
-                    <Avatar name={u.name} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <p className="text-body-md font-medium text-on-surface break-words">{u.name}</p>
-                        {u.id === user?.id && (
-                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
-                            You
+            <StaggerGroup
+              key={listKey}
+              respectReducedMotion
+              className="divide-y divide-outline-variant/60"
+            >
+              {filteredUsers.map((u) => {
+                const protectedAccount = isProtected(u);
+                const isSuperAdmin = u.role === 'super_admin';
+                const isBusy = actionLoading === u.id;
+                return (
+                  <motion.div
+                    key={u.id}
+                    variants={listItemVariants}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
+                  >
+                    <div className="px-3 sm:px-4 py-2.5 min-w-0 hover:bg-surface-container-low/60 transition-colors">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Avatar name={u.name} src={u.avatar || u.avatarUrl} size="md" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p
+                              className="text-body-sm font-medium text-on-surface leading-snug break-words [overflow-wrap:anywhere] min-w-0"
+                              title={u.name}
+                            >
+                              {u.name}
+                            </p>
+                            {u.id === user?.id && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
+                                You
+                              </span>
+                            )}
+                            {isSuperAdmin && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-warning-container/20 text-warning whitespace-nowrap">
+                                <Shield className="h-3 w-3 mr-1" aria-hidden="true" />
+                                Super Admin
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            className="text-[11px] sm:text-body-xs text-on-surface-variant leading-snug break-all [overflow-wrap:anywhere] mt-0.5"
+                            title={u.email}
+                          >
+                            {u.email}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                            <StatusPill status={u.status} />
+                            <span
+                              className="text-[11px] text-on-surface-variant"
+                              title={formatShortDate(u.createdAt)}
+                            >
+                              Joined {formatRelativeDate(u.createdAt)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 pt-2 border-t border-outline-variant/50 flex flex-wrap items-center gap-1.5">
+                        <Button
+                          variant="tertiary"
+                          size="sm"
+                          leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => openDetails(u)}
+                          aria-label={`View details for ${u.name}`}
+                          title={`View details for ${u.name}`}
+                        >
+                          View details
+                        </Button>
+                        {protectedAccount ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant">
+                            <Shield className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+                            Protected account
                           </span>
-                        )}
-                        {u.role === 'super_admin' && (
-                          <span className="inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-sm font-label bg-warning-container/20 text-warning whitespace-nowrap">
-                            <Shield className="h-3 w-3 mr-1" />
-                            Super Admin
-                          </span>
+                        ) : (
+                          <>
+                            {u.status === 'active' ? (
+                              <Button
+                                variant="tertiary"
+                                size="sm"
+                                loading={isBusy}
+                                disabled={isBusy || actionLoading !== null}
+                                leftIcon={<UserX className="h-3.5 w-3.5" aria-hidden="true" />}
+                                onClick={() => handleSuspend(u)}
+                                aria-label={`Suspend ${u.name}`}
+                                title={`Suspend ${u.name}`}
+                              >
+                                Suspend
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="tertiary"
+                                size="sm"
+                                loading={isBusy}
+                                disabled={isBusy || actionLoading !== null}
+                                leftIcon={<UserCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                                onClick={() => handleActivate(u)}
+                                aria-label={`Activate ${u.name}`}
+                                title={`Activate ${u.name}`}
+                              >
+                                Activate
+                              </Button>
+                            )}
+                            <Button
+                              variant="tertiary"
+                              size="sm"
+                              leftIcon={<Key className="h-3.5 w-3.5" aria-hidden="true" />}
+                              onClick={() => {
+                                setResetPasswordUserId(u.id);
+                                setResetPassword('');
+                              }}
+                              disabled={resetLoading}
+                              aria-label={`Reset password for ${u.name}`}
+                              title={`Reset password for ${u.name}`}
+                            >
+                              Reset password
+                            </Button>
+                          </>
                         )}
                       </div>
-                      <p className="text-body-sm text-on-surface-variant break-all sm:truncate">{u.email}</p>
-                      <p className="text-body-xs text-on-surface-variant">
-                        Joined {formatRelativeDate(u.createdAt)}
-                      </p>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0 sm:justify-end">
-                    <span
-                      className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
-                        u.status === 'active'
-                          ? 'bg-success-container/20 text-success'
-                          : 'bg-surface-container-high text-on-surface-variant'
-                      }`}
-                    >
-                      {u.status === 'active' ? 'Active' : 'Suspended'}
-                    </span>
-                    <div className="flex items-center gap-gutter-xs">
-                      {u.id !== user?.id && u.role !== 'super_admin' && (
-                        <>
-                          {u.status === 'active' ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              leftIcon={<UserX className="h-4 w-4" />}
-                              onClick={() => handleSuspend(u.id)}
-                              disabled={actionLoading === u.id}
-                              aria-label="Suspend user"
-                            />
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              leftIcon={<UserCheck className="h-4 w-4" />}
-                              onClick={() => handleActivate(u.id)}
-                              disabled={actionLoading === u.id}
-                              aria-label="Activate user"
-                            />
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            leftIcon={<Key className="h-4 w-4" />}
-                            onClick={() => {
-                              setResetPasswordUserId(u.id);
-                              setResetPassword('');
-                            }}
-                            disabled={resetLoading}
-                            aria-label="Reset password"
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                  </motion.div>
+                );
+              })}
+            </StaggerGroup>
           </CardContent>
         </Card>
       ) : (
@@ -234,50 +556,279 @@ export const AdminUsersPage: React.FC = () => {
             <EmptyState
               icon={<Search className="h-5 w-5 text-on-surface-variant" />}
               title="No users found"
-              description={search ? 'Try adjusting your search' : 'No users in the system yet'}
+              description={
+                hasActiveFilters
+                  ? 'Try adjusting your search or filters'
+                  : 'No users in the system yet'
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="tertiary" size="sm" onClick={clearFilters}>
+                    Clear all filters
+                  </Button>
+                ) : undefined
+              }
             />
           </CardContent>
         </Card>
       )}
 
-      {/* Super Admin Note */}
+      {/* Super Admin Protection (collapsible) */}
       <Card variant="outlined">
-        <CardContent className="p-gutter-md">
-          <div className="flex items-start gap-gutter-md">
-            <Shield className="h-5 w-5 text-warning shrink-0 mt-0.5" />
-            <div>
-              <p className="text-label-md font-label text-on-surface">Super Admin Protection</p>
-              <p className="text-body-sm text-on-surface-variant mt-1">
-                The Super Admin account (the application owner) cannot be suspended, deleted, or have its role changed.
-                This ensures there is always one permanent administrator with full control.
-              </p>
-            </div>
-          </div>
+        <CardContent className="p-0">
+          <button
+            type="button"
+            onClick={() => setProtectionOpen((open) => !open)}
+            aria-expanded={protectionOpen}
+            aria-controls="super-admin-protection"
+            className="w-full flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 text-left"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <Shield className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
+              <span className="text-label-md font-label text-on-surface">
+                Super Admin Protection
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 text-on-surface-variant shrink-0 transition-transform ${
+                protectionOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+          <AnimatePresence initial={false}>
+            {protectionOpen && (
+              <motion.div
+                key="protection-body"
+                id="super-admin-protection"
+                initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
+                className="overflow-hidden"
+              >
+                <p className="px-3 sm:px-4 pb-3 pl-9 text-body-sm text-on-surface-variant">
+                  The Super Admin account (the application owner) cannot be suspended, deleted, or
+                  have its role changed. This ensures there is always one permanent administrator
+                  with full control.
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </CardContent>
       </Card>
+
+      {/* User Details Drawer */}
+      <Modal
+        open={detailsUser !== null}
+        onClose={closeDetails}
+        title="User Details"
+        description={detailsUser?.name}
+        variant="drawer"
+        footer={
+          <Button variant="tertiary" size="sm" onClick={closeDetails}>
+            Close
+          </Button>
+        }
+      >
+        {detailsUser && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <Avatar
+                name={detailsUser.name}
+                src={detailsUser.avatar || detailsUser.avatarUrl}
+                size="lg"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-body-md font-medium text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
+                    {detailsUser.name}
+                  </p>
+                  {detailsUser.id === user?.id && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-accent-tint text-on-accent-tint">
+                      You
+                    </span>
+                  )}
+                  {detailsUser.role === 'super_admin' && (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-warning-container/20 text-warning">
+                      <Shield className="h-3 w-3 mr-1" aria-hidden="true" />
+                      Super Admin
+                    </span>
+                  )}
+                </div>
+                <p className="text-body-xs text-on-surface-variant break-all [overflow-wrap:anywhere] mt-0.5">
+                  {detailsUser.email}
+                </p>
+              </div>
+            </div>
+
+            {detailsError ? (
+              <StateBanner
+                variant="error"
+                title="Could not load user details"
+                description={detailsError}
+                actionLabel="Retry"
+                onAction={() => loadDetails(detailsUser.id)}
+              />
+            ) : detailsLoading || !details ? (
+              <div className="space-y-2" aria-label="Loading user details">
+                {[0, 1, 2, 3].map((row) => (
+                  <div
+                    key={row}
+                    className="h-10 rounded-lg bg-surface-container-high/60 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : (
+              <>
+                <dl className="divide-y divide-outline-variant/60 rounded-lg border border-outline-variant">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="text-body-xs text-on-surface-variant">Account status</dt>
+                    <dd>
+                      <StatusPill status={details.user.status} />
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="text-body-xs text-on-surface-variant">Role</dt>
+                    <dd className="text-body-xs text-on-surface">
+                      {details.user.role === 'super_admin'
+                        ? 'Super Admin'
+                        : details.user.role === 'admin'
+                          ? 'Admin'
+                          : 'Member'}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="inline-flex items-center gap-1.5 text-body-xs text-on-surface-variant">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      Registered
+                    </dt>
+                    <dd className="text-body-xs text-on-surface tabular-nums">
+                      {formatShortDate(details.user.createdAt)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="inline-flex items-center gap-1.5 text-body-xs text-on-surface-variant">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      Last activity
+                    </dt>
+                    <dd className="text-body-xs text-on-surface text-right min-w-0">
+                      {details.activity.lastActivity ? (
+                        <>
+                          <span className="block break-words [overflow-wrap:anywhere] capitalize">
+                            {details.activity.lastActivity.action}
+                            {details.activity.lastActivity.target
+                              ? ` — ${details.activity.lastActivity.target}`
+                              : ''}
+                          </span>
+                          <span className="block text-[11px] text-on-surface-variant">
+                            {formatRelativeDate(details.activity.lastActivity.timestamp)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-on-surface-variant">No recorded activity</span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+
+                <section aria-label="Groups joined">
+                  <h3 className="inline-flex items-center gap-1.5 text-label-md font-label text-on-surface mb-1.5">
+                    <UsersIcon className="h-4 w-4 text-on-surface-variant" aria-hidden="true" />
+                    Groups joined
+                  </h3>
+                  {details.user.groupMembers.length > 0 ? (
+                    <ul className="space-y-1">
+                      {details.user.groupMembers.map((member) => (
+                        <li
+                          key={`${member.group.id}-${member.role}`}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant px-2.5 py-1.5 min-w-0"
+                        >
+                          <span className="text-body-sm text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
+                            {member.group.name}
+                          </span>
+                          <span className="text-[11px] font-label text-on-surface-variant whitespace-nowrap">
+                            {String(member.role).toLowerCase() === 'admin' ? 'Group Admin' : 'Member'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-body-xs text-on-surface-variant">No active groups</p>
+                  )}
+                </section>
+
+                <section aria-label="Activity summary">
+                  <h3 className="text-label-md font-label text-on-surface mb-1.5">Activity</h3>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                        Expenses created
+                      </p>
+                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                        {details.activity.expensesCreated}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                        Expenses paid
+                      </p>
+                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                        {details.activity.expensesPaid}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        Settlements
+                      </p>
+                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                        {details.activity.settlementsTotal}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        Completed
+                      </p>
+                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                        {details.activity.settlementsCompleted}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Reset Password Modal */}
       <Modal
         open={resetPasswordUserId !== null}
-        onClose={() => {
-          setResetPasswordUserId(null);
-          setResetPassword('');
-        }}
+        onClose={closeResetModal}
         title="Reset Password"
+        description={
+          resetPasswordTarget ? `Set a new password for ${resetPasswordTarget.name}` : undefined
+        }
         size="sm"
         footer={
           <>
-            <Button variant="secondary" onClick={() => {
-              setResetPasswordUserId(null);
-              setResetPassword('');
-            }} className="w-full sm:w-auto">
+            <Button
+              variant="secondary"
+              onClick={closeResetModal}
+              disabled={resetLoading}
+              className="w-full sm:w-auto"
+            >
               Cancel
             </Button>
             <Button
               type="submit"
               form="reset-password-form"
               loading={resetLoading}
-              disabled={!resetPassword || resetPassword.length < 8}
+              disabled={resetLoading || !resetPassword || resetPassword.length < 8}
               className="w-full sm:w-auto"
             >
               Reset Password
@@ -285,20 +836,30 @@ export const AdminUsersPage: React.FC = () => {
           </>
         }
       >
-        <form id="reset-password-form" onSubmit={(e) => {
-          e.preventDefault();
-          if (resetPasswordUserId && resetPassword) {
-            handleResetPassword(resetPasswordUserId, resetPassword);
-          }
-        }} className="space-y-gutter-md">
+        <form
+          id="reset-password-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (resetPasswordUserId && resetPassword && !resetLoading) {
+              handleResetPassword(resetPasswordUserId, resetPassword);
+            }
+          }}
+          className="space-y-gutter-md"
+        >
           <Input
             label="New Password"
             type="password"
             placeholder="Enter new password (min 8 characters)"
             value={resetPassword}
             onChange={(e) => setResetPassword(e.target.value)}
+            hint={
+              resetPassword.length > 0 && resetPassword.length < 8
+                ? 'Use at least 8 characters.'
+                : undefined
+            }
             required
             autoFocus
+            disabled={resetLoading}
           />
           <p className="text-body-xs text-on-surface-variant">
             The user will need to log in again with the new password.

@@ -17,6 +17,10 @@ const mockApiError = (message: string, statusCode: number) =>
 
 let db: MockDatabase = clone(initialMockDatabase);
 let currentUser: User | null = null;
+const mockNotificationPreferences = new Map<
+  string,
+  { pushNotifications: boolean; weeklyEmailSummaries: boolean; settlementReminders: boolean }
+>();
 
 function requireUser(): User {
   if (!currentUser) throw new Error('Not authenticated');
@@ -488,7 +492,7 @@ export const mockApiClient = {
     return { profile: profile || { upiHandle: fallbackUpi, qrCodeUrl: null } };
   },
 
-  async uploadMyQrCode(file: File) {
+  async uploadMyQrCode(file: File, onProgress?: (percent: number) => void) {
     const user = requireUser();
     const next = clone(db);
     let profile = next.paymentProfiles.find((item) => item.userId === user.id);
@@ -498,7 +502,70 @@ export const mockApiClient = {
     }
     profile.qrCodeUrl = URL.createObjectURL(file);
     db = next;
+    if (onProgress) onProgress(100);
     return { qrCodeUrl: profile.qrCodeUrl };
+  },
+
+  async uploadMyAvatar(_file: File | Blob, onProgress?: (percent: number) => void) {
+    const user = requireUser();
+    const avatarUrl = `https://mock.local/avatar/${user.id}-${Date.now()}.png`;
+    const next = clone(db);
+    const updatedUser = next.users.find((item) => item.id === user.id);
+    if (updatedUser) updatedUser.avatar = avatarUrl;
+    db = next;
+    currentUser = updatedUser ?? user;
+    if (onProgress) onProgress(100);
+    return { avatarUrl };
+  },
+
+  async getMyNotificationPreferences() {
+    const user = requireUser();
+    const stored = mockNotificationPreferences.get(user.id);
+    return {
+      preferences: stored ?? {
+        pushNotifications: true,
+        weeklyEmailSummaries: false,
+        settlementReminders: true,
+      },
+    };
+  },
+
+  async updateMyNotificationPreferences(preferences: {
+    pushNotifications: boolean;
+    weeklyEmailSummaries: boolean;
+    settlementReminders: boolean;
+  }) {
+    const user = requireUser();
+    mockNotificationPreferences.set(user.id, { ...preferences });
+    return { preferences: { ...preferences } };
+  },
+
+  async deleteMyAccount(_data: { password: string; confirmation: 'DELETE' }) {
+    const user = requireUser();
+    if (user.role === 'super_admin') {
+      throw mockApiError('The permanent Super Admin account cannot be deleted.', 403);
+    }
+    if (db.groups.some((g) => g.ownerId === user.id)) {
+      throw mockApiError('You own groups. Transfer or delete your groups before deleting your account.', 409);
+    }
+    if (
+      db.expenses.some((e) => e.createdBy === user.id) ||
+      db.settlements.some((s) => {
+        const memberIds = new Set(db.groupMembers.filter((m) => m.userId === user.id).map((m) => m.id));
+        return memberIds.has(s.fromMemberId) || memberIds.has(s.toMemberId);
+      })
+    ) {
+      throw mockApiError(
+        'Your account is part of group expense or settlement history, so it cannot be deleted automatically.',
+        409,
+      );
+    }
+    db = clone({
+      ...db,
+      users: db.users.filter((item) => item.id !== user.id),
+    });
+    currentUser = null;
+    return { success: true };
   },
 
   async deleteMyQrCode() {
@@ -543,6 +610,59 @@ export const mockApiClient = {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');
     return mockService.getAllUsers(db);
+  },
+
+  async adminGetUserDetail(userId: string) {
+    const u = requireUser();
+    if (u.role !== 'super_admin') throw new Error('Forbidden');
+    const target = db.users.find((item) => item.id === userId);
+    if (!target) throw new Error('User not found');
+    const memberships = db.groupMembers.filter((m) => m.userId === userId);
+    const activeMemberships = memberships
+      .filter((m) => m.status === 'active')
+      .map((m) => ({
+        role: String(m.role).toUpperCase(),
+        group: {
+          id: m.groupId,
+          name: db.groups.find((g) => g.id === m.groupId)?.name || 'Unknown group',
+        },
+      }));
+    const memberIds = new Set(memberships.map((m) => m.id));
+    const expensesCreated = db.expenses.filter((e) => e.createdBy === userId).length;
+    const expensesPaid = db.expenses.filter((e) => memberIds.has(e.paidBy)).length;
+    const settlements = db.settlements.filter(
+      (s) => memberIds.has(s.fromMemberId) || memberIds.has(s.toMemberId)
+    );
+    const latestActivity = db.activities
+      .filter((a) => a.actorId === userId)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
+    const status =
+      target.role === 'super_admin' || memberships.length === 0 || activeMemberships.length > 0
+        ? 'active'
+        : 'inactive';
+
+    return {
+      user: {
+        ...target,
+        avatarUrl: target.avatar ?? null,
+        status,
+        groupMembers: activeMemberships,
+        _count: { groupMembers: memberships.length, createdExpenses: expensesCreated },
+      },
+      activity: {
+        expensesCreated,
+        expensesPaid,
+        settlementsTotal: settlements.length,
+        settlementsCompleted: settlements.filter((s) => s.status === 'completed').length,
+        lastActivity: latestActivity
+          ? {
+              timestamp: latestActivity.timestamp,
+              action: latestActivity.action,
+              target: latestActivity.target,
+            }
+          : null,
+      },
+    };
   },
 
   async adminListAllExpenses() {

@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../config/prisma';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
@@ -31,7 +32,22 @@ const updateProfileSchema = z.object({
       )
       .nullable()
       .optional(),
-    themePreference: z.enum(['LIGHT', 'DARK']).optional(),
+    themePreference: z.enum(['LIGHT', 'DARK', 'SYSTEM']).optional(),
+  }),
+});
+
+const notificationPreferencesSchema = z.object({
+  body: z.object({
+    pushNotifications: z.boolean(),
+    weeklyEmailSummaries: z.boolean(),
+    settlementReminders: z.boolean(),
+  }),
+});
+
+const deleteAccountSchema = z.object({
+  body: z.object({
+    password: z.string().min(1).max(200),
+    confirmation: z.literal('DELETE'),
   }),
 });
 
@@ -189,6 +205,117 @@ router.delete('/me/payment-profile/qr-code', authenticate, asyncHandler(async (r
     category: 'MEMBER',
   });
 
+  res.json({ success: true });
+}));
+
+router.get('/me/notification-preferences', authenticate, asyncHandler(async (req: Request, res: Response) => {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: req.user!.id },
+    select: {
+      notifyPush: true,
+      notifyWeeklyEmail: true,
+      notifySettlementReminders: true,
+    },
+  });
+
+  res.json({
+    preferences: {
+      pushNotifications: user.notifyPush,
+      weeklyEmailSummaries: user.notifyWeeklyEmail,
+      settlementReminders: user.notifySettlementReminders,
+    },
+  });
+}));
+
+router.patch('/me/notification-preferences', authenticate, validate(notificationPreferencesSchema), asyncHandler(async (req: Request, res: Response) => {
+  const { pushNotifications, weeklyEmailSummaries, settlementReminders } = req.body;
+
+  const user = await prisma.user.update({
+    where: { id: req.user!.id },
+    data: {
+      notifyPush: pushNotifications,
+      notifyWeeklyEmail: weeklyEmailSummaries,
+      notifySettlementReminders: settlementReminders,
+    },
+    select: {
+      notifyPush: true,
+      notifyWeeklyEmail: true,
+      notifySettlementReminders: true,
+    },
+  });
+
+  await logActivity({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    action: 'updated notification preferences',
+    target: 'account',
+    category: 'MEMBER',
+  });
+
+  res.json({
+    preferences: {
+      pushNotifications: user.notifyPush,
+      weeklyEmailSummaries: user.notifyWeeklyEmail,
+      settlementReminders: user.notifySettlementReminders,
+    },
+  });
+}));
+
+// DELETE /users/me - Permanently delete the signed-in account.
+// The protected Super Admin account is refused on the server, not only in the UI.
+router.delete('/me', authenticate, validate(deleteAccountSchema), asyncHandler(async (req: Request, res: Response) => {
+  const account = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { id: true, role: true, passwordHash: true },
+  });
+  if (!account) throw ApiError.notFound('User not found');
+  if (account.role === 'SUPER_ADMIN') {
+    throw ApiError.forbidden('The permanent Super Admin account cannot be deleted.');
+  }
+
+  const passwordValid = await bcrypt.compare(req.body.password, account.passwordHash);
+  if (!passwordValid) {
+    throw ApiError.forbidden('Current password is incorrect.');
+  }
+
+  const [ownedGroups, openSettlements, createdExpenses, paidExpenses, settlements, payments, expensePayers, createdSubscriptions, financialTransactions, auditLogs] = await Promise.all([
+    prisma.group.count({ where: { ownerId: account.id } }),
+    prisma.settlement.count({
+      where: {
+        status: { in: ['PENDING', 'PARTIAL'] },
+        OR: [{ fromMember: { userId: account.id } }, { toMember: { userId: account.id } }],
+      },
+    }),
+    prisma.expense.count({ where: { createdById: account.id } }),
+    prisma.expense.count({ where: { paidBy: { userId: account.id } } }),
+    prisma.settlement.count({
+      where: {
+        OR: [{ fromMember: { userId: account.id } }, { toMember: { userId: account.id } }],
+      },
+    }),
+    prisma.payment.count({ where: { member: { userId: account.id } } }),
+    prisma.expensePayer.count({ where: { member: { userId: account.id } } }),
+    prisma.subscription.count({ where: { createdBy: account.id } }),
+    prisma.financialTransaction.count({ where: { createdBy: account.id } }),
+    prisma.auditLog.count({ where: { actorId: account.id } }),
+  ]);
+
+  if (ownedGroups > 0) {
+    throw ApiError.conflict('You own groups. Transfer or delete your groups before deleting your account.');
+  }
+  if (openSettlements > 0) {
+    throw ApiError.conflict('You have outstanding settlements. Settle them before deleting your account.');
+  }
+  if (createdExpenses + paidExpenses + settlements + payments + expensePayers > 0) {
+    throw ApiError.conflict('Your account is part of group expense or settlement history, so it cannot be deleted automatically. Remove yourself from groups after settling balances, or contact the app owner.');
+  }
+  if (createdSubscriptions + financialTransactions + auditLogs > 0) {
+    throw ApiError.conflict('Your account has records that must be kept for financial history. Contact the app owner to delete this account.');
+  }
+
+  await prisma.user.delete({ where: { id: account.id } });
+
+  res.clearCookie('access_token', { path: '/' });
   res.json({ success: true });
 }));
 

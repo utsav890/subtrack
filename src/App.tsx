@@ -16,6 +16,12 @@ import { AppShell } from './components/layout/AppShell';
 import { useToast } from './context/ToastContext';
 import { apiClient } from './services/apiClient';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  SYSTEM_DARK_QUERY,
+  applyDocumentTheme,
+  getSystemPrefersDark,
+  resolveThemePreference,
+} from './utils/theme';
 
 // Auth pages
 const LoginPage = lazyWithRetry(() =>
@@ -261,14 +267,43 @@ const AppRoutes: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
 
   useLayoutEffect(() => {
-    if (isAuthenticatedRoute && isAuthenticated && user?.themePreference === 'dark') {
-      document.documentElement.dataset.theme = 'dark';
-    } else {
-      delete document.documentElement.dataset.theme;
+    if (!isAuthenticatedRoute || !isAuthenticated) {
+      applyDocumentTheme('light');
+      return () => {
+        applyDocumentTheme('light');
+      };
+    }
+
+    const apply = () => {
+      applyDocumentTheme(
+        resolveThemePreference(user?.themePreference, getSystemPrefersDark()),
+      );
+    };
+    apply();
+
+    // Follow live OS theme changes while the user chose "System".
+    let media: MediaQueryList | null = null;
+    if (
+      user?.themePreference === 'system' &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
+      media = window.matchMedia(SYSTEM_DARK_QUERY);
+      if (typeof media.addEventListener === 'function') {
+        media.addEventListener('change', apply);
+      } else if (typeof media.addListener === 'function') {
+        media.addListener(apply);
+      }
     }
 
     return () => {
-      delete document.documentElement.dataset.theme;
+      if (media) {
+        if (typeof media.removeEventListener === 'function') {
+          media.removeEventListener('change', apply);
+        } else if (typeof media.removeListener === 'function') {
+          media.removeListener(apply);
+        }
+      }
     };
   }, [isAuthenticated, isAuthenticatedRoute, user?.themePreference]);
 
