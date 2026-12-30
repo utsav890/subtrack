@@ -21,7 +21,6 @@ import { useAppState } from '../../context/AppStateContext';
 import { useToast } from '../../context/ToastContext';
 import { apiClient } from '../../services/apiClient';
 import { APP_BUILD_DATE, APP_VERSION } from '../../lib/appVersion';
-import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -541,22 +540,24 @@ export const AdminDashboardPage: React.FC = () => {
   return (
     <ErrorBoundary>
       <div className="space-y-gutter-lg min-w-0">
-        <PageHeading
-          title="Admin Dashboard"
-          subtitle={`Welcome, ${user?.name || 'Admin'}. Overview of all activity.`}
-          actions={
-            isSuperAdmin ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                leftIcon={<Wallet className="h-4 w-4" />}
-                onClick={handleViewAsMember}
-              >
-                View as Member
-              </Button>
-            ) : undefined
-          }
-        />
+        <header className="flex flex-col gap-gutter-sm pb-gutter-md border-b border-outline-variant">
+          <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-surface-variant">Admin Dashboard</p>
+          <h1 className="font-display text-headline-lg text-on-surface leading-tight">Platform overview</h1>
+          <p className="text-body-sm font-body text-on-surface-variant">
+            Welcome, {user?.name || 'Admin'}. All activity at a glance.
+          </p>
+          {isSuperAdmin && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Wallet className="h-4 w-4" />}
+              onClick={handleViewAsMember}
+              className="self-start"
+            >
+              View as Member
+            </Button>
+          )}
+        </header>
 
         {!isSuperAdmin && (
           <StateBanner
@@ -570,9 +571,6 @@ export const AdminDashboardPage: React.FC = () => {
         <section aria-label="Key metrics" aria-busy={loading}>
           <div className="mb-2">
             <h2 className="text-title-md font-title text-on-surface">Lifetime Totals</h2>
-            <p className="text-body-xs text-on-surface-variant">
-              All-time platform records. Period values are in Platform Analytics below.
-            </p>
           </div>
           <motion.div
             variants={gridVariants}
@@ -590,7 +588,7 @@ export const AdminDashboardPage: React.FC = () => {
                   className={`h-full min-w-0 ${metric.prominent ? 'col-span-2 sm:col-span-1' : ''}`}
                 >
                   <Link to={metric.to ?? '#'} className="block h-full group">
-                    <Card className={`h-full min-w-0 transition-all hover:shadow-md hover:border-accent/60 ${metric.prominent ? 'ring-1 ring-accent/70' : ''}`}>
+                    <Card className={`h-full min-w-0 transition-all hover:shadow-md hover:border-accent/60 ${metric.prominent ? 'bg-accent-tint/40 ring-1 ring-accent' : ''}`}>
                         <CardContent className="p-gutter-md h-full flex flex-col justify-between gap-2 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <p
