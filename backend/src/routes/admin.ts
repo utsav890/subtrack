@@ -12,7 +12,7 @@ import { loadNettedSettlements } from '../services/settlementNetting';
 import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
 import { recordTransaction } from '../services/ledger';
-import { getAdminMonthlyAnalytics } from '../services/dashboardAnalytics';
+import { getAdminDailyAnalytics, getAdminMonthlyAnalytics } from '../services/dashboardAnalytics';
 
 const feedbackUpdateSchema = z.object({
   params: z.object({
@@ -92,7 +92,6 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       totalAmountResult,
       pendingSettlements,
       completedSettlements,
-      settlementVolumeResult,
       activeUsers,
       activeGroups,
       totalSubscriptions,
@@ -106,6 +105,7 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       suspendedUsers,
       recentSettlements,
       analytics,
+      analyticsDaily,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.group.count(),
@@ -113,7 +113,6 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       prisma.expense.aggregate({ where: { deletedAt: null, reversedAt: null }, _sum: { amount: true } }),
       prisma.settlement.count({ where: { status: { not: 'COMPLETED' } } }),
       prisma.settlement.count({ where: { status: 'COMPLETED' } }),
-      prisma.settlement.aggregate({ _sum: { amount: true } }),
       prisma.user.count({ where: { groupMembers: { some: { status: 'ACTIVE' } } } }),
       prisma.group.count({ where: { members: { some: { status: 'ACTIVE' } } } }),
       prisma.subscription.count(),
@@ -141,6 +140,7 @@ router.get('/dashboard', async (req: Request, res: Response) => {
         },
       }),
       getAdminMonthlyAnalytics(req.query.months),
+      getAdminDailyAnalytics(req.query.days),
     ]);
 
     const groupResults = await mapConcurrent(
@@ -154,8 +154,10 @@ router.get('/dashboard', async (req: Request, res: Response) => {
     }
 
     const totalAmount = totalAmountResult._sum.amount ? totalAmountResult._sum.amount.toNumber() : 0;
-    const settlementVolume = settlementVolumeResult._sum.amount ? settlementVolumeResult._sum.amount.toNumber() : 0;
-    const confirmedPaymentVolume = confirmedPaymentResult._sum.amount ? confirmedPaymentResult._sum.amount.toNumber() : 0;
+    // Settlement volume counts CONFIRMED payments only. Pending, awaiting,
+    // rejected, partial and reversed rows never count.
+    const settlementVolume = confirmedPaymentResult._sum.amount ? confirmedPaymentResult._sum.amount.toNumber() : 0;
+    const confirmedPaymentVolume = settlementVolume;
 
     const nettedSettlements = await loadNettedSettlements({});
     const pendingNettedCount = nettedSettlements.length;
@@ -183,6 +185,7 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       },
       nettedSettlements,
       analytics,
+      analyticsDaily,
       recentUsers,
       recentExpenses: recentExpenses.map((e) => ({
         ...e,

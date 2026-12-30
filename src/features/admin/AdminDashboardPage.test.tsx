@@ -27,13 +27,94 @@ vi.mock('../../lib/appVersion', () => ({
 }));
 
 const analytics = [
-  { month: '2026-07', expenseVolume: 10, expenseCount: 1, settlementVolume: 5, settlementCount: 1, newUsers: 1, newGroups: 0, transactionCount: 2 },
-  { month: '2026-08', expenseVolume: 20, expenseCount: 2, settlementVolume: 0, settlementCount: 0, newUsers: 0, newGroups: 1, transactionCount: 2 },
-  { month: '2026-09', expenseVolume: 0, expenseCount: 0, settlementVolume: 0, settlementCount: 0, newUsers: 0, newGroups: 0, transactionCount: 0 },
-  { month: '2026-10', expenseVolume: 30, expenseCount: 1, settlementVolume: 15, settlementCount: 1, newUsers: 2, newGroups: 0, transactionCount: 2 },
-  { month: '2026-11', expenseVolume: 40, expenseCount: 1, settlementVolume: 20, settlementCount: 1, newUsers: 1, newGroups: 0, transactionCount: 2 },
-  { month: '2026-12', expenseVolume: 49, expenseCount: 1, settlementVolume: 600, settlementCount: 1, newUsers: 2, newGroups: 0, transactionCount: 2 },
+  {
+    month: '2026-07',
+    expenseVolume: 10,
+    expenseCount: 1,
+    settlementVolume: 5,
+    settlementCount: 1,
+    newUsers: 1,
+    newGroups: 0,
+    transactionCount: 2,
+    hasData: false,
+  },
+  {
+    month: '2026-08',
+    expenseVolume: 20,
+    expenseCount: 2,
+    settlementVolume: 0,
+    settlementCount: 0,
+    newUsers: 0,
+    newGroups: 1,
+    transactionCount: 2,
+    hasData: true,
+  },
+  {
+    month: '2026-09',
+    expenseVolume: 0,
+    expenseCount: 0,
+    settlementVolume: 0,
+    settlementCount: 0,
+    newUsers: 0,
+    newGroups: 0,
+    transactionCount: 0,
+    hasData: true,
+  },
+  {
+    month: '2026-10',
+    expenseVolume: 30,
+    expenseCount: 1,
+    settlementVolume: 15,
+    settlementCount: 1,
+    newUsers: 2,
+    newGroups: 0,
+    transactionCount: 2,
+    hasData: true,
+  },
+  {
+    month: '2026-11',
+    expenseVolume: 40,
+    expenseCount: 1,
+    settlementVolume: 20,
+    settlementCount: 1,
+    newUsers: 1,
+    newGroups: 0,
+    transactionCount: 2,
+    hasData: true,
+  },
+  {
+    month: '2026-12',
+    expenseVolume: 49,
+    expenseCount: 1,
+    settlementVolume: 600,
+    settlementCount: 1,
+    newUsers: 2,
+    newGroups: 0,
+    transactionCount: 2,
+    hasData: true,
+  },
 ];
+
+function buildDailyAnalytics() {
+  const days: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < 14; i += 1) {
+    const date = new Date(Date.UTC(2026, 11, 16 + i));
+    const iso = date.toISOString().slice(0, 10);
+    const recent = i >= 7;
+    days.push({
+      date: iso,
+      expenseVolume: recent ? 20 : 10,
+      expenseCount: 1,
+      settlementVolume: recent ? 15 : 5,
+      settlementCount: 1,
+      newUsers: 1,
+      newGroups: 0,
+      transactionCount: 2,
+      hasData: true,
+    });
+  }
+  return days;
+}
 
 const baseDashboard = {
   stats: {
@@ -53,6 +134,7 @@ const baseDashboard = {
     suspendedUsers: 1,
   },
   analytics,
+  analyticsDaily: buildDailyAnalytics(),
   recentExpenses: [
     {
       id: 'exp-1',
@@ -108,7 +190,7 @@ afterEach(() => {
 });
 
 describe('AdminDashboardPage', () => {
-  it('shows the two-column KPI grid, attention centre, activity and verified system status', async () => {
+  it('shows the two-column KPI grid, lifetime label, attention centre, activity and verified system status', async () => {
     vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue(baseDashboard as any);
     vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
       status: 'ok',
@@ -121,6 +203,7 @@ describe('AdminDashboardPage', () => {
     const metrics = await screen.findByRole('region', { name: 'Key metrics' });
     const grid = metrics.querySelector('.grid');
     expect(grid).toHaveClass('grid-cols-2');
+    expect(screen.getByText('Lifetime Totals')).toBeInTheDocument();
 
     for (const label of [
       'Expense Volume',
@@ -138,15 +221,21 @@ describe('AdminDashboardPage', () => {
     expect(within(metrics).getAllByText('₹49').length).toBeGreaterThan(0);
     expect(within(metrics).getByText('₹654')).toBeInTheDocument();
     expect(within(metrics).getByText('₹120.50')).toBeInTheDocument();
+    expect(within(metrics).getByText('Confirmed payments only')).toBeInTheDocument();
 
-    // Attention Centre items link to their management pages.
+    // Attention Centre items link to their management pages with exact counts.
+    const suspendedAttention = screen.getByRole('link', { name: /Suspended accounts/ });
+    expect(suspendedAttention).toHaveAttribute('href', '/admin/users');
+    expect(within(suspendedAttention).getByText('1')).toBeInTheDocument();
+    const settlementAttention = screen.getByRole('link', { name: /Pending settlements/ });
+    expect(settlementAttention).toHaveAttribute('href', '/admin/settlements');
+    expect(within(settlementAttention).getByText('1')).toBeInTheDocument();
     const feedbackAttention = screen.getByRole('link', { name: /Pending feedback/ });
     expect(feedbackAttention).toHaveAttribute('href', '/admin/feedback');
     expect(within(feedbackAttention).getByText('3')).toBeInTheDocument();
-    const suspendedAttention = screen.getByRole('link', { name: /Suspended accounts/ });
-    expect(suspendedAttention).toHaveAttribute('href', '/admin/users');
-    const settlementAttention = screen.getByRole('link', { name: /Pending settlements/ });
-    expect(settlementAttention).toHaveAttribute('href', '/admin/settlements');
+    const billingAttention = screen.getByRole('link', { name: /Pending billing cycles/ });
+    expect(billingAttention).toHaveAttribute('href', '/admin/subscriptions');
+    expect(within(billingAttention).getByText('2')).toBeInTheDocument();
 
     // Recent activity shows payer, recipient, group, amount and status.
     expect(screen.getByText('AM → Utsav sachan')).toBeInTheDocument();
@@ -159,16 +248,47 @@ describe('AdminDashboardPage', () => {
     const viewAll = screen.getByRole('link', { name: 'View all transactions' });
     expect(viewAll).toHaveAttribute('href', '/admin/expenses');
 
+    // Only the heading keeps the View as Member action.
+    const viewAsMemberButtons = screen.getAllByRole('button', { name: /View as Member/ });
+    expect(viewAsMemberButtons).toHaveLength(1);
+
     // Quick actions keep their destinations.
     expect(screen.getByRole('link', { name: /Manage Users/ })).toHaveAttribute('href', '/admin/users');
     expect(screen.getByRole('link', { name: /Manage Groups/ })).toHaveAttribute('href', '/admin/groups');
     expect(screen.getByRole('link', { name: /All Expenses/ })).toHaveAttribute('href', '/admin/expenses');
 
-    // System status uses the real health check result.
+    // System status uses the real health check result and shows the current mode.
     expect(await screen.findByText('Operational')).toBeInTheDocument();
     expect(screen.getByText('Connected')).toBeInTheDocument();
     expect(screen.getByText('SubTrack v1.0.2')).toBeInTheDocument();
     expect(screen.getByText(/Last checked/)).toBeInTheDocument();
+    expect(screen.getByText('Current Mode')).toBeInTheDocument();
+    expect(screen.getByText('Admin', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('shows loading states for the attention centre, analytics and recent activity', async () => {
+    let resolveDashboard: (value: unknown) => void = () => {};
+    const dashboardPromise = new Promise((resolve) => {
+      resolveDashboard = resolve;
+    });
+    vi.spyOn(apiClient, 'adminDashboard').mockReturnValue(dashboardPromise as any);
+    vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
+      status: 'ok',
+      database: 'connected',
+      timestamp: '2026-12-29T10:00:00.000Z',
+    } as any);
+
+    renderPage();
+
+    expect(screen.getByLabelText('Loading attention items')).toBeInTheDocument();
+    expect(screen.getByLabelText('Loading analytics')).toBeInTheDocument();
+    expect(screen.getByLabelText('Loading recent activity')).toBeInTheDocument();
+
+    resolveDashboard(baseDashboard);
+    await screen.findByRole('region', { name: 'Key metrics' });
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Loading attention items')).not.toBeInTheDocument();
+    });
   });
 
   it('shows Unavailable and never shows Operational when the health check fails', async () => {
@@ -184,7 +304,7 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByText('Unknown')).toBeInTheDocument();
   });
 
-  it('changes the analytics range without extra API requests', async () => {
+  it('changes the analytics range without extra API requests, including daily ranges', async () => {
     const dashboardSpy = vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue(baseDashboard as any);
     vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
       status: 'ok',
@@ -194,16 +314,91 @@ describe('AdminDashboardPage', () => {
 
     renderPage();
 
-    expect(
-      await screen.findByRole('img', { name: /last 6 months/ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Last 6 months' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('group', { name: /for 6 months/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Last 3 months' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last 7 days' }));
+    expect(await screen.findByRole('group', { name: /for 7 days/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute('aria-pressed', 'true');
+    // 7-day expense total is ₹140 and confirmed payments ₹105.
+    expect(screen.getByText('₹140')).toBeInTheDocument();
+    expect(screen.getByText('₹105')).toBeInTheDocument();
+    // Period-over-period change is valid and shown.
+    expect(screen.getAllByText('+100%').length).toBeGreaterThan(0);
 
-    expect(await screen.findByRole('img', { name: /last 3 months/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Last 3 months' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }));
+    expect(await screen.findByRole('group', { name: /for 14 days/ })).toBeInTheDocument();
+
     expect(dashboardSpy).toHaveBeenCalledTimes(1);
     expect(dashboardSpy).toHaveBeenCalledWith({ months: 12 });
+  });
+
+  it('shows exact values for a selected bar and separates real zero from missing history', async () => {
+    vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue(baseDashboard as any);
+    vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
+      status: 'ok',
+      database: 'connected',
+      timestamp: '2026-12-29T10:00:00.000Z',
+    } as any);
+
+    renderPage();
+
+    await screen.findByRole('button', { name: 'Last 6 months' });
+
+    // Y-axis scale is present.
+    expect(screen.getByText('₹1K')).toBeInTheDocument();
+
+    // December bar is selected by default and shows exact values and MoM change.
+    expect(screen.getByRole('button', { name: /^Dec 2026:/ })).toHaveAttribute('aria-pressed', 'true');
+    const detail = screen.getByText('Exact values').closest('div')?.parentElement as HTMLElement;
+    expect(within(detail).getByText('Dec 2026')).toBeInTheDocument();
+    expect(within(detail).getAllByText('₹49').length).toBeGreaterThan(0);
+    expect(within(detail).getByText('₹600')).toBeInTheDocument();
+    expect(within(detail).getAllByText('+22.5%').length).toBeGreaterThan(0);
+
+    // September is a real zero month.
+    const septemberButton = screen.getByRole('button', { name: /^Sept? 2026:/ });
+    fireEvent.click(septemberButton);
+    expect(septemberButton).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByText(/Zero activity recorded in this period/)).toBeInTheDocument();
+
+    // July is before recorded history, so it is missing data, not zero.
+    fireEvent.click(screen.getByRole('button', { name: /^Jul 2026, no historical data:/ }));
+    expect(await screen.findByText(/missing history, not zero activity/)).toBeInTheDocument();
+    expect(screen.queryByText('Exact values')).not.toBeInTheDocument();
+  });
+
+  it('supports a custom month range and rejects an invalid range', async () => {
+    vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue(baseDashboard as any);
+    vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
+      status: 'ok',
+      database: 'connected',
+      timestamp: '2026-12-29T10:00:00.000Z',
+    } as any);
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Custom month range' }));
+    const startInput = screen.getByLabelText('Start month');
+    const endInput = screen.getByLabelText('End month');
+
+    // Default custom range is the last 3 months (Oct-Dec), expense total ₹119.
+    expect(screen.getByRole('group', { name: /for 3 months/ })).toBeInTheDocument();
+    expect(startInput).toHaveValue('2026-10');
+    expect(endInput).toHaveValue('2026-12');
+
+    fireEvent.change(startInput, { target: { value: '2026-08' } });
+    fireEvent.change(endInput, { target: { value: '2026-09' } });
+    expect(screen.getByRole('group', { name: /for 2 months/ })).toBeInTheDocument();
+
+    fireEvent.change(startInput, { target: { value: '2026-12' } });
+    fireEvent.change(endInput, { target: { value: '2026-08' } });
+    expect(
+      screen.getByText('The start month must be before or equal to the end month.'),
+    ).toBeInTheDocument();
   });
 
   it('shows honest empty states when there are no alerts or analytics', async () => {
@@ -214,6 +409,7 @@ describe('AdminDashboardPage', () => {
         pendingFeedback: 0,
         pendingSettlements: 0,
         suspendedUsers: 0,
+        pendingBillingCycles: 0,
       },
       analytics: [],
     } as any);

@@ -644,7 +644,9 @@ export const mockApiClient = {
         totalExpenses: expenses.length,
         totalAmount,
         totalOutstanding: 0,
-        settlementVolume: settlements.reduce((sum: number, s: any) => sum + Number(s.amount ?? 0), 0),
+        settlementVolume: db.payments
+          .filter((p) => p.status === 'confirmed')
+          .reduce((sum: number, p) => sum + Number(p.amount ?? 0), 0),
         pendingSettlements,
         completedSettlements,
         activeSubscriptions: 0,
@@ -653,6 +655,7 @@ export const mockApiClient = {
         suspendedUsers: 0,
       },
       analytics: [],
+      analyticsDaily: [],
       nettedSettlements: [],
       recentUsers: users.slice(0, 5),
       recentExpenses: expenses.slice(0, 5).map((e: Expense) => ({ ...e, amount: Number(e.amount) })),

@@ -9,7 +9,6 @@ import {
   CreditCard,
   Database,
   FolderOpen,
-  LogOut,
   MessageSquare,
   Server,
   TrendingUp,
@@ -25,12 +24,11 @@ import { APP_BUILD_DATE, APP_VERSION } from '../../lib/appVersion';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
-import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
-import { AdminAnalytics, type MonthlyAnalyticsPoint } from './AdminAnalytics';
+import { AdminAnalytics, type DailyAnalyticsPoint, type MonthlyAnalyticsPoint } from './AdminAnalytics';
 
 interface AdminStats {
   totalUsers: number;
@@ -175,6 +173,7 @@ export const AdminDashboardPage: React.FC = () => {
     suspendedUsers: 0,
   });
   const [analytics, setAnalytics] = useState<MonthlyAnalyticsPoint[]>([]);
+  const [analyticsDaily, setAnalyticsDaily] = useState<DailyAnalyticsPoint[]>([]);
   const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
   const [health, setHealth] = useState<HealthState>({
     status: 'checking',
@@ -249,6 +248,7 @@ export const AdminDashboardPage: React.FC = () => {
       });
 
       setAnalytics(Array.isArray(dashboard.analytics) ? dashboard.analytics : []);
+      setAnalyticsDaily(Array.isArray(dashboard.analyticsDaily) ? dashboard.analyticsDaily : []);
 
       const expenseActivity: ActivityItem[] = expensesArray.map((expense: any, index) => ({
         key: `expense-${expense.id ?? index}`,
@@ -319,7 +319,7 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Expense Volume',
         value: stats.totalAmount,
         currency: true,
-        note: `${stats.totalExpenses.toLocaleString('en-IN')} valid expenses`,
+        note: `${stats.totalExpenses.toLocaleString('en-IN')} valid expenses, all time`,
         icon: TrendingUp,
         tone: 'accent',
         prominent: true,
@@ -328,7 +328,7 @@ export const AdminDashboardPage: React.FC = () => {
         key: 'total-users',
         label: 'Total Users',
         value: stats.totalUsers,
-        note: `${stats.activeUsers.toLocaleString('en-IN')} active`,
+        note: `${stats.activeUsers.toLocaleString('en-IN')} with active group membership`,
         icon: Users,
         tone: 'neutral',
       },
@@ -336,7 +336,7 @@ export const AdminDashboardPage: React.FC = () => {
         key: 'active-groups',
         label: 'Active Groups',
         value: stats.activeGroups,
-        note: `${stats.totalGroups.toLocaleString('en-IN')} total`,
+        note: `With active members, ${stats.totalGroups.toLocaleString('en-IN')} total`,
         icon: FolderOpen,
         tone: 'neutral',
       },
@@ -344,7 +344,7 @@ export const AdminDashboardPage: React.FC = () => {
         key: 'total-expenses',
         label: 'Total Expenses',
         value: stats.totalExpenses,
-        note: 'Active records',
+        note: 'Valid expenses only, not reversed',
         icon: CreditCard,
         tone: 'neutral',
       },
@@ -353,7 +353,7 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Outstanding Balances',
         value: stats.totalOutstanding,
         currency: true,
-        note: 'Unsettled balances',
+        note: 'Unsettled member balances',
         icon: AlertCircle,
         tone: 'warning',
       },
@@ -362,7 +362,7 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Settlement Volume',
         value: stats.settlementVolume,
         currency: true,
-        note: 'All settlements',
+        note: 'Confirmed payments only',
         icon: Wallet,
         tone: 'accent',
       },
@@ -370,7 +370,7 @@ export const AdminDashboardPage: React.FC = () => {
         key: 'pending-settlements',
         label: 'Pending Settlements',
         value: stats.pendingSettlements,
-        note: 'Open balances',
+        note: 'Open settlement pairs',
         icon: Clock,
         tone: 'warning',
       },
@@ -378,7 +378,7 @@ export const AdminDashboardPage: React.FC = () => {
         key: 'completed-settlements',
         label: 'Completed Settlements',
         value: stats.completedSettlements,
-        note: 'Settled',
+        note: 'Completed settlement records',
         icon: CheckCircle,
         tone: 'success',
       },
@@ -398,6 +398,26 @@ export const AdminDashboardPage: React.FC = () => {
     () =>
       [
         {
+          key: 'suspended-accounts',
+          count: stats.suspendedUsers,
+          to: '/admin/users',
+          title: 'Suspended accounts',
+          description: 'Accounts with no active group membership',
+          icon: AlertCircle,
+          tone: 'danger' as Tone,
+          priority: 0,
+        },
+        {
+          key: 'pending-settlements',
+          count: stats.pendingSettlements,
+          to: '/admin/settlements',
+          title: 'Pending settlements',
+          description: 'Open settlement pairs to review',
+          icon: Clock,
+          tone: 'warning' as Tone,
+          priority: 1,
+        },
+        {
           key: 'pending-feedback',
           count: stats.pendingFeedback,
           to: '/admin/feedback',
@@ -405,26 +425,21 @@ export const AdminDashboardPage: React.FC = () => {
           description: 'Open or in-progress reports',
           icon: MessageSquare,
           tone: 'accent' as Tone,
+          priority: 2,
         },
         {
-          key: 'pending-settlements',
-          count: stats.pendingSettlements,
-          to: '/admin/settlements',
-          title: 'Pending settlements',
-          description: 'Unsettled balances to review',
-          icon: Clock,
-          tone: 'warning' as Tone,
+          key: 'pending-billing-cycles',
+          count: stats.pendingBillingCycles,
+          to: '/admin/subscriptions',
+          title: 'Pending billing cycles',
+          description: 'Subscription cycles waiting for renewal',
+          icon: CreditCard,
+          tone: 'accent' as Tone,
+          priority: 3,
         },
-        {
-          key: 'suspended-accounts',
-          count: stats.suspendedUsers,
-          to: '/admin/users',
-          title: 'Suspended accounts',
-          description: 'Inactive member accounts',
-          icon: AlertCircle,
-          tone: 'danger' as Tone,
-        },
-      ].filter((item) => item.count > 0),
+      ]
+        .filter((item) => item.count > 0)
+        .sort((a, b) => a.priority - b.priority),
     [stats],
   );
 
@@ -496,14 +511,6 @@ export const AdminDashboardPage: React.FC = () => {
         ? 'Unavailable'
         : 'Unknown';
 
-  if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <LoadingSkeleton variant="overview" />
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className="max-w-4xl mx-auto p-6">
@@ -550,7 +557,13 @@ export const AdminDashboardPage: React.FC = () => {
         )}
 
         {/* KPI grid: two columns on mobile, three on larger screens */}
-        <section aria-label="Key metrics">
+        <section aria-label="Key metrics" aria-busy={loading}>
+          <div className="mb-2">
+            <h2 className="text-title-md font-title text-on-surface">Lifetime Totals</h2>
+            <p className="text-body-xs text-on-surface-variant">
+              All-time platform records. Period values are in Platform Analytics below.
+            </p>
+          </div>
           <motion.div
             variants={gridVariants}
             initial={reducedMotion ? false : 'hidden'}
@@ -583,16 +596,25 @@ export const AdminDashboardPage: React.FC = () => {
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <p
-                          className={`font-display text-on-surface money tabular-nums leading-tight truncate ${
-                            metric.prominent ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
-                          }`}
-                          title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
-                        >
-                          <MetricValue value={metric.value} currency={metric.currency} />
-                        </p>
-                        {metric.note && (
-                          <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">{metric.note}</p>
+                        {loading ? (
+                          <span
+                            className="block h-7 w-24 max-w-full rounded bg-surface-container-high animate-pulse"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <>
+                            <p
+                              className={`font-display text-on-surface money tabular-nums leading-tight truncate ${
+                                metric.prominent ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
+                              }`}
+                              title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
+                            >
+                              <MetricValue value={metric.value} currency={metric.currency} />
+                            </p>
+                            {metric.note && (
+                              <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">{metric.note}</p>
+                            )}
+                          </>
                         )}
                       </div>
                     </CardContent>
@@ -613,8 +635,24 @@ export const AdminDashboardPage: React.FC = () => {
               </span>
             )}
           </CardHeader>
-          <CardContent className="p-gutter-md">
-            {attentionItems.length === 0 ? (
+          <CardContent className="p-gutter-md" aria-busy={loading}>
+            {loading ? (
+              <ul className="space-y-2" aria-label="Loading attention items">
+                {[0, 1, 2].map((row) => (
+                  <li
+                    key={row}
+                    className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11"
+                  >
+                    <span className="w-8 h-8 rounded-lg bg-surface-container-high animate-pulse" aria-hidden="true" />
+                    <span className="flex-1 min-w-0 space-y-1.5">
+                      <span className="block h-3.5 w-32 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
+                      <span className="block h-3 w-48 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
+                    </span>
+                    <span className="h-6 w-8 rounded-full bg-surface-container-high animate-pulse" aria-hidden="true" />
+                  </li>
+                ))}
+              </ul>
+            ) : attentionItems.length === 0 ? (
               <div className="flex items-center gap-2.5 text-body-sm text-on-surface-variant">
                 <CheckCircle className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
                 <span>No items need attention right now.</span>
@@ -657,7 +695,7 @@ export const AdminDashboardPage: React.FC = () => {
         </Card>
 
         {/* Platform Analytics */}
-        <AdminAnalytics points={analytics} />
+        <AdminAnalytics points={analytics} dailyPoints={analyticsDaily} loading={loading} />
 
         {/* Recent Activity + Quick Actions / System Status */}
         <div className="grid grid-cols-1 gap-gutter-lg lg:grid-cols-5 min-w-0">
@@ -674,8 +712,20 @@ export const AdminDashboardPage: React.FC = () => {
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </CardHeader>
-              <CardContent className="p-gutter-sm sm:p-gutter-md">
-                {recentActivity.length > 0 ? (
+              <CardContent className="p-gutter-sm sm:p-gutter-md" aria-busy={loading}>
+                {loading ? (
+                  <div className="space-y-2" aria-label="Loading recent activity">
+                    {[0, 1, 2, 3].map((row) => (
+                      <div key={row} className="flex items-center gap-3 px-2.5 py-2.5">
+                        <span className="w-9 h-9 rounded-lg bg-surface-container-high animate-pulse" aria-hidden="true" />
+                        <span className="flex-1 min-w-0 space-y-1.5">
+                          <span className="block h-3.5 w-36 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
+                          <span className="block h-3 w-48 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : recentActivity.length > 0 ? (
                   <motion.ul
                     variants={listVariants}
                     initial={reducedMotion ? false : 'hidden'}
@@ -867,21 +917,11 @@ export const AdminDashboardPage: React.FC = () => {
 
                 <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
                   <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-surface-variant">Mode</p>
+                    <p className="text-label-sm font-label text-on-surface-variant">Current Mode</p>
                     <p className="text-body-sm font-medium text-on-surface">
                       {role.charAt(0).toUpperCase() + role.slice(1)}
                     </p>
                   </div>
-                  {isSuperAdmin && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<LogOut className="h-4 w-4" />}
-                      onClick={handleViewAsMember}
-                    >
-                      View as Member
-                    </Button>
-                  )}
                 </div>
               </CardContent>
             </Card>
