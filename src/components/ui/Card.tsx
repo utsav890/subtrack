@@ -4,12 +4,14 @@ export interface CardProps {
   children: React.ReactNode;
   className?: string;
   variant?: 'default' | 'outlined' | 'elevated';
+  interactive?: boolean;
 }
 
 export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   variant = 'default',
+  interactive = true,
 }) => {
   const baseClasses = 'rounded-xl bg-surface-container-lowest transition-shadow duration-state-change';
   const variantClasses = {
@@ -19,7 +21,11 @@ export const Card: React.FC<CardProps> = ({
   };
 
   return (
-    <div className={`${baseClasses} ${variantClasses[variant]} ${className} hover:border-accent hover:shadow-lg hover:bg-surface-container-low`}>
+    <div
+      className={`${baseClasses} ${variantClasses[variant]} ${className} ${
+        interactive ? 'hover:border-accent hover:shadow-lg hover:bg-surface-container-low' : ''
+      }`}
+    >
       {children}
     </div>
   );

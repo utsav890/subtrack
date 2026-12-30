@@ -80,10 +80,10 @@ function matchesFilter(user: User, filter: FilterKey): boolean {
 function StatusPill({ status }: { status: 'active' | 'inactive' }) {
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label whitespace-nowrap ${
+      className={`inline-flex items-center px-2 py-0.5 rounded-full border text-label-sm font-label whitespace-nowrap ${
         status === 'active'
-          ? 'bg-success-container/20 text-success'
-          : 'bg-surface-container-high text-on-surface-variant'
+          ? 'border-success/30 bg-success-container text-on-success-container'
+          : 'border-outline-variant bg-surface-container-high text-on-surface-variant'
       }`}
     >
       {status === 'active' ? 'Active' : 'Suspended'}
@@ -307,8 +307,6 @@ export const AdminUsersPage: React.FC = () => {
     );
   }
 
-  const listKey = `${search.trim()}|${filter}|${sortBy}`;
-
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       {loadError && (
@@ -334,7 +332,7 @@ export const AdminUsersPage: React.FC = () => {
       />
 
       {/* Search, filters and sorting */}
-      <Card>
+      <Card interactive={false}>
         <CardContent className="p-3 sm:p-gutter-md space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1 min-w-0">
@@ -348,14 +346,14 @@ export const AdminUsersPage: React.FC = () => {
                 placeholder="Search by name or email..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-10 sm:h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full h-11 sm:h-10 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
             <select
               aria-label="Sort users"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="h-10 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="h-11 sm:h-10 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 sm:px-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
             >
               {SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -379,7 +377,7 @@ export const AdminUsersPage: React.FC = () => {
                   aria-pressed={active}
                   whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                   onClick={() => setFilter(item.key)}
-                  className={`inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-full text-[11px] sm:text-label-sm font-label border transition-colors ${
+                  className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-full text-label-md sm:text-label-sm font-label border transition-colors cursor-pointer ${
                     active
                       ? 'bg-accent text-on-accent border-transparent'
                       : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface hover:bg-surface-container-low'
@@ -406,7 +404,7 @@ export const AdminUsersPage: React.FC = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
                   transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease: 'easeOut' }}
-                  className="inline-flex items-center gap-1 min-h-9 px-2 rounded-full text-[11px] font-label text-on-surface-variant underline decoration-outline hover:text-on-surface"
+                  className="inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-2 rounded-full text-label-md sm:text-label-sm font-label text-on-surface-variant underline decoration-outline hover:text-on-surface cursor-pointer"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                   Clear filters
@@ -415,7 +413,7 @@ export const AdminUsersPage: React.FC = () => {
             </AnimatePresence>
           </div>
 
-          <p className="text-[11px] sm:text-body-xs text-on-surface-variant" aria-live="polite">
+          <p className="text-body-xs text-on-surface-variant" aria-live="polite">
             Showing {filteredUsers.length} of {users.length}{' '}
             {users.length === 1 ? 'user' : 'users'}
           </p>
@@ -423,10 +421,9 @@ export const AdminUsersPage: React.FC = () => {
       </Card>
 
       {filteredUsers.length > 0 ? (
-        <Card>
+        <Card interactive={false}>
           <CardContent className="p-0">
             <StaggerGroup
-              key={listKey}
               respectReducedMotion
               className="divide-y divide-outline-variant/60"
             >
@@ -437,42 +434,43 @@ export const AdminUsersPage: React.FC = () => {
                 return (
                   <motion.div
                     key={u.id}
+                    layout={reducedMotion ? false : 'position'}
                     variants={listItemVariants}
-                    transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
                   >
-                    <div className="px-3 sm:px-4 py-2.5 min-w-0 hover:bg-surface-container-low/60 transition-colors">
-                      <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="flex flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3 min-w-0 hover:bg-surface-container-low/60 transition-colors">
+                      <div className="flex items-start gap-3 min-w-0 flex-1 sm:items-center">
                         <Avatar name={u.name} src={u.avatar || u.avatarUrl} size="md" />
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p
-                              className="text-body-sm font-medium text-on-surface leading-snug break-words [overflow-wrap:anywhere] min-w-0"
+                              className="text-body-md font-medium text-on-surface leading-snug break-words [overflow-wrap:anywhere] min-w-0"
                               title={u.name}
                             >
                               {u.name}
                             </p>
                             {u.id === user?.id && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-accent/40 text-label-xs font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
                                 You
                               </span>
                             )}
                             {isSuperAdmin && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-warning-container/20 text-warning whitespace-nowrap">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-warning/30 text-label-xs font-label bg-warning-container text-on-warning-container whitespace-nowrap">
                                 <Shield className="h-3 w-3 mr-1" aria-hidden="true" />
                                 Super Admin
                               </span>
                             )}
                           </div>
                           <p
-                            className="text-[11px] sm:text-body-xs text-on-surface-variant leading-snug break-all [overflow-wrap:anywhere] mt-0.5"
+                            className="text-body-xs text-on-surface-variant leading-snug break-all [overflow-wrap:anywhere] mt-0.5"
                             title={u.email}
                           >
                             {u.email}
                           </p>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                             <StatusPill status={u.status} />
                             <span
-                              className="text-[11px] text-on-surface-variant"
+                              className="text-body-xs text-on-surface-variant"
                               title={formatShortDate(u.createdAt)}
                             >
                               Joined {formatRelativeDate(u.createdAt)}
@@ -481,7 +479,7 @@ export const AdminUsersPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-2 border-t border-outline-variant/50 flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:justify-end sm:shrink-0">
                         <Button
                           variant="tertiary"
                           size="sm"
@@ -493,7 +491,7 @@ export const AdminUsersPage: React.FC = () => {
                           View details
                         </Button>
                         {protectedAccount ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant">
+                          <span className="inline-flex items-center gap-1 text-body-xs text-on-surface-variant">
                             <Shield className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
                             Protected account
                           </span>
@@ -574,14 +572,14 @@ export const AdminUsersPage: React.FC = () => {
       )}
 
       {/* Super Admin Protection (collapsible) */}
-      <Card variant="outlined">
+      <Card variant="outlined" interactive={false}>
         <CardContent className="p-0">
           <button
             type="button"
             onClick={() => setProtectionOpen((open) => !open)}
             aria-expanded={protectionOpen}
             aria-controls="super-admin-protection"
-            className="w-full flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 text-left"
+            className="w-full min-h-11 sm:min-h-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 text-left cursor-pointer"
           >
             <span className="flex items-center gap-2 min-w-0">
               <Shield className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
@@ -645,12 +643,12 @@ export const AdminUsersPage: React.FC = () => {
                     {detailsUser.name}
                   </p>
                   {detailsUser.id === user?.id && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-accent-tint text-on-accent-tint">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-accent/40 text-label-xs font-label bg-accent-tint text-on-accent-tint">
                       You
                     </span>
                   )}
                   {detailsUser.role === 'super_admin' && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-label bg-warning-container/20 text-warning">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-warning/30 text-label-xs font-label bg-warning-container text-on-warning-container">
                       <Shield className="h-3 w-3 mr-1" aria-hidden="true" />
                       Super Admin
                     </span>
