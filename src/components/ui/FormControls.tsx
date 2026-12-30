@@ -59,7 +59,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const resolvedType = isPassword ? (showPassword ? 'text' : 'password') : type;
 
     const inputWrapperClass = cn(
-      'flex min-h-11 items-center rounded-lg border bg-surface-container-lowest transition-colors duration-150 sm:min-h-0 sm:h-9',
+      'flex h-11 items-center rounded-lg border bg-surface-container-lowest transition-colors duration-150 sm:h-9',
       error && 'border-danger focus-within:ring-2 focus-within:ring-danger/20',
       !error && 'border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15',
       disabled && 'bg-surface-container opacity-60 cursor-not-allowed'
@@ -276,6 +276,7 @@ export const Toggle: React.FC<ToggleProps> = ({
 
   const toggleClass = cn(
     'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-150 outline-none',
+    'before:absolute before:-inset-x-2 before:-inset-y-3 before:content-[""]',
     'focus-visible:ring-2 focus-visible:ring-primary/25',
     disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
     checked ? 'bg-accent' : 'bg-surface-container-high'

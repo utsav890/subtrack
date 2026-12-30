@@ -49,16 +49,16 @@ const typeConfig: Record<FeedbackType, { label: string; icon: React.ReactNode }>
 };
 
 const statusConfig: Record<FeedbackStatus, { label: string; color: string; bg: string }> = {
-  open: { label: 'Open', color: 'text-on-surface-variant', bg: 'bg-outline-variant' },
-  'in-progress': { label: 'In Progress', color: 'text-primary', bg: 'bg-primary' },
-  resolved: { label: 'Resolved', color: 'text-success', bg: 'bg-success' },
-  declined: { label: 'Declined', color: 'text-danger', bg: 'bg-danger' },
+  open: { label: 'Open', color: 'text-on-surface-variant', bg: 'bg-surface-container-high' },
+  'in-progress': { label: 'In Progress', color: 'text-on-accent-tint', bg: 'bg-accent-tint' },
+  resolved: { label: 'Resolved', color: 'text-on-success-container', bg: 'bg-success-container' },
+  declined: { label: 'Declined', color: 'text-on-danger-container', bg: 'bg-danger-container' },
 };
 
 const priorityConfig: Record<FeedbackPriority, { label: string; color: string; bg: string }> = {
-  low: { label: 'Low', color: 'text-on-surface-variant', bg: 'bg-outline-variant' },
-  medium: { label: 'Medium', color: 'text-warning', bg: 'bg-warning-container/20' },
-  high: { label: 'High', color: 'text-danger', bg: 'bg-danger-container/20' },
+  low: { label: 'Low', color: 'text-on-surface-variant', bg: 'bg-surface-container-high' },
+  medium: { label: 'Medium', color: 'text-on-warning-container', bg: 'bg-warning-container' },
+  high: { label: 'High', color: 'text-on-danger-container', bg: 'bg-danger-container' },
 };
 
 export const AdminFeedbackPage: React.FC = () => {
@@ -322,8 +322,17 @@ export const AdminFeedbackPage: React.FC = () => {
                     return (
                       <div
                         key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedFeedback?.id === item.id}
                         onClick={() => handleSelectFeedback(item)}
-                        className={`p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors cursor-pointer ${
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSelectFeedback(item);
+                          }
+                        }}
+                        className={`p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${
                           selectedFeedback?.id === item.id ? 'bg-accent-tint/20 border-accent/30' : ''
                         }`}
                       >
@@ -331,10 +340,10 @@ export const AdminFeedbackPage: React.FC = () => {
                           <div className="flex min-w-0 flex-1 items-start gap-gutter-sm">
                             <div className="flex-shrink-0">{tcfg.icon}</div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-body-sm font-medium text-on-surface truncate">
+                              <p className="text-body-sm font-medium text-on-surface break-words">
                                 {item.title}
                               </p>
-                              <p className="text-body-xs text-on-surface-variant truncate">
+                              <p className="text-body-xs text-on-surface-variant line-clamp-2 break-words">
                                 {item.description}
                               </p>
                               <p className="text-body-xs text-on-surface-variant mt-0.5 truncate">
@@ -344,12 +353,12 @@ export const AdminFeedbackPage: React.FC = () => {
                           </div>
                           <div className="flex flex-wrap items-center gap-gutter-xs shrink-0">
                             <span
-                              className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label whitespace-nowrap ${cfg.bg} ${cfg.color}`}
                             >
                               {cfg.label}
                             </span>
                             <span
-                              className={`inline-flex items-center px-gutter-xs py-0.5 rounded-full text-label-xs font-label ${pcfg.bg} ${pcfg.color}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label whitespace-nowrap ${pcfg.bg} ${pcfg.color}`}
                             >
                               {pcfg.label}
                             </span>

@@ -736,6 +736,11 @@ export const mockApiClient = {
     });
   },
 
+  async adminListAllSettlementsWithNetted() {
+    const settlements = await this.adminListAllSettlements();
+    return { settlements, nettedSettlements: [] as any[] };
+  },
+
   async adminDeleteSettlement(settlementId: string) {
     const u = requireUser();
     if (u.role !== 'super_admin') throw new Error('Forbidden');

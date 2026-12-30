@@ -70,9 +70,9 @@ type Tone = 'accent' | 'neutral' | 'warning' | 'success' | 'danger';
 const TONE_STYLES: Record<Tone, { box: string; badge: string }> = {
   accent: { box: 'bg-accent-tint text-on-accent-tint', badge: 'bg-accent-tint text-on-accent-tint' },
   neutral: { box: 'bg-surface-container-high text-on-surface-variant', badge: 'bg-surface-container-high text-on-surface-variant' },
-  warning: { box: 'bg-warning-container/50 text-warning', badge: 'bg-warning-container/60 text-warning' },
-  success: { box: 'bg-success-container/60 text-success', badge: 'bg-success-container/70 text-success' },
-  danger: { box: 'bg-danger-container/60 text-danger', badge: 'bg-danger-container/70 text-danger' },
+  warning: { box: 'bg-warning-container text-on-warning-container', badge: 'bg-warning-container text-on-warning-container' },
+  success: { box: 'bg-success-container text-on-success-container', badge: 'bg-success-container text-on-success-container' },
+  danger: { box: 'bg-danger-container text-on-danger-container', badge: 'bg-danger-container text-on-danger-container' },
 };
 
 const gridVariants = {
@@ -489,17 +489,17 @@ export const AdminDashboardPage: React.FC = () => {
     },
     operational: {
       label: 'Operational',
-      className: 'bg-success-container text-success',
+      className: 'bg-success-container text-on-success-container',
       dot: 'bg-success',
     },
     degraded: {
       label: 'Degraded',
-      className: 'bg-warning-container text-warning',
+      className: 'bg-warning-container text-on-warning-container',
       dot: 'bg-warning',
     },
     unavailable: {
       label: 'Unavailable',
-      className: 'bg-danger-container text-danger',
+      className: 'bg-danger-container text-on-danger-container',
       dot: 'bg-danger',
     },
   }[health.status];
@@ -612,7 +612,7 @@ export const AdminDashboardPage: React.FC = () => {
                               <MetricValue value={metric.value} currency={metric.currency} />
                             </p>
                             {metric.note && (
-                              <p className="text-[11px] text-on-surface-variant mt-0.5 truncate">{metric.note}</p>
+                              <p className="text-body-xs text-on-surface-variant mt-0.5 leading-snug">{metric.note}</p>
                             )}
                           </>
                         )}
@@ -700,13 +700,13 @@ export const AdminDashboardPage: React.FC = () => {
         {/* Recent Activity + Quick Actions / System Status */}
         <div className="grid grid-cols-1 gap-gutter-lg lg:grid-cols-5 min-w-0">
           <div className="lg:col-span-3 min-w-0">
-            <Card className="h-full">
+            <Card>
               <CardHeader className="flex items-center justify-between gap-gutter-sm">
                 <h2 className="text-title-md font-title text-on-surface">Recent Activity</h2>
                 <Link
                   to="/admin/expenses"
                   aria-label="View all transactions"
-                  className="inline-flex items-center gap-1 min-h-8 px-2 rounded-lg text-label-sm font-label text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors"
+                  className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 px-2 rounded-lg text-label-sm font-label text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors"
                 >
                   View All
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -789,7 +789,7 @@ export const AdminDashboardPage: React.FC = () => {
                                 <span className="block text-body-sm font-medium text-on-surface truncate">
                                   {mainTitle}
                                 </span>
-                                <span className="block text-body-xs text-on-surface-variant truncate">
+                                <span className="block text-body-xs text-on-surface-variant leading-snug break-words">
                                   {subParts.join(' • ')}
                                 </span>
                               </span>
@@ -807,7 +807,7 @@ export const AdminDashboardPage: React.FC = () => {
                                 {formatCurrency(item.amount)}
                               </span>
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label ${TONE_STYLES[statusTone].badge}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label ${TONE_STYLES[statusTone].badge}`}
                               >
                                 {statusLabel}
                               </span>
@@ -894,7 +894,7 @@ export const AdminDashboardPage: React.FC = () => {
                         initial={reducedMotion ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.2 }}
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-label ${healthBadge.className}`}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-label-sm font-label ${healthBadge.className}`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot}`} />
                         {healthBadge.label}

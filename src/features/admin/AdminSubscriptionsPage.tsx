@@ -210,9 +210,9 @@ export const AdminSubscriptionsPage: React.FC = () => {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Total Subscriptions</p>
             <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
               {subscriptions.length}
@@ -220,7 +220,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Active</p>
             <p className="text-2xl font-display text-success money tabular-nums mt-1">
               {activeCount}
@@ -228,7 +228,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Inactive</p>
             <p className="text-2xl font-display text-warning money tabular-nums mt-1">
               {expiredCount}
@@ -236,9 +236,9 @@ export const AdminSubscriptionsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Monthly Volume</p>
-            <p className="text-2xl font-display text-accent money tabular-nums mt-1">
+            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
               {formatCurrency(
                 subscriptions
                   .filter((s) => s.isActive)
@@ -273,7 +273,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
                                 return (
                   <div
                     key={sub.id}
-                    className="flex items-center justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
+                    className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
                       <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
@@ -297,22 +297,22 @@ export const AdminSubscriptionsPage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-gutter-md shrink-0">
-                      <div className="flex items-center gap-gutter-xs">
+                    <div className="flex flex-wrap items-center gap-gutter-md sm:shrink-0">
+                      <div className="flex flex-wrap items-center gap-gutter-xs">
                         <span
-                          className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label ${
+                          className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label whitespace-nowrap ${
                             sub.isActive
-                              ? 'bg-success-container/20 text-success'
+                              ? 'bg-success-container text-on-success-container'
                               : 'bg-surface-container-high text-on-surface-variant'
                           }`}
                         >
                           {sub.isActive ? 'Active' : 'Inactive'}
                         </span>
                         <span
-                          className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-xs font-label ${
+                          className={`inline-flex items-center px-gutter-sm py-1 rounded-full text-label-sm font-label whitespace-nowrap ${
                             isOverdue
-                              ? 'bg-warning-container/20 text-warning'
-                              : 'bg-outline-variant text-on-surface-variant'
+                              ? 'bg-warning-container text-on-warning-container'
+                              : 'bg-surface-container-high text-on-surface-variant'
                           }`}
                         >
                           {sub.billingCycle.charAt(0).toUpperCase() + sub.billingCycle.slice(1)}

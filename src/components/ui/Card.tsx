@@ -11,7 +11,7 @@ export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   variant = 'default',
-  interactive = true,
+  interactive = false,
 }) => {
   const baseClasses = 'rounded-xl bg-surface-container-lowest transition-shadow duration-state-change';
   const variantClasses = {

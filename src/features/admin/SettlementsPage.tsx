@@ -45,9 +45,9 @@ interface AdminSettlement {
 }
 
 const statusConfig: Record<SettlementStatus, { label: string; color: string; bg: string }> = {
-  pending: { label: 'Pending', color: 'text-warning', bg: 'bg-warning-container/20' },
-  partial: { label: 'Partially Paid', color: 'text-warning', bg: 'bg-warning-container/20' },
-  completed: { label: 'Completed', color: 'text-success', bg: 'bg-success-container/20' },
+  pending: { label: 'Pending', color: 'text-on-warning-container', bg: 'bg-warning-container' },
+  partial: { label: 'Partially Paid', color: 'text-on-warning-container', bg: 'bg-warning-container' },
+  completed: { label: 'Completed', color: 'text-on-success-container', bg: 'bg-success-container' },
 };
 
 export const AdminSettlementsPage: React.FC = () => {
@@ -262,9 +262,9 @@ export const AdminSettlementsPage: React.FC = () => {
       </Card>
 
       {/* Stats summary */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Settlement Volume</p>
             <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
               {formatCurrency(totalAmount)}
@@ -272,7 +272,7 @@ export const AdminSettlementsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Total Settlements</p>
             <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
               {filteredSettlements.length}
@@ -280,7 +280,7 @@ export const AdminSettlementsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Pending</p>
             <p className="text-2xl font-display text-warning money tabular-nums mt-1">
               {pendingCount}
@@ -288,7 +288,7 @@ export const AdminSettlementsPage: React.FC = () => {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-gutter-lg text-center">
+          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
             <p className="text-label-sm font-label text-on-surface-variant">Completed</p>
             <p className="text-2xl font-display text-success money tabular-nums mt-1">
               {completedCount}
@@ -301,7 +301,7 @@ export const AdminSettlementsPage: React.FC = () => {
       {nettedSettlements.length > 0 && (
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-md gap-y-1">
               <span className="text-title-md font-title text-on-surface">
                 Netted Open Balances ({nettedSettlements.filter((n) => groupFilter === 'all' || n.groupId === groupFilter).length})
               </span>
@@ -425,7 +425,7 @@ export const AdminSettlementsPage: React.FC = () => {
                         </td>
                         <td className="p-gutter-sm">
                           <span
-                            className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full text-label-xs font-label ${cfg.bg} ${cfg.color}`}
+                            className={`inline-flex items-center px-gutter-sm py-0.5 rounded-full text-label-sm font-label whitespace-nowrap ${cfg.bg} ${cfg.color}`}
                           >
                             {cfg.label}
                           </span>

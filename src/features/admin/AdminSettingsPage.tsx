@@ -419,8 +419,8 @@ export const AdminSettingsPage: React.FC = () => {
                 : 'App is operational for all users.'
             }
           />
-          <div className="p-gutter-md bg-warning-container/10 rounded-lg border border-warning/30 mt-gutter-md">
-            <p className="text-label-sm font-label text-warning">⚠️ Warning</p>
+          <div className="p-gutter-md bg-warning-container rounded-lg border border-warning/30 mt-gutter-md">
+            <p className="text-label-sm font-label text-on-warning-container">⚠️ Warning</p>
             <p className="text-body-sm text-on-surface-variant mt-1">
               Enabling maintenance mode will prevent all members from accessing the application.
               Only the Super Admin will be able to log in.
@@ -450,18 +450,18 @@ export const AdminSettingsPage: React.FC = () => {
             <p className="text-body-sm text-on-surface-variant mb-gutter-lg">
               This will prevent all members from accessing the app. Only Super Admin can log in.
             </p>
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:items-center">
               <Button
                 variant="secondary"
                 onClick={() => setShowMaintenanceConfirm(false)}
-                className="w-auto"
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
               <Button
                 variant="destructive"
                 onClick={confirmMaintenance}
-                className="w-auto"
+                className="w-full sm:w-auto"
               >
                 Enable Maintenance Mode
               </Button>

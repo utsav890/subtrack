@@ -387,7 +387,7 @@ export const AdminAnalytics: React.FC<{
                     }}
                     whileTap={reduced ? undefined : { scale: 0.97 }}
                     className={[
-                      'min-h-8 px-2.5 rounded-md text-label-sm font-label transition-colors',
+                      'min-h-11 sm:min-h-8 px-2.5 rounded-md text-label-sm font-label transition-colors',
                       active
                         ? 'bg-accent text-on-accent font-semibold'
                         : 'text-on-surface-variant hover:text-on-surface',

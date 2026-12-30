@@ -404,8 +404,6 @@ export const AdminExpensesPage: React.FC = () => {
     );
   }
 
-  const listKey = `${search}|${selectedGroupId ?? 'all'}|${selectedCategory}|${sortBy}`;
-
   return (
     <div className="max-w-4xl mx-auto space-y-gutter-lg">
       {loadError && (
@@ -469,12 +467,12 @@ export const AdminExpensesPage: React.FC = () => {
               className="min-w-0"
             >
               <Card className="h-full">
-                <CardContent className="px-2.5 py-2.5 sm:px-gutter-md sm:py-3 min-w-0">
-                  <p className="text-[11px] sm:text-label-sm font-label text-on-surface-variant truncate">
+                <CardContent className="px-2 py-2.5 sm:px-gutter-md sm:py-3 min-w-0">
+                  <p className="text-[11px] sm:text-label-sm font-label text-on-surface-variant leading-snug">
                     {item.label}
                   </p>
                   <p
-                    className="text-body-md sm:text-body-lg font-title text-on-surface money tabular-nums leading-tight truncate"
+                    className="text-[12px] sm:text-body-lg font-title text-on-surface money tabular-nums leading-tight whitespace-nowrap"
                     title={item.value}
                   >
                     {item.value}
@@ -501,7 +499,7 @@ export const AdminExpensesPage: React.FC = () => {
                 placeholder="Search expenses, payer, group..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-10 sm:h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full h-11 sm:h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
             <div className="grid grid-cols-1 sm:flex sm:items-center gap-2">
@@ -509,7 +507,7 @@ export const AdminExpensesPage: React.FC = () => {
                 aria-label="Filter by group"
                 value={selectedGroupId || 'all'}
                 onChange={(e) => setSelectedGroupId(e.target.value === 'all' ? null : e.target.value)}
-                className="h-10 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-11 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="all">All Groups</option>
                 {groups.map((g) => (
@@ -522,7 +520,7 @@ export const AdminExpensesPage: React.FC = () => {
                 aria-label="Filter by category"
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="h-10 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-11 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -534,7 +532,7 @@ export const AdminExpensesPage: React.FC = () => {
                 aria-label="Sort expenses"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="h-10 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="h-11 sm:h-9 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-2.5 sm:px-gutter-md text-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 {SORT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -618,7 +616,6 @@ export const AdminExpensesPage: React.FC = () => {
           <Card>
             <CardContent className="p-0">
               <StaggerGroup
-                key={listKey}
                 respectReducedMotion
                 className="divide-y divide-outline-variant/60"
               >
@@ -629,6 +626,7 @@ export const AdminExpensesPage: React.FC = () => {
                   return (
                     <motion.div
                       key={expense.id}
+                      layout={reducedMotion ? false : 'position'}
                       variants={listItemVariants}
                       transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
                     >
@@ -676,7 +674,7 @@ export const AdminExpensesPage: React.FC = () => {
                           >
                             <button
                               type="button"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                              className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
                               aria-label={`Actions for ${expense.title}`}
                               aria-haspopup="menu"
                               aria-expanded={isMenuOpen}
