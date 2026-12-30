@@ -1,74 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  Bell,
-  ReceiptText,
-  HandCoins,
-  Info,
-  AlarmClock,
-  CheckCheck,
-  Trash2,
-  RefreshCw,
-} from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, Bell, CheckCheck, RefreshCw, Trash2, X } from 'lucide-react';
 import { useNotifications } from '../../context/NotificationContext';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../ui/Button';
-import { formatRelativeDate } from '../../utils/format';
+import {
+  formatNotificationTime,
+  getNotificationMeta,
+  notificationStatusClasses,
+  notificationToneClasses,
+  safeActionUrl,
+} from '../../utils/notificationMeta';
 import type { MemberNotification } from '../../types/domain';
 
-export function notificationIcon(notification: MemberNotification) {
-  if (notification.type === 'settlement') return <HandCoins className="h-4 w-4" aria-hidden="true" />;
-  if (notification.type === 'expense') return <ReceiptText className="h-4 w-4" aria-hidden="true" />;
-  if (notification.type === 'reminder') return <AlarmClock className="h-4 w-4" aria-hidden="true" />;
-  return <Info className="h-4 w-4" aria-hidden="true" />;
-}
-
-export function safeActionUrl(notification: MemberNotification): string | null {
-  if (notification.actionUrl && /^\/member(\/|$)/.test(notification.actionUrl)) {
-    return notification.actionUrl;
-  }
-  return null;
-}
-
-export function formatNotificationTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const diffMs = Date.now() - date.getTime();
-  if (diffMs >= 0 && diffMs < 60_000) return 'Just now';
-  if (diffMs >= 0 && diffMs < 24 * 60 * 60 * 1000) {
-    const hours = Math.floor(diffMs / 3_600_000);
-    if (hours >= 1 && hours < 24) return `${hours}h ago`;
-    const minutes = Math.max(1, Math.floor(diffMs / 60_000));
-    return `${minutes}m ago`;
-  }
-  return formatRelativeDate(iso);
-}
+const RECENT_LIMIT = 5;
 
 export const NotificationBell: React.FC = () => {
   const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss } = useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  // Store the path where the panel opened so any navigation closes it without an effect.
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === location.pathname;
+  const setOpen = (next: boolean) => setOpenPath(next ? location.pathname : null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpenPath(null);
+        triggerRef.current?.focus();
+      }
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
 
   const handleOpen = () => {
     const next = !open;
@@ -87,10 +72,10 @@ export const NotificationBell: React.FC = () => {
     if (destination) navigate(destination);
   };
 
-  const handleDismiss = async (event: React.MouseEvent, notificationId: string) => {
+  const handleDismiss = async (event: React.MouseEvent, notification: MemberNotification) => {
     event.stopPropagation();
     try {
-      await dismiss(notificationId);
+      await dismiss(notification.id);
     } catch (err) {
       showToast({
         variant: 'error',
@@ -112,9 +97,19 @@ export const NotificationBell: React.FC = () => {
     }
   };
 
+  const recent = notifications.slice(0, RECENT_LIMIT);
+  const panelMotion = prefersReducedMotion
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, y: -8, scale: 0.97 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        exit: { opacity: 0, y: -6, scale: 0.98 },
+      };
+
   return (
     <div className="relative" ref={wrapperRef}>
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="icon"
         className="min-h-11 min-w-11 relative"
@@ -122,119 +117,236 @@ export const NotificationBell: React.FC = () => {
         aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls="notification-panel"
         title="Notifications"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
-        {unreadCount > 0 && (
-          <motion.span
-            key={unreadCount}
-            initial={{ scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 24 }}
-            className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[10px] font-semibold flex items-center justify-center tabular-nums"
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </motion.span>
-        )}
+        <AnimatePresence initial={false}>
+          {unreadCount > 0 && (
+            <motion.span
+              key="bell-badge"
+              initial={prefersReducedMotion ? false : { scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 26 }}
+              className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold leading-none flex items-center justify-center tabular-nums ring-2 ring-surface-container-lowest"
+              aria-hidden="true"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </Button>
 
       <AnimatePresence>
-      {open && (
-        <motion.div
-          key="notifications-popover"
-          role="dialog"
-          aria-label="Notifications"
-          initial={{ opacity: 0, y: -6, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -6, scale: 0.98 }}
-          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[380px] sm:origin-top-right max-h-[70vh] overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-popover z-50 flex flex-col"
-        >
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-outline-variant">
-            <div className="flex items-center gap-2">
-              <span className="text-title-sm font-title text-on-surface">Notifications</span>
-              {unreadCount > 0 && (
-                <span className="text-body-xs text-on-surface-variant">{unreadCount} unread</span>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              {unreadCount > 0 && (
-                <Button variant="ghost" size="sm" onClick={handleMarkAll} leftIcon={<CheckCheck className="h-4 w-4" />}>
-                  Mark all read
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto">
-            {loading && notifications.length === 0 && (
-              <div className="p-4 space-y-3">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-14 rounded-lg bg-surface-container animate-pulse" />
-                ))}
-              </div>
-            )}
-            {error && notifications.length === 0 && (
-              <div className="p-6 text-center space-y-3">
-                <p className="text-body-sm text-on-surface-variant">{error}</p>
-                <Button variant="secondary" size="sm" onClick={() => refresh()} leftIcon={<RefreshCw className="h-4 w-4" />}>
-                  Retry
-                </Button>
-              </div>
-            )}
-            {!loading && !error && notifications.length === 0 && (
-              <div className="p-6 text-center space-y-1">
-                <Bell className="h-6 w-6 mx-auto text-on-surface-variant" aria-hidden="true" />
-                <p className="text-body-sm font-medium text-on-surface">You're all caught up</p>
-                <p className="text-body-xs text-on-surface-variant">New notifications will appear here.</p>
-              </div>
-            )}
-            {notifications.slice(0, 6).map((notification) => (
-              <div
-                key={notification.id}
-                className={`group flex items-start gap-2 border-b border-outline-variant/60 last:border-b-0 ${notification.read ? 'bg-surface-container-lowest' : 'bg-accent-tint/40'}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleNotificationClick(notification)}
-                  className="flex flex-1 min-w-0 items-start gap-3 px-4 py-3 text-left hover:bg-surface-container transition-colors"
-                >
-                  <span className={`mt-0.5 shrink-0 h-8 w-8 rounded-full flex items-center justify-center ${notification.read ? 'bg-surface-container text-on-surface-variant' : 'bg-accent-tint text-on-accent-tint'}`}>
-                    {notificationIcon(notification)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className={`text-body-sm truncate ${notification.read ? 'font-medium text-on-surface' : 'font-semibold text-on-surface'}`}>
-                        {notification.title}
-                      </span>
-                      {!notification.read && <span className="mt-1.5 h-2 w-2 rounded-full bg-accent shrink-0" aria-label="Unread" />}
-                    </span>
-                    <span className="block text-body-xs text-on-surface-variant line-clamp-2 mt-0.5">{notification.body}</span>
-                    <span className="block text-[11px] text-on-surface-variant mt-1">{formatNotificationTime(notification.createdAt)}</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(event) => handleDismiss(event, notification.id)}
-                  aria-label={`Dismiss ${notification.title}`}
-                  title="Dismiss"
-                  className="mt-2 mr-1 shrink-0 min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <Link
-            to="/member/notifications"
-            onClick={() => setOpen(false)}
-            className="block px-4 py-3 text-center text-body-sm font-medium text-accent border-t border-outline-variant hover:bg-surface-container transition-colors"
+        {open && (
+          <motion.div
+            key="notifications-popover"
+            id="notification-panel"
+            role="dialog"
+            aria-label="Recent notifications"
+            {...panelMotion}
+            transition={prefersReducedMotion ? { duration: 0.12 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[360px] z-50 flex max-h-[min(72dvh,520px)] flex-col overflow-hidden overflow-x-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-popover origin-top-right"
           >
-            View all notifications
-          </Link>
-        </motion.div>
-      )}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-outline-variant px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="text-title-md font-title text-on-surface">Notifications</h2>
+                {unreadCount > 0 && (
+                  <span className="rounded-full bg-accent-tint px-2 py-0.5 text-[11px] font-semibold leading-none text-on-accent-tint tabular-nums">
+                    {unreadCount} unread
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAll}
+                    aria-label="Mark all notifications as read"
+                    title="Mark all as read"
+                    className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                  >
+                    <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close notifications"
+                  title="Close"
+                  className="inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+              <AnimatePresence mode="wait" initial={false}>
+                {loading && notifications.length === 0 ? (
+                  <motion.div
+                    key="loading"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
+                    className="space-y-2.5 p-3"
+                    aria-label="Loading notifications"
+                  >
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="flex items-start gap-2.5">
+                        <div className="h-8 w-8 shrink-0 rounded-full bg-surface-container" />
+                        <div className="flex-1 space-y-1.5 pt-0.5">
+                          <div className="h-3 w-2/3 rounded bg-surface-container" />
+                          <div className="h-3 w-full rounded bg-surface-container/70" />
+                        </div>
+                      </div>
+                    ))}
+                  </motion.div>
+                ) : error && notifications.length === 0 ? (
+                  <motion.div
+                    key="error"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
+                    className="space-y-3 p-6 text-center"
+                  >
+                    <p className="text-body-sm text-on-surface-variant">{error}</p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => refresh()}
+                      leftIcon={<RefreshCw className="h-4 w-4" />}
+                    >
+                      Retry
+                    </Button>
+                  </motion.div>
+                ) : notifications.length === 0 ? (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+                    className="space-y-1 px-6 py-7 text-center"
+                  >
+                    <span className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant">
+                      <Bell className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <p className="text-body-sm font-medium text-on-surface">You're all caught up</p>
+                    <p className="text-body-xs text-on-surface-variant">New notifications will appear here.</p>
+                  </motion.div>
+                ) : (
+                  <motion.ul
+                    key="list"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.12 }}
+                    className="divide-y divide-outline-variant/60"
+                  >
+                    <AnimatePresence initial={false}>
+                      {recent.map((notification, index) => {
+                        const meta = getNotificationMeta(notification);
+                        const Icon = meta.Icon;
+                        return (
+                          <motion.li
+                            key={notification.id}
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                            transition={
+                              prefersReducedMotion
+                                ? { duration: 0 }
+                                : { duration: 0.14, ease: 'easeOut', delay: Math.min(index * 0.025, 0.1) }
+                            }
+                            className={`overflow-hidden ${notification.read ? 'bg-surface-container-lowest' : 'bg-accent-tint/35'}`}
+                          >
+                            <div className="flex items-start">
+                              <button
+                                type="button"
+                                onClick={() => handleNotificationClick(notification)}
+                                className="flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-surface-container/60"
+                              >
+                                <span
+                                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
+                                >
+                                  <Icon className="h-4 w-4" aria-hidden="true" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-start justify-between gap-2">
+                                    <span
+                                      className={`min-w-0 break-words text-body-sm leading-snug ${
+                                        notification.read
+                                          ? 'font-medium text-on-surface'
+                                          : 'font-semibold text-on-surface'
+                                      }`}
+                                    >
+                                      {notification.title}
+                                    </span>
+                                    <AnimatePresence initial={false}>
+                                      {!notification.read && (
+                                        <motion.span
+                                          key="unread"
+                                          initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
+                                          animate={{ scale: 1, opacity: 1 }}
+                                          exit={prefersReducedMotion ? { opacity: 0 } : { scale: 0, opacity: 0 }}
+                                          transition={{ duration: 0.14 }}
+                                          className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </AnimatePresence>
+                                  </span>
+                                  <span className="mt-0.5 block break-words text-body-xs text-on-surface-variant line-clamp-2">
+                                    {notification.body}
+                                  </span>
+                                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    {meta.status && (
+                                      <span
+                                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
+                                      >
+                                        {meta.status}
+                                      </span>
+                                    )}
+                                    <span className="text-[11px] text-on-surface-variant">
+                                      {formatNotificationTime(notification.createdAt)}
+                                    </span>
+                                    {!notification.read && <span className="visually-hidden">Unread</span>}
+                                  </span>
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) => handleDismiss(event, notification)}
+                                aria-label={`Dismiss ${notification.title}`}
+                                title="Dismiss"
+                                className="mr-1 mt-1.5 inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-danger"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </motion.li>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </motion.ul>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <Link
+              to="/member/notifications"
+              onClick={() => setOpen(false)}
+              className="flex shrink-0 items-center justify-center gap-1.5 border-t border-outline-variant px-3 py-2.5 text-body-sm font-medium text-primary transition-colors hover:bg-surface-container"
+            >
+              View all notifications
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
   );

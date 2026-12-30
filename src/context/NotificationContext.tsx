@@ -12,6 +12,7 @@ interface NotificationContextValue {
   markRead: (notificationId: string) => Promise<void>;
   markAllRead: () => Promise<void>;
   dismiss: (notificationId: string) => Promise<void>;
+  clearRead: () => Promise<number>;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
@@ -113,9 +114,25 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [notifications, refresh]);
 
+  const clearRead = useCallback(async () => {
+    const readIds = notifications.filter((item) => item.read).map((item) => item.id);
+    if (readIds.length === 0) return 0;
+    try {
+      for (const id of readIds) {
+        await apiClient.deleteNotification(id);
+      }
+      setNotifications((prev) => prev.filter((item) => !item.read));
+      return readIds.length;
+    } catch (err) {
+      // Some deletes may have succeeded. Reload the authoritative list.
+      await refresh({ silent: true });
+      throw err;
+    }
+  }, [notifications, refresh]);
+
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss }}
+      value={{ notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss, clearRead }}
     >
       {children}
     </NotificationContext.Provider>

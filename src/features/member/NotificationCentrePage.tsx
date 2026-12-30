@@ -1,19 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, RefreshCw, Trash2, Check } from 'lucide-react';
+import { ArrowRight, Bell, Check, CheckCheck, RefreshCw, Trash2 } from 'lucide-react';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
+import { Modal } from '../../components/ui/Modal';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { useNotifications } from '../../context/NotificationContext';
 import { useToast } from '../../context/ToastContext';
 import {
   formatNotificationTime,
-  notificationIcon,
+  getNotificationMeta,
+  notificationStatusClasses,
+  notificationToneClasses,
   safeActionUrl,
-} from '../../components/layout/NotificationBell';
+} from '../../utils/notificationMeta';
 import type { MemberNotification, NotificationType } from '../../types/domain';
 
 const FILTERS: Array<{ value: 'all' | NotificationType; label: string }> = [
@@ -24,25 +28,43 @@ const FILTERS: Array<{ value: 'all' | NotificationType; label: string }> = [
   { value: 'reminder', label: 'Reminders' },
 ];
 
-function groupLabel(iso: string): string {
+const GROUP_ORDER = ['Today', 'This Week', 'Earlier'] as const;
+
+function groupLabel(iso: string): (typeof GROUP_ORDER)[number] {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Earlier';
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const time = date.getTime();
   if (time >= startOfToday) return 'Today';
-  if (time >= startOfToday - 24 * 60 * 60 * 1000) return 'Yesterday';
-  if (time >= startOfToday - 7 * 24 * 60 * 60 * 1000) return 'This week';
+  if (time >= startOfToday - 7 * 24 * 60 * 60 * 1000) return 'This Week';
   return 'Earlier';
 }
 
 export const NotificationCentrePage: React.FC = () => {
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss } = useNotifications();
+  const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss, clearRead } =
+    useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | NotificationType>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  const readCount = useMemo(() => notifications.filter((item) => item.read).length, [notifications]);
+
+  const counts = useMemo(() => {
+    const map: Record<'all' | NotificationType, number> = {
+      all: notifications.length,
+      expense: 0,
+      settlement: 0,
+      info: 0,
+      reminder: 0,
+    };
+    for (const notification of notifications) map[notification.type] += 1;
+    return map;
+  }, [notifications]);
 
   const filtered = useMemo(() => {
     const list = filter === 'all' ? notifications : notifications.filter((item) => item.type === filter);
@@ -50,14 +72,13 @@ export const NotificationCentrePage: React.FC = () => {
   }, [notifications, filter]);
 
   const grouped = useMemo(() => {
-    const order = ['Today', 'Yesterday', 'This week', 'Earlier'];
     const map = new Map<string, MemberNotification[]>();
     for (const notification of filtered) {
       const label = groupLabel(notification.createdAt);
       if (!map.has(label)) map.set(label, []);
       map.get(label)!.push(notification);
     }
-    return order.filter((label) => map.has(label)).map((label) => ({ label, items: map.get(label)! }));
+    return GROUP_ORDER.filter((label) => map.has(label)).map((label) => ({ label, items: map.get(label)! }));
   }, [filtered]);
 
   const handleOpen = async (notification: MemberNotification) => {
@@ -86,177 +107,395 @@ export const NotificationCentrePage: React.FC = () => {
     }
   };
 
-  const handleDismiss = async (notificationId: string) => {
+  const handleMarkRead = async (notification: MemberNotification) => {
     try {
-      await dismiss(notificationId);
+      await markRead(notification.id);
     } catch (err) {
       showToast({
         variant: 'error',
-        title: 'Could not dismiss notification',
+        title: 'Could not mark as read',
         description: err instanceof Error ? err.message : 'Please try again.',
       });
     }
   };
 
+  const handleDismiss = async (notification: MemberNotification) => {
+    try {
+      await dismiss(notification.id);
+      showToast({ variant: 'success', title: 'Notification deleted' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not delete notification',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
+  };
+
+  const handleClearRead = async () => {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      const removed = await clearRead();
+      setConfirmClearOpen(false);
+      showToast({
+        variant: 'success',
+        title: removed === 1 ? '1 read notification cleared' : `${removed} read notifications cleared`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Could not clear read notifications',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg">
+    <div className="max-w-4xl mx-auto space-y-gutter-lg min-w-0">
       <PageHeading
         title="Notifications"
-        subtitle={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'All caught up'}
+        subtitle={
+          unreadCount > 0
+            ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+            : notifications.length > 0
+              ? 'All caught up'
+              : 'Group activity, expenses, payments and reminders appear here.'
+        }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => refresh()}
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              loading={loading}
+              leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
             >
               Refresh
             </Button>
             {unreadCount > 0 && (
-              <Button variant="secondary" size="sm" onClick={handleMarkAll} leftIcon={<CheckCheck className="h-4 w-4" />}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleMarkAll}
+                leftIcon={<CheckCheck className="h-4 w-4" aria-hidden="true" />}
+              >
                 Mark all read
+              </Button>
+            )}
+            {readCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setConfirmClearOpen(true)}
+                leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+              >
+                Clear read
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter notifications by type">
-        {FILTERS.map((item) => {
-          const count = item.value === 'all'
-            ? notifications.length
-            : notifications.filter((notification) => notification.type === item.value).length;
-          return (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={filter === item.value}
-              onClick={() => setFilter(item.value)}
-              className={[
-                'min-h-11 sm:min-h-10 px-gutter-md rounded-lg border text-body-sm font-label transition-colors',
-                filter === item.value
-                  ? 'border-accent bg-accent-tint text-on-accent-tint'
-                  : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
-              ].join(' ')}
-            >
-              {item.label} <span className="opacity-70">({count})</span>
-            </button>
-          );
-        })}
+      {error && notifications.length > 0 && (
+        <StateBanner
+          variant="error"
+          compact
+          title="Could not refresh notifications"
+          description={error}
+          actionLabel="Retry"
+          onAction={() => refresh()}
+        />
+      )}
+
+      <div className="-mx-gutter-md sm:mx-0 overflow-x-auto hide-scrollbar px-gutter-md sm:px-0 pb-1">
+        <div
+          className="inline-flex min-w-full sm:min-w-0 items-center gap-2"
+          role="tablist"
+          aria-label="Filter notifications by type"
+        >
+          {FILTERS.map((item) => {
+            const active = filter === item.value;
+            return (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(item.value)}
+                className={[
+                  'relative shrink-0 inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-body-sm font-label transition-colors',
+                  active
+                    ? 'border-transparent text-on-accent-tint'
+                    : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
+                ].join(' ')}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="notification-filter-active"
+                    className="absolute inset-0 rounded-full border border-accent bg-accent-tint"
+                    transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+                <span
+                  className={`relative z-10 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${
+                    active ? 'bg-accent/70 text-on-accent' : 'bg-surface-container text-on-surface-variant'
+                  }`}
+                >
+                  {counts[item.value]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {loading && notifications.length === 0 && <LoadingSkeleton variant="list" />}
+      <AnimatePresence mode="wait" initial={false}>
+        {loading && notifications.length === 0 ? (
+          <motion.div
+            key="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+          >
+            <LoadingSkeleton variant="list" rows={5} />
+          </motion.div>
+        ) : error && notifications.length === 0 ? (
+          <motion.div
+            key="error"
+            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+          >
+            <EmptyState
+              icon={<Bell className="h-5 w-5 text-on-surface-variant" />}
+              title="Unable to load notifications"
+              description={error}
+              action={<Button onClick={() => refresh()}>Retry</Button>}
+            />
+          </motion.div>
+        ) : !loading && !error && filtered.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+          >
+            <EmptyState
+              icon={<Bell className="h-5 w-5 text-on-surface-variant" />}
+              title={filter === 'all' ? 'No notifications yet' : 'No notifications of this type'}
+              description={
+                filter === 'all'
+                  ? 'Group activity, expenses, payments and account events will appear here.'
+                  : 'Try another filter to see your other notifications.'
+              }
+              action={
+                filter !== 'all' ? (
+                  <Button variant="tertiary" size="sm" onClick={() => setFilter('all')}>
+                    Show all notifications
+                  </Button>
+                ) : undefined
+              }
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`list-${filter}`}
+            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeOut' }}
+            className="space-y-gutter-lg"
+          >
+            {grouped.map((group) => (
+              <section key={group.label} className="space-y-gutter-sm" aria-label={group.label}>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-label-md font-label uppercase tracking-wide text-on-surface-variant">
+                    {group.label}
+                  </h2>
+                  <span className="text-[11px] font-medium text-on-surface-variant tabular-nums">
+                    {group.items.length}
+                  </span>
+                  <span className="h-px flex-1 bg-outline-variant/70" aria-hidden="true" />
+                </div>
+                <Card className="overflow-hidden">
+                  <ul className="divide-y divide-outline-variant/60">
+                    <AnimatePresence initial={false}>
+                      {group.items.map((notification) => {
+                        const meta = getNotificationMeta(notification);
+                        const Icon = meta.Icon;
+                        const destination = safeActionUrl(notification);
+                        return (
+                          <motion.li
+                            key={notification.id}
+                            layout={prefersReducedMotion ? false : 'position'}
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={
+                              prefersReducedMotion
+                                ? { opacity: 0 }
+                                : { opacity: 0, height: 0, y: -4 }
+                            }
+                            transition={
+                              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }
+                            }
+                            className={`overflow-hidden border-l-2 ${
+                              notification.read
+                                ? 'border-l-transparent bg-surface-container-lowest'
+                                : 'border-l-accent bg-accent-tint/30'
+                            }`}
+                          >
+                            <div className="flex items-start gap-1 sm:gap-2">
+                              <div className="min-w-0 flex-1 px-2 py-1.5 sm:px-3 sm:py-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpen(notification)}
+                                  disabled={busyId === notification.id}
+                                  className="flex w-full min-w-0 items-start gap-3 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface-container/50 disabled:opacity-70"
+                                >
+                                  <span
+                                    className={`mt-0.5 flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
+                                  >
+                                    <Icon className="h-4 w-4" aria-hidden="true" />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                      <span
+                                        className={`break-words text-body-sm sm:text-body-md leading-snug ${
+                                          notification.read
+                                            ? 'font-medium text-on-surface'
+                                            : 'font-semibold text-on-surface'
+                                        }`}
+                                      >
+                                        {notification.title}
+                                      </span>
+                                      <AnimatePresence initial={false}>
+                                        {!notification.read && (
+                                          <motion.span
+                                            key="unread"
+                                            initial={prefersReducedMotion ? false : { scale: 0, opacity: 0 }}
+                                            animate={{ scale: 1, opacity: 1 }}
+                                            exit={
+                                              prefersReducedMotion
+                                                ? { opacity: 0 }
+                                                : { scale: 0, opacity: 0 }
+                                            }
+                                            transition={{ duration: 0.14 }}
+                                            className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </AnimatePresence>
+                                    </span>
+                                    <span className="mt-1 block break-words text-body-xs sm:text-body-sm leading-relaxed text-on-surface-variant">
+                                      {notification.body}
+                                    </span>
+                                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                      {meta.status && (
+                                        <span
+                                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
+                                        >
+                                          {meta.status}
+                                        </span>
+                                      )}
+                                      <span className="text-body-xs text-on-surface-variant">
+                                        {formatNotificationTime(notification.createdAt)}
+                                      </span>
+                                      {!notification.read && (
+                                        <span className="visually-hidden">Unread</span>
+                                      )}
+                                    </span>
+                                  </span>
+                                </button>
+                                {destination && meta.actionLabel && (
+                                  <div className="mt-1 pb-1 pl-[3.25rem] pr-1 sm:pl-[3.75rem]">
+                                    <Button
+                                      variant={meta.tone === 'warning' ? 'primary' : 'tertiary'}
+                                      size="sm"
+                                      onClick={() => handleOpen(notification)}
+                                      disabled={busyId === notification.id}
+                                      rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                                    >
+                                      {meta.actionLabel}
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 items-center gap-0.5 pr-1 pt-2 sm:gap-1 sm:pt-3">
+                                <AnimatePresence initial={false}>
+                                  {!notification.read && (
+                                    <motion.button
+                                      key="mark-read"
+                                      type="button"
+                                      initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
+                                      animate={{ opacity: 1, scale: 1 }}
+                                      exit={{ opacity: 0, scale: 0.9 }}
+                                      transition={{ duration: 0.14 }}
+                                      whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                                      onClick={() => handleMarkRead(notification)}
+                                      aria-label={`Mark ${notification.title} as read`}
+                                      title="Mark as read"
+                                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+                                    >
+                                      <Check className="h-4 w-4" aria-hidden="true" />
+                                    </motion.button>
+                                  )}
+                                </AnimatePresence>
+                                <motion.button
+                                  type="button"
+                                  whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
+                                  onClick={() => handleDismiss(notification)}
+                                  aria-label={`Delete ${notification.title}`}
+                                  title="Delete"
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-danger"
+                                >
+                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                </motion.button>
+                              </div>
+                            </div>
+                          </motion.li>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </ul>
+                </Card>
+              </section>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {error && notifications.length === 0 && (
-        <EmptyState
-          icon={<Bell className="h-5 w-5 text-on-surface-variant" />}
-          title="Unable to load notifications"
-          description={error}
-          action={<Button onClick={() => refresh()}>Retry</Button>}
-        />
-      )}
-
-      {!loading && !error && filtered.length === 0 && (
-        <EmptyState
-          icon={<Bell className="h-5 w-5 text-on-surface-variant" />}
-          title={filter === 'all' ? 'No notifications yet' : 'No notifications of this type'}
-          description={
-            filter === 'all'
-              ? 'Group activity, expenses, payments and account events will appear here.'
-              : 'Try another filter to see your other notifications.'
-          }
-        />
-      )}
-
-      {grouped.map((group) => (
-        <section key={group.label} className="space-y-gutter-sm">
-          <h2 className="text-label-md font-label text-on-surface-variant uppercase tracking-wide">{group.label}</h2>
-          <Card className="overflow-hidden">
-            <ul className="divide-y divide-outline-variant/60">
-              <AnimatePresence initial={false}>
-              {group.items.map((notification) => (
-                <motion.li
-                  key={notification.id}
-                  layout={prefersReducedMotion ? false : 'position'}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
-                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-                  className={`flex items-start gap-2 overflow-hidden ${notification.read ? '' : 'bg-accent-tint/30'}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleOpen(notification)}
-                    disabled={busyId === notification.id}
-                    className="flex flex-1 min-w-0 items-start gap-3 px-4 py-4 text-left hover:bg-surface-container transition-colors disabled:opacity-70"
-                  >
-                    <span className={`mt-0.5 shrink-0 h-10 w-10 rounded-full flex items-center justify-center ${notification.read ? 'bg-surface-container text-on-surface-variant' : 'bg-accent-tint text-on-accent-tint'}`}>
-                      {notificationIcon(notification)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className={`text-body-md ${notification.read ? 'font-medium' : 'font-semibold'} text-on-surface`}>
-                          {notification.title}
-                        </span>
-                        {!notification.read && <span className="h-2 w-2 rounded-full bg-accent" aria-label="Unread" />}
-                        {notification.eventType && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant">
-                            {notification.eventType.replace(/_/g, ' ')}
-                          </span>
-                        )}
-                      </span>
-                      <span className="block text-body-sm text-on-surface-variant mt-1 break-words">{notification.body}</span>
-                      <span className="block text-body-xs text-on-surface-variant mt-1.5">
-                        {formatNotificationTime(notification.createdAt)}
-                        {safeActionUrl(notification) ? ' · Tap to open' : ''}
-                      </span>
-                    </span>
-                  </button>
-                  <div className="flex items-center gap-1 pr-2 pt-3">
-                    {!notification.read && (
-                      <button
-                        type="button"
-                        onClick={async (event) => {
-                          event.stopPropagation();
-                          try {
-                            await markRead(notification.id);
-                          } catch (err) {
-                            showToast({
-                              variant: 'error',
-                              title: 'Could not mark as read',
-                              description: err instanceof Error ? err.message : 'Please try again.',
-                            });
-                          }
-                        }}
-                        aria-label={`Mark ${notification.title} as read`}
-                        title="Mark as read"
-                        className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
-                      >
-                        <Check className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleDismiss(notification.id);
-                      }}
-                      aria-label={`Dismiss ${notification.title}`}
-                      title="Dismiss"
-                      className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </motion.li>
-              ))}
-              </AnimatePresence>
-            </ul>
-          </Card>
-        </section>
-      ))}
+      <Modal
+        open={confirmClearOpen}
+        onClose={() => {
+          if (!clearing) setConfirmClearOpen(false);
+        }}
+        title="Clear read notifications?"
+        description="Unread notifications stay. Expenses, payments and settlements are not changed."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmClearOpen(false)} disabled={clearing}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleClearRead} loading={clearing}>
+              Clear read
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body-sm text-on-surface-variant">
+          This deletes {readCount === 1 ? '1 read notification' : `${readCount} read notifications`} from your
+          list. This cannot be undone.
+        </p>
+      </Modal>
     </div>
   );
 };
