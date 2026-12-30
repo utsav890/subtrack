@@ -368,9 +368,7 @@ export const AdminAnalytics: React.FC<{
               <BarChart3 className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
               <h2 className="text-title-md font-title text-on-surface">Platform Analytics</h2>
             </div>
-            <p className="text-body-xs text-on-surface-variant mt-0.5">
-              Selected period only. Lifetime totals are in the KPI cards above.
-            </p>
+
           </div>
           {hasMonthly && (
             <div
