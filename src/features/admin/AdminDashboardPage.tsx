@@ -578,7 +578,7 @@ export const AdminDashboardPage: React.FC = () => {
             variants={gridVariants}
             initial={reducedMotion ? false : 'hidden'}
             animate="visible"
-            className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-gutter-sm sm:gap-gutter-md auto-rows-fr"
           >
             {metrics.map((metric) => {
               const Icon = metric.icon;
@@ -710,7 +710,7 @@ export const AdminDashboardPage: React.FC = () => {
         <AdminAnalytics points={analytics} dailyPoints={analyticsDaily} loading={loading} />
 
         {/* Recent Activity + Quick Actions / System Status */}
-        <div className="grid grid-cols-1 gap-gutter-lg lg:grid-cols-5 min-w-0">
+        <div className="grid grid-cols-1 gap-gutter-md lg:grid-cols-5 min-w-0">
           <div className="lg:col-span-3 min-w-0">
             <Card>
               <CardHeader className="flex items-center justify-between gap-gutter-sm">

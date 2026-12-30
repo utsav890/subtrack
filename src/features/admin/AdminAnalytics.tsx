@@ -537,13 +537,13 @@ export const AdminAnalytics: React.FC<{
                       >
                         <div className="flex-1 w-full flex items-end justify-center gap-1 min-h-0">
                           {!point.hasData ? (
-                            <span
+                            <div
                               className="w-full max-w-6 h-full rounded-sm border border-dashed border-outline-variant/70"
                               aria-hidden="true"
                             />
                           ) : (
                             <>
-                              <motion.span
+                              <motion.div
                                 className={`w-2.5 sm:w-3.5 rounded-t ${hasExpense ? 'bg-accent' : 'bg-accent/40'}`}
                                 initial={reduced ? false : { height: 0 }}
                                 animate={{ height: hasExpense ? expenseHeight : '2px' }}
@@ -554,7 +554,7 @@ export const AdminAnalytics: React.FC<{
                                 }
                                 title={`${point.labelLong} expense volume: ${formatCurrency(point.expenseVolume)}`}
                               />
-                              <motion.span
+                              <motion.div
                                 className={`w-2.5 sm:w-3.5 rounded-t ${hasPayment ? 'bg-on-surface-variant/60' : 'bg-on-surface-variant/25'}`}
                                 initial={reduced ? false : { height: 0 }}
                                 animate={{ height: hasPayment ? paymentHeight : '2px' }}
