@@ -32,7 +32,7 @@ export const ForgotPasswordPage: React.FC = () => {
       title="Reset your password"
       subtitle="Enter your account email and we’ll send a reset link if it matches an account."
       footer={
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link to="/login" className="font-medium text-primary hover:underline inline-flex items-center min-h-11 px-1 align-middle">
           Back to sign in
         </Link>
       }

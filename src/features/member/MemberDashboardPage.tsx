@@ -261,7 +261,7 @@ export const MemberDashboardPage: React.FC = () => {
                     </span>
                     <span className="text-title-md font-title text-on-surface truncate">Personal spending</span>
                   </div>
-                  <Link to="/member/personal" className="text-label-md font-label text-primary hover:underline shrink-0">
+                  <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
                     Open
                   </Link>
                 </div>
@@ -311,7 +311,7 @@ export const MemberDashboardPage: React.FC = () => {
                     </span>
                     <span className="text-title-md font-title text-on-surface truncate">Upcoming renewals</span>
                   </div>
-                  <Link to="/member/subscriptions" className="text-label-md font-label text-primary hover:underline shrink-0">
+                  <Link to="/member/subscriptions" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
                     Manage
                   </Link>
                 </div>
@@ -364,7 +364,7 @@ export const MemberDashboardPage: React.FC = () => {
               <CardHeader className="py-gutter-md">
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <span className="text-title-md font-title text-on-surface">Pending settlements</span>
-                  <Link to="/member/settlements" className="text-label-md font-label text-primary hover:underline shrink-0">
+                  <Link to="/member/settlements" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
                     View all
                   </Link>
                 </div>
@@ -422,7 +422,7 @@ export const MemberDashboardPage: React.FC = () => {
         <motion.div variants={sectionVariants} className="space-y-gutter-md">
           <div className="flex items-center justify-between">
             <span className="text-title-md font-title text-on-surface">Your Groups</span>
-            <Link to="/member/groups" className="text-label-md font-label text-primary hover:underline">
+            <Link to="/member/groups" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline">
               View all
             </Link>
           </div>
@@ -581,7 +581,7 @@ export const MemberDashboardPage: React.FC = () => {
               <CardHeader className="py-gutter-md">
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <span className="text-title-md font-title text-on-surface">Recent Expenses</span>
-                  <Link to="/member/activity" className="text-label-md font-label text-primary hover:underline shrink-0">
+                  <Link to="/member/activity" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
                     View all
                   </Link>
                 </div>

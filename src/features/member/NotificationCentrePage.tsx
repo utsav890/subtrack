@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, RefreshCw, Trash2, Check } from 'lucide-react';
 import { PageHeading } from '../../components/layout/PageHeading';
@@ -36,6 +37,7 @@ function groupLabel(iso: string): string {
 }
 
 export const NotificationCentrePage: React.FC = () => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss } = useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -133,7 +135,7 @@ export const NotificationCentrePage: React.FC = () => {
               aria-selected={filter === item.value}
               onClick={() => setFilter(item.value)}
               className={[
-                'min-h-10 px-gutter-md rounded-lg border text-body-sm font-label transition-colors',
+                'min-h-11 sm:min-h-10 px-gutter-md rounded-lg border text-body-sm font-label transition-colors',
                 filter === item.value
                   ? 'border-accent bg-accent-tint text-on-accent-tint'
                   : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
@@ -173,10 +175,16 @@ export const NotificationCentrePage: React.FC = () => {
           <h2 className="text-label-md font-label text-on-surface-variant uppercase tracking-wide">{group.label}</h2>
           <Card className="overflow-hidden">
             <ul className="divide-y divide-outline-variant/60">
+              <AnimatePresence initial={false}>
               {group.items.map((notification) => (
-                <li
+                <motion.li
                   key={notification.id}
-                  className={`flex items-start gap-2 ${notification.read ? '' : 'bg-accent-tint/30'}`}
+                  layout={prefersReducedMotion ? false : 'position'}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -4 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+                  className={`flex items-start gap-2 overflow-hidden ${notification.read ? '' : 'bg-accent-tint/30'}`}
                 >
                   <button
                     type="button"
@@ -224,7 +232,7 @@ export const NotificationCentrePage: React.FC = () => {
                         }}
                         aria-label={`Mark ${notification.title} as read`}
                         title="Mark as read"
-                        className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
+                        className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
                       >
                         <Check className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -237,13 +245,14 @@ export const NotificationCentrePage: React.FC = () => {
                       }}
                       aria-label={`Dismiss ${notification.title}`}
                       title="Dismiss"
-                      className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
+                      className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
-                </li>
+                </motion.li>
               ))}
+              </AnimatePresence>
             </ul>
           </Card>
         </section>

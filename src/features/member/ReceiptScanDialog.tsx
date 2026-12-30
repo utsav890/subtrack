@@ -467,7 +467,7 @@ export const ReceiptScanDialog: React.FC<ReceiptScanDialogProps> = ({ open, onCl
                         type="button"
                         onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))}
                         aria-label={`Remove item ${index + 1}`}
-                        className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
+                        className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>

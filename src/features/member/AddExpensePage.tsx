@@ -516,7 +516,7 @@ export const AddExpensePage: React.FC = () => {
                     }}
                     aria-pressed={payerMode === mode}
                     className={[
-                      'min-h-9 px-gutter-sm rounded-md text-label-sm font-label transition-colors',
+                      'min-h-11 sm:min-h-9 px-gutter-sm rounded-md text-label-sm font-label transition-colors',
                       payerMode === mode
                         ? 'bg-accent text-on-accent'
                         : 'text-on-surface-variant hover:text-on-surface',
@@ -678,7 +678,7 @@ export const AddExpensePage: React.FC = () => {
                               onClick={() => duplicateItem(item.id)}
                               aria-label={`Duplicate item ${index + 1}`}
                               title="Duplicate item"
-                              className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
+                              className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
                             >
                               <Copy className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -687,7 +687,7 @@ export const AddExpensePage: React.FC = () => {
                               onClick={() => removeItem(item.id)}
                               aria-label={`Remove item ${index + 1}`}
                               title="Remove item"
-                              className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
+                              className="h-11 w-11 shrink-0 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -734,7 +734,7 @@ export const AddExpensePage: React.FC = () => {
                                   onClick={() => toggleItemMember(item.id, member.id)}
                                   aria-pressed={assigned}
                                   className={[
-                                    'inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg border text-body-xs font-medium transition-colors',
+                                    'inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-2.5 rounded-lg border text-body-xs font-medium transition-colors',
                                     assigned
                                       ? 'border-accent bg-accent-tint text-on-accent-tint'
                                       : 'border-outline-variant text-on-surface-variant hover:bg-surface-container',

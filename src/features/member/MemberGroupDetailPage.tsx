@@ -13,7 +13,7 @@ import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } fr
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
 type Tab = 'overview' | 'expenses' | 'members' | 'settlements';
@@ -37,6 +37,7 @@ interface GroupData {
 }
 
 export const MemberGroupDetailPage: React.FC = () => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { groupId } = useParams<{ groupId: string }>();
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -199,7 +200,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                 {pendingSettlements.length} consolidated {pluralize(pendingSettlements.length, 'settlement')} across member pairs
               </p>
             </div>
-            <Link to={`/member/groups/${group.id}?tab=settlements`} className="text-label-md font-label text-primary hover:underline">
+            <Link to={`/member/groups/${group.id}?tab=settlements`} className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline">
               View all
             </Link>
           </div>
@@ -341,7 +342,7 @@ export const MemberGroupDetailPage: React.FC = () => {
           <CardHeader>
             <div className="flex items-center justify-between">
               <span className="text-title-md font-title text-on-surface">Recent Expenses</span>
-              <Link to={`/member/groups/${group.id}?tab=expenses`} className="text-label-md font-label text-primary hover:underline">
+              <Link to={`/member/groups/${group.id}?tab=expenses`} className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline">
                 View all
               </Link>
             </div>
@@ -732,10 +733,17 @@ export const MemberGroupDetailPage: React.FC = () => {
         </nav>
       </div>
 
-      {activeTab === 'overview' && renderOverview()}
-      {activeTab === 'expenses' && renderExpenses()}
-      {activeTab === 'members' && renderMembers()}
-      {activeTab === 'settlements' && renderSettlements()}
+      <motion.div
+        key={activeTab}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+      >
+        {activeTab === 'overview' && renderOverview()}
+        {activeTab === 'expenses' && renderExpenses()}
+        {activeTab === 'members' && renderMembers()}
+        {activeTab === 'settlements' && renderSettlements()}
+      </motion.div>
 
       <NettedSettlementConfirmDialog
         open={Boolean(confirmingSettlement)}

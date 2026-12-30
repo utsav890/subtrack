@@ -51,7 +51,7 @@ export const ResetPasswordPage: React.FC = () => {
       title="Choose a new password"
       subtitle="Use at least 8 characters. Your other sessions will be signed out."
       footer={
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link to="/login" className="font-medium text-primary hover:underline inline-flex items-center min-h-11 px-1 align-middle">
           Back to sign in
         </Link>
       }
@@ -77,7 +77,7 @@ export const ResetPasswordPage: React.FC = () => {
               <StateBanner variant="error" title="Reset failed" description={error} />
               <p className="text-sm text-on-surface-variant">
                 Need a new reset link?{' '}
-                <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+                <Link to="/forgot-password" className="font-medium text-primary hover:underline inline-flex items-center min-h-11 px-1 align-middle">
                   Request one
                 </Link>
               </p>

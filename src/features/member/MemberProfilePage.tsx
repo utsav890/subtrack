@@ -714,7 +714,7 @@ export const MemberProfilePage: React.FC = () => {
                   aria-pressed={!profile?.avatar}
                   title="Initials"
                   className={[
-                    'relative rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                    'relative rounded-full p-1 transition-all cursor-pointer disabled:opacity-60',
                     !profile?.avatar
                       ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
                       : 'opacity-80 hover:opacity-100',
@@ -739,7 +739,7 @@ export const MemberProfilePage: React.FC = () => {
                       aria-pressed={selected}
                       title={preset.label}
                       className={[
-                        'relative rounded-full p-0.5 transition-all cursor-pointer disabled:opacity-60',
+                        'relative rounded-full p-1 transition-all cursor-pointer disabled:opacity-60',
                         selected
                           ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
                           : 'opacity-80 hover:opacity-100',

@@ -454,7 +454,7 @@ export const SubscriptionsPage: React.FC = () => {
                         onClick={() => toggleParticipant(member.id)}
                         aria-pressed={selected}
                         className={[
-                          'min-h-9 px-gutter-sm rounded-lg border text-body-sm transition-colors',
+                          'min-h-11 sm:min-h-9 px-gutter-sm rounded-lg border text-body-sm transition-colors',
                           selected
                             ? 'border-accent bg-accent-tint text-on-accent-tint'
                             : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',

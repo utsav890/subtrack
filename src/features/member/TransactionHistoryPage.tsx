@@ -558,7 +558,7 @@ export const TransactionHistoryPage: React.FC = () => {
 
           <div className="flex items-center gap-gutter-sm">
             <div
-              className="flex-1 min-w-0 flex gap-1 bg-surface-container-low rounded-lg p-1 overflow-x-auto hide-scrollbar"
+              className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-1 bg-surface-container-low rounded-lg p-1"
               role="tablist"
               aria-label="Transaction type"
             >
@@ -573,7 +573,7 @@ export const TransactionHistoryPage: React.FC = () => {
                     aria-pressed={active}
                     onClick={() => setFilter(tab.value)}
                     className={[
-                      'flex-1 min-w-fit min-h-10 px-3 rounded-md text-label-md font-label whitespace-nowrap transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                      'flex-1 min-h-11 sm:min-h-10 px-3 rounded-md text-label-md font-label whitespace-nowrap transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                       active
                         ? 'bg-accent text-on-accent font-semibold'
                         : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
@@ -687,7 +687,7 @@ export const TransactionHistoryPage: React.FC = () => {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 min-h-9 px-2 rounded-md text-label-sm font-label text-primary hover:bg-surface-container transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-2 rounded-md text-label-sm font-label text-primary hover:bg-surface-container transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear filters
@@ -731,7 +731,7 @@ export const TransactionHistoryPage: React.FC = () => {
                           {iconFor(item)}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-gutter-sm min-w-0">
-                              <p className="text-body-md font-medium text-on-surface truncate min-w-0 flex-1">
+                              <p className="text-body-md font-medium text-on-surface leading-snug break-words min-w-0 flex-1">
                                 {item.title}
                               </p>
                               <p className={`text-body-md font-title money tabular-nums shrink-0 ${amountClass(item)}`}>

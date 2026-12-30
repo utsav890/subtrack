@@ -54,7 +54,7 @@ export const RegisterPage: React.FC = () => {
       footer={
         <span>
           Already have an account?{' '}
-          <Link to="/login" state={{ from }} className="font-medium text-primary hover:underline">
+          <Link to="/login" state={{ from }} className="font-medium text-primary hover:underline inline-flex items-center min-h-11 px-1 align-middle">
             Sign in
           </Link>
         </span>

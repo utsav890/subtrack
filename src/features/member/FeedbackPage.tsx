@@ -414,7 +414,7 @@ export const FeedbackPage: React.FC = () => {
                 <legend className="text-label-md font-label text-on-surface mb-2">
                   Type <span className="text-danger" aria-hidden="true">*</span>
                 </legend>
-                <div role="radiogroup" aria-label="Feedback type" className="grid grid-cols-2 gap-2">
+                <div role="radiogroup" aria-label="Feedback type" className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                   {TYPE_ORDER.map((type) => {
                     const cfg = TYPE_CONFIG[type];
                     const selected = newFeedback.type === type;
@@ -445,7 +445,7 @@ export const FeedbackPage: React.FC = () => {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span
-                            className={`block text-body-md font-medium truncate ${
+                            className={`block text-body-md font-medium leading-snug break-words ${
                               selected ? 'text-on-accent-tint' : 'text-on-surface'
                             }`}
                           >
@@ -602,7 +602,7 @@ export const FeedbackPage: React.FC = () => {
           <div
             role="tablist"
             aria-label="Filter feedback by type"
-            className="flex gap-1 bg-surface-container-low rounded-xl p-1 overflow-x-auto hide-scrollbar"
+            className="grid grid-cols-3 sm:grid-cols-5 gap-1 bg-surface-container-low rounded-xl p-1"
           >
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.value;
@@ -616,7 +616,7 @@ export const FeedbackPage: React.FC = () => {
                   aria-pressed={active}
                   onClick={() => setActiveFilter(tab.value)}
                   className={[
-                    'flex-1 min-w-fit min-h-10 px-3 rounded-lg text-label-md font-label whitespace-nowrap',
+                    'min-h-11 sm:min-h-10 px-2 rounded-lg text-label-md font-label whitespace-nowrap',
                     'inline-flex items-center justify-center gap-1.5 transition-colors duration-state-change',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     active

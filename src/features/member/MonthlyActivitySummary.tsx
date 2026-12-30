@@ -122,7 +122,7 @@ const SummaryCard: React.FC<SummaryCardProps> = ({
       className="min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-label-sm font-label text-on-surface-variant truncate">{label}</p>
+        <p className="text-label-sm font-label text-on-surface-variant leading-snug">{label}</p>
         {icon}
       </div>
       <p
@@ -243,7 +243,7 @@ export const MonthlyActivitySummary: React.FC = () => {
             type="button"
             aria-label="Previous month"
             onClick={() => setCursor((value) => shiftMonth(value, -1))}
-            className="w-10 h-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low inline-flex items-center justify-center transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="w-11 h-11 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low inline-flex items-center justify-center transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -252,7 +252,7 @@ export const MonthlyActivitySummary: React.FC = () => {
             aria-label="Next month"
             disabled={!canGoNext}
             onClick={() => setCursor((value) => (isAfter(shiftMonth(value, 1), currentMonth) ? value : shiftMonth(value, 1)))}
-            className="w-10 h-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low inline-flex items-center justify-center transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 disabled:pointer-events-none"
+            className="w-11 h-11 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low inline-flex items-center justify-center transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 disabled:pointer-events-none"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>

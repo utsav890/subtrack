@@ -47,7 +47,7 @@ export const LoginPage: React.FC = () => {
       footer={
         <span>
           Don&apos;t have an account?{' '}
-          <Link to="/register" state={{ from }} className="font-medium text-primary hover:underline">
+          <Link to="/register" state={{ from }} className="font-medium text-primary hover:underline inline-flex items-center min-h-11 px-1 align-middle">
             Create one
           </Link>
         </span>
@@ -77,7 +77,7 @@ export const LoginPage: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
           />
           <div className="flex justify-end">
-            <Link to="/forgot-password" className="text-xs text-primary hover:underline">
+            <Link to="/forgot-password" className="inline-flex items-center min-h-11 px-1 -my-2 text-xs text-primary hover:underline">
               Forgot password?
             </Link>
           </div>
