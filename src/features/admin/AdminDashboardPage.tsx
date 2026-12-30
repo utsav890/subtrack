@@ -76,22 +76,22 @@ const TONE_STYLES: Record<Tone, { box: string; badge: string }> = {
 
 const gridVariants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.045, delayChildren: 0.02 } },
+  visible: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'easeOut' } },
+  hidden: { opacity: 0, y: 16, scale: 0.98 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 260, damping: 22 } },
 };
 
 const listVariants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.03 } },
+  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } },
 };
 
 const listItemVariants: Variants = {
-  hidden: { opacity: 0, y: 6 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.18, ease: 'easeOut' } },
+  hidden: { opacity: 0, x: -8 },
+  visible: { opacity: 1, x: 0, transition: { duration: 0.2, ease: 'easeOut' } },
 };
 
 function toNumber(value: unknown, fallback = 0): number {
@@ -585,6 +585,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <motion.div
                   key={metric.key}
                   variants={cardVariants}
+                  whileHover={reducedMotion ? undefined : { scale: 1.02 }}
                   className={`h-full min-w-0 ${metric.prominent ? 'col-span-2 sm:col-span-1' : ''}`}
                 >
                   <Link to={metric.to ?? '#'} className="block h-full group">
@@ -668,12 +669,17 @@ export const AdminDashboardPage: React.FC = () => {
                 <span>No items need attention right now.</span>
               </div>
             ) : (
-              <ul className="space-y-2">
+              <motion.ul
+                variants={listVariants}
+                initial={reducedMotion ? false : 'hidden'}
+                animate="visible"
+                className="space-y-2"
+              >
                 {attentionItems.map((item) => {
                   const Icon = item.icon;
                   const tone = TONE_STYLES[item.tone];
                   return (
-                    <li key={item.key}>
+                    <motion.li key={item.key} variants={listItemVariants}>
                       <Link
                         to={item.to}
                         className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11 hover:border-accent hover:bg-surface-container-low transition-colors"
@@ -696,10 +702,10 @@ export const AdminDashboardPage: React.FC = () => {
                         </span>
                         <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
                       </Link>
-                    </li>
+                    </motion.li>
                   );
                 })}
-              </ul>
+              </motion.ul>
             )}
           </CardContent>
         </Card>
