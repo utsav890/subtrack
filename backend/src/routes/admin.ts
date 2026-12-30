@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../config/prisma';
+import { deleteGroupCascade } from '../services/groupDeletion';
 import { Decimal } from '@prisma/client/runtime/library';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware';
@@ -488,27 +489,22 @@ router.patch('/groups/:groupId', async (req: Request, res: Response) => {
 });
 
 // DELETE /admin/groups/:groupId
-// Groups with financial history are preserved. Only empty groups can be deleted.
 router.delete('/groups/:groupId', async (req: Request, res: Response) => {
   try {
-    const group = await prisma.group.findUnique({ where: { id: req.params.groupId } });
-    if (!group) throw ApiError.notFound('Group not found');
-    const [expenseCount, settlementCount] = await Promise.all([
-      prisma.expense.count({ where: { groupId: group.id } }),
-      prisma.settlement.count({ where: { groupId: group.id } }),
-    ]);
-    if (expenseCount > 0 || settlementCount > 0) {
-      throw ApiError.conflict('This group has financial history and cannot be deleted. Clear active records are preserved for audit.');
-    }
-    await prisma.group.delete({ where: { id: group.id } });
+    await deleteGroupCascade(req.params.groupId);
     res.json({ success: true });
   } catch (error) {
     if (error instanceof ApiError) {
       res.status(error.statusCode).json({ error: error.message });
       return;
     }
+    const message = error instanceof Error ? error.message : 'Failed to delete group';
+    if (message === 'Group not found') {
+      res.status(404).json({ error: message });
+      return;
+    }
     console.error('Delete group error:', error);
-    res.status(500).json({ error: 'Failed to delete group' });
+    res.status(500).json({ error: message || 'Failed to delete group' });
   }
 });
 

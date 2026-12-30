@@ -136,11 +136,15 @@ export const AdminGroupsPage: React.FC = () => {
       return;
     }
     try {
-      await apiClient.deleteGroup(groupId);
+      await apiClient.adminDeleteGroup(groupId);
       showToast({ variant: 'success', title: 'Group deleted' });
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
-    } catch (err) {
-      showToast({ variant: 'error', title: 'Failed to delete group' });
+    } catch (err: any) {
+      showToast({
+        variant: 'error',
+        title: 'Failed to delete group',
+        description: err?.message || 'Please try again.',
+      });
     }
   };
 

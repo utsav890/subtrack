@@ -6,6 +6,7 @@ import { authenticate, requireSuperAdmin, requireGroupMember } from '../middlewa
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
+import { deleteGroupCascade } from '../services/groupDeletion';
 import { createNotification, getActiveGroupRecipients, notifyGroupAdded, notifyMemberJoined } from '../services/notifications';
 import { calculateMemberBalance, getGroupBalanceSummary } from '../services/balance';
 import { loadNettedSettlements } from '../services/settlementNetting';
@@ -238,16 +239,12 @@ router.patch('/:groupId', authenticate, requireSuperAdmin, validate(updateGroupS
 }));
 
 router.delete('/:groupId', authenticate, requireSuperAdmin, asyncHandler(async (req: Request, res: Response) => {
-  const group = await prisma.group.findUniqueOrThrow({ where: { id: req.params.groupId } });
-  const [expenseCount, settlementCount] = await Promise.all([
-    prisma.expense.count({ where: { groupId: group.id } }),
-    prisma.settlement.count({ where: { groupId: group.id } }),
-  ]);
-  if (expenseCount > 0 || settlementCount > 0) {
-    throw ApiError.conflict('This group has financial history and cannot be deleted.');
+  const group = await prisma.group.findUnique({ where: { id: req.params.groupId } });
+  if (!group) {
+    throw ApiError.notFound('Group not found');
   }
 
-  await prisma.group.delete({ where: { id: group.id } });
+  await deleteGroupCascade(group.id);
 
   await logActivity({
     actorId: req.user!.id,
