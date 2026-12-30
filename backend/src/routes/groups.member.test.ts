@@ -223,9 +223,13 @@ describe('POST /groups/:groupId/members', () => {
       data: {
         userId: 'target-user',
         title: 'Added to group: Flatmates',
-        body: "You've been added to \"Flatmates\"",
+        body: 'Group Admin added you to "Flatmates"',
         type: 'INFO',
         relatedId: 'group-1',
+        eventType: 'group_invitation',
+        actionUrl: '/member/groups/group-1',
+        groupId: 'group-1',
+        dedupeKey: 'group-invitation:group-1:target-user',
       },
     });
   });

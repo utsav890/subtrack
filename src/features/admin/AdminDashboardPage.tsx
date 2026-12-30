@@ -311,6 +311,7 @@ export const AdminDashboardPage: React.FC = () => {
       icon: LucideIcon;
       tone: Tone;
       prominent?: boolean;
+      to?: string;
     }>
   >(
     () => [
@@ -323,6 +324,7 @@ export const AdminDashboardPage: React.FC = () => {
         icon: TrendingUp,
         tone: 'accent',
         prominent: true,
+        to: '/admin/expenses',
       },
       {
         key: 'total-users',
@@ -331,6 +333,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: `${stats.activeUsers.toLocaleString('en-IN')} with active group membership`,
         icon: Users,
         tone: 'neutral',
+        to: '/admin/users',
       },
       {
         key: 'active-groups',
@@ -339,6 +342,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: `With active members, ${stats.totalGroups.toLocaleString('en-IN')} total`,
         icon: FolderOpen,
         tone: 'neutral',
+        to: '/admin/groups',
       },
       {
         key: 'total-expenses',
@@ -347,6 +351,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: 'Valid expenses only, not reversed',
         icon: CreditCard,
         tone: 'neutral',
+        to: '/admin/expenses',
       },
       {
         key: 'outstanding',
@@ -356,6 +361,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: 'Unsettled member balances',
         icon: AlertCircle,
         tone: 'warning',
+        to: '/admin/settlements',
       },
       {
         key: 'settlement-volume',
@@ -365,6 +371,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: 'Confirmed payments only',
         icon: Wallet,
         tone: 'accent',
+        to: '/admin/settlements',
       },
       {
         key: 'pending-settlements',
@@ -373,6 +380,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: 'Open settlement pairs',
         icon: Clock,
         tone: 'warning',
+        to: '/admin/settlements',
       },
       {
         key: 'completed-settlements',
@@ -381,6 +389,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: 'Completed settlement records',
         icon: CheckCircle,
         tone: 'success',
+        to: '/admin/settlements',
       },
       {
         key: 'active-subscriptions',
@@ -389,6 +398,7 @@ export const AdminDashboardPage: React.FC = () => {
         note: `${stats.pendingBillingCycles.toLocaleString('en-IN')} pending cycles`,
         icon: CreditCard,
         tone: 'accent',
+        to: '/admin/subscriptions',
       },
     ],
     [stats],
@@ -579,8 +589,9 @@ export const AdminDashboardPage: React.FC = () => {
                   variants={cardVariants}
                   className={`h-full min-w-0 ${metric.prominent ? 'col-span-2 sm:col-span-1' : ''}`}
                 >
-                  <Card className={`h-full min-w-0 ${metric.prominent ? 'ring-1 ring-accent/70' : ''}`}>
-                    <CardContent className="p-gutter-md h-full flex flex-col justify-between gap-2 min-w-0">
+                  <Link to={metric.to ?? '#'} className="block h-full group">
+                    <Card className={`h-full min-w-0 transition-all hover:shadow-md hover:border-accent/60 ${metric.prominent ? 'ring-1 ring-accent/70' : ''}`}>
+                        <CardContent className="p-gutter-md h-full flex flex-col justify-between gap-2 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <p
                           className={`text-label-sm font-label text-on-surface-variant leading-snug min-w-0 ${
@@ -619,6 +630,7 @@ export const AdminDashboardPage: React.FC = () => {
                       </div>
                     </CardContent>
                   </Card>
+                  </Link>
                 </motion.div>
               );
             })}
@@ -873,6 +885,10 @@ export const AdminDashboardPage: React.FC = () => {
                 <h2 className="text-title-md font-title text-on-surface">System Status</h2>
               </CardHeader>
               <CardContent className="p-gutter-md space-y-2">
+                <details open className="group">
+                  <summary className="cursor-pointer list-none text-label-sm font-label text-on-surface-variant select-none mb-2">
+                    System details
+                  </summary>
                 <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
                   <div className="min-w-0">
                     <p className="text-label-sm font-label text-on-surface-variant">Platform</p>
@@ -923,6 +939,7 @@ export const AdminDashboardPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
+                </details>
               </CardContent>
             </Card>
           </div>

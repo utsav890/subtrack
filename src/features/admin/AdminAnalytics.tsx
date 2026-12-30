@@ -122,7 +122,8 @@ function computeChange(current: number, previous: number | null | undefined): Ch
   if (previous === null || previous === undefined || !Number.isFinite(previous)) return null;
   if (previous === 0) {
     if (current === 0) return { label: '0%', direction: 'flat' };
-    return { label: 'New', direction: 'up' };
+    // No usable baseline: do not invent a "New" trend.
+    return null;
   }
   const pct = ((current - previous) / previous) * 100;
   if (!Number.isFinite(pct)) return null;
@@ -139,7 +140,11 @@ function sumPoints(points: ChartPoint[], field: keyof Pick<ChartPoint, 'expenseV
 }
 
 const ChangeBadge: React.FC<{ change: ChangeResult | null; suffix?: string }> = ({ change, suffix }) => {
-  if (!change) return null;
+  if (!change) {
+    return (
+      <span className="text-[11px] font-label text-on-surface-variant">No previous-period data</span>
+    );
+  }
   const Icon = change.direction === 'up' ? TrendingUp : change.direction === 'down' ? TrendingDown : null;
   const colorClass =
     change.direction === 'up'
