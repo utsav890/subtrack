@@ -232,7 +232,9 @@ describe('MemberProfilePage', () => {
         title: 'Profile photo uploaded',
       });
     });
-    expect(screen.queryByText('Crop profile photo')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Crop profile photo')).not.toBeInTheDocument();
+    });
 
     const updateSpy = vi.spyOn(apiClient, 'updateProfile');
     fireEvent.click(screen.getByRole('button', { name: 'Reset to initials' }));

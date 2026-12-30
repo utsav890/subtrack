@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -13,7 +15,6 @@ import { Input, Select } from '../../components/ui/FormControls';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
 import { CategoryIcon } from '../../components/ui/CategoryIcon';
 import {
-  Edit,
   Trash2,
   CheckCircle,
   Clock,
@@ -96,6 +97,7 @@ export const ExpenseDetailPage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [expense, setExpense] = useState<Expense | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,27 +139,29 @@ export const ExpenseDetailPage: React.FC = () => {
 
   const upiHandle = useMemo(() => payeeMember?.upiHandle ?? null, [payeeMember]);
 
-  useEffect(() => {
+  const loadExpense = useCallback(async () => {
     if (!expenseId) return;
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const expenseData = await apiClient.getExpense(expenseId);
-        if (expenseData) {
-          const memberList = await apiClient.listGroupMembers(expenseData.groupId || '');
-          setExpense(expenseData);
-          setMembers(memberList);
-        } else {
-          setError('Expense not found');
-        }
-      } catch (err) {
-        setError('Failed to load expense');
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    setError(null);
+    try {
+      const expenseData = await apiClient.getExpense(expenseId);
+      if (expenseData) {
+        const memberList = await apiClient.listGroupMembers(expenseData.groupId || '');
+        setExpense(expenseData);
+        setMembers(memberList);
+      } else {
+        setError('Expense not found');
       }
-    };
-    fetchData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load expense');
+    } finally {
+      setLoading(false);
+    }
   }, [expenseId]);
+
+  useEffect(() => {
+    loadExpense();
+  }, [loadExpense]);
 
   const handleDelete = async () => {
     if (!expenseId || !expense) return;
@@ -234,38 +238,41 @@ export const ExpenseDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-56 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   if (error || !expense) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <PageWrap className="max-w-4xl mx-auto">
         <EmptyState
           icon={<AlertCircle className="h-5 w-5 text-on-surface-variant" />}
-          title="Expense not found"
+          title={error === 'Expense not found' ? 'Expense not found' : 'Could not load expense'}
           description={error || 'This expense may have been deleted'}
-          action={<Button onClick={() => navigate(-1)}>Go Back</Button>}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+              <Button onClick={loadExpense}>Try again</Button>
+              <Button variant="tertiary" onClick={() => navigate(-1)}>Go Back</Button>
+            </div>
+          }
         />
-      </div>
+      </PageWrap>
     );
   }
 
   const paidByMember = members.find((m) => m.id === expense.paidBy);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-3xl mx-auto space-y-gutter-lg">
       <PageHeading
         title={expense.title}
         subtitle={`${expense.groupName || 'Group'} • ${formatShortDate(expense.date)}`}
         actions={
           canEdit && (
             <div className="flex flex-wrap items-center gap-gutter-sm">
-              <Button variant="secondary" leftIcon={<Edit className="h-4 w-4" />}>
-                Edit
-              </Button>
               <Button variant="ghost" onClick={() => setShowDeleteDialog(true)} leftIcon={<Trash2 className="h-4 w-4 text-danger" />}>
                 Delete
               </Button>
@@ -387,15 +394,16 @@ export const ExpenseDetailPage: React.FC = () => {
                         : 'Custom amounts'}
               </span>
             </div>
-            <div className="space-y-gutter-sm">
+            <StaggerGroup respectReducedMotion className="space-y-gutter-sm">
               {expense.shares.map((share) => {
                 const member = members.find((m) => m.id === share.memberId);
                 const isCurrentUser = member?.userId === user?.id;
                 const isPaid = share.paid;
                 return (
-                  <div
+                  <motion.div
                     key={share.memberId}
-                    className="flex flex-col items-start gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-lowest sm:flex-row sm:items-center sm:justify-between"
+                    variants={listItemVariants}
+                    className="flex flex-col items-start gap-gutter-sm p-gutter-sm rounded-lg bg-surface-container-lowest border border-outline-variant/60 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-center gap-gutter-sm">
                       <Avatar name={member?.name || 'Unknown'} size="sm" />
@@ -435,10 +443,10 @@ export const ExpenseDetailPage: React.FC = () => {
                         </span>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
-            </div>
+            </StaggerGroup>
           </div>
 
           {/* Settlement Info */}
@@ -471,7 +479,15 @@ export const ExpenseDetailPage: React.FC = () => {
       </Card>
 
       {/* Inline "Settle your share" form */}
+      <AnimatePresence initial={false}>
       {showSettleForm && canSettleOwnShare && currentUserShare && payeeMember && (
+        <motion.div
+          key="settle-share"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+        >
         <Card variant="outlined">
           <CardHeader>
             <span className="text-title-md font-title text-on-surface">Settle your share</span>
@@ -587,7 +603,9 @@ export const ExpenseDetailPage: React.FC = () => {
             </div>
           </CardContent>
         </Card>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Participants List */}
       <Card>
@@ -595,13 +613,14 @@ export const ExpenseDetailPage: React.FC = () => {
           <span className="text-title-md font-title text-on-surface">Participants</span>
         </CardHeader>
         <CardContent>
-          <div className="space-y-gutter-sm">
+          <StaggerGroup respectReducedMotion className="space-y-gutter-sm">
             {expense.participants.map((memberId) => {
               const member = members.find((m) => m.id === memberId);
               const share = expense.shares.find((s) => s.memberId === memberId);
               return (
-                <div
+                <motion.div
                   key={memberId}
+                  variants={listItemVariants}
                   className="flex flex-col items-start gap-gutter-sm p-gutter-sm rounded-lg hover:bg-surface-container-lowest transition-colors sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-gutter-md">
@@ -622,10 +641,10 @@ export const ExpenseDetailPage: React.FC = () => {
                       {share?.paid ? 'Paid' : 'Pending'}
                     </p>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </StaggerGroup>
         </CardContent>
       </Card>
 
@@ -638,6 +657,6 @@ export const ExpenseDetailPage: React.FC = () => {
         description="This expense will be removed from active balances. Settlement history stays available."
         confirmLabel="Delete"
       />
-    </div>
+    </PageWrap>
   );
 };

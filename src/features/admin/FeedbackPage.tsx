@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -63,6 +65,7 @@ const priorityConfig: Record<FeedbackPriority, { label: string; color: string; b
 
 export const AdminFeedbackPage: React.FC = () => {
   const { showToast } = useToast();
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   const [feedback, setFeedback] = useState<AdminFeedback[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,14 +175,15 @@ export const AdminFeedbackPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto p-6">
+      <PageWrap className="max-w-6xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-64 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="min-w-0 max-w-6xl mx-auto space-y-gutter-lg">
+    <PageWrap className="min-w-0 max-w-6xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Feedback Management"
         subtitle="Review and manage user feedback"
@@ -308,20 +312,23 @@ export const AdminFeedbackPage: React.FC = () => {
             </CardHeader>
             <CardContent>
               {filteredFeedback.length === 0 ? (
-                <EmptyState
-                  icon={<Star className="h-5 w-5 text-on-surface-variant" />}
-                  title={search ? 'No feedback found' : 'No feedback yet'}
-                  description={search ? 'Try adjusting your search or filters' : 'User feedback will appear here.'}
-                />
+                !loadError && (
+                  <EmptyState
+                    icon={<Star className="h-5 w-5 text-on-surface-variant" />}
+                    title={search ? 'No feedback found' : 'No feedback yet'}
+                    description={search ? 'Try adjusting your search or filters' : 'User feedback will appear here.'}
+                  />
+                )
               ) : (
-                <div className="space-y-0">
+                <StaggerGroup respectReducedMotion className="space-y-0">
                   {filteredFeedback.map((item) => {
                     const cfg = statusConfig[item.status];
                     const tcfg = typeConfig[item.type];
                     const pcfg = priorityConfig[item.priority];
                     return (
-                      <div
+                      <motion.div
                         key={item.id}
+                        variants={listItemVariants}
                         role="button"
                         tabIndex={0}
                         aria-pressed={selectedFeedback?.id === item.id}
@@ -364,10 +371,10 @@ export const AdminFeedbackPage: React.FC = () => {
                             </span>
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
-                </div>
+                </StaggerGroup>
               )}
             </CardContent>
           </Card>
@@ -375,8 +382,16 @@ export const AdminFeedbackPage: React.FC = () => {
 
         {/* Feedback detail + admin actions (right, 5 columns) */}
         <div className="min-w-0 lg:col-span-5 space-y-gutter-lg">
+          <AnimatePresence initial={false}>
           {selectedFeedback ? (
-            <>
+            <motion.div
+              key={selectedFeedback.id}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+              className="space-y-gutter-lg"
+            >
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -466,8 +481,15 @@ export const AdminFeedbackPage: React.FC = () => {
                   </div>
                 </CardContent>
               </Card>
-            </>
+            </motion.div>
           ) : (
+            <motion.div
+              key="empty-detail"
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+            >
             <Card>
               <CardContent className="py-gutter-xl text-center">
                 <EmptyState
@@ -477,9 +499,11 @@ export const AdminFeedbackPage: React.FC = () => {
                 />
               </CardContent>
             </Card>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
       </div>
-    </div>
+    </PageWrap>
   );
 };

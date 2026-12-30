@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { PageWrap, listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
@@ -146,14 +146,15 @@ export const AdminGroupsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-56 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg">
       {loadError && (
         <StateBanner
           variant="error"
@@ -307,26 +308,24 @@ export const AdminGroupsPage: React.FC = () => {
             </StaggerGroup>
           </CardContent>
         </Card>
-      ) : (
+      ) : !loadError ? (
         <Card>
           <CardContent className="py-gutter-xl text-center">
-            {!loadError && (
-              <EmptyState
-                icon={<FolderOpen className="h-5 w-5 text-on-surface-variant" />}
-                title={search ? 'No groups found' : 'No groups yet'}
-                description={search ? 'Try adjusting your search' : 'Create your first group to get started'}
-                action={
-                  !search && (
-                    <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
-                      Create Group
-                    </Button>
-                  )
-                }
-              />
-            )}
+            <EmptyState
+              icon={<FolderOpen className="h-5 w-5 text-on-surface-variant" />}
+              title={search ? 'No groups found' : 'No groups yet'}
+              description={search ? 'Try adjusting your search' : 'Create your first group to get started'}
+              action={
+                !search && (
+                  <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
+                    Create Group
+                  </Button>
+                )
+              }
+            />
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {/* Create Group Dialog */}
       <Modal
@@ -422,6 +421,6 @@ export const AdminGroupsPage: React.FC = () => {
           </p>
         </form>
       </Modal>
-    </div>
+    </PageWrap>
   );
 };

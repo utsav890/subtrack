@@ -56,12 +56,12 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [open]);
 
-  if (!open) return null;
-
   if (variant === 'drawer') {
     return createPortal(
       <AnimatePresence>
+        {open && (
         <motion.div
+          key="drawer"
           initial="hidden"
           animate="visible"
           exit="exit"
@@ -95,6 +95,7 @@ export const Modal: React.FC<ModalProps> = ({
             )}
           </div>
         </motion.div>
+        )}
       </AnimatePresence>,
       document.body
     );
@@ -102,7 +103,9 @@ export const Modal: React.FC<ModalProps> = ({
 
   return createPortal(
     <AnimatePresence>
+      {open && (
       <motion.div
+        key="modal"
         initial="hidden"
         animate="visible"
         exit="exit"
@@ -120,7 +123,7 @@ export const Modal: React.FC<ModalProps> = ({
           ref={panelRef}
           tabIndex={-1}
           className={[
-            'relative z-10 w-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-lg flex flex-col max-h-[90vh] outline-none',
+            'relative z-10 w-full bg-surface-container-lowest text-on-surface border border-outline-variant shadow-popover flex flex-col max-h-[90vh] outline-none',
             'rounded-t-2xl sm:rounded-xl',
             sizeClasses[size],
           ].join(' ')}
@@ -142,6 +145,7 @@ export const Modal: React.FC<ModalProps> = ({
           )}
         </div>
       </motion.div>
+      )}
     </AnimatePresence>,
     document.body
   );

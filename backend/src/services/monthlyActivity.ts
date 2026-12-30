@@ -208,7 +208,7 @@ export async function getMonthlyActivitySummary(
   }
 
   const memberships = await prisma.groupMember.findMany({
-    where: { userId, status: 'ACTIVE' },
+    where: { userId, status: 'ACTIVE', group: { isTrip: false } },
     select: { id: true, groupId: true },
   });
 

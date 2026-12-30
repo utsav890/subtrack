@@ -13,17 +13,17 @@ export const Card: React.FC<CardProps> = ({
   variant = 'default',
   interactive = false,
 }) => {
-  const baseClasses = 'rounded-xl bg-surface-container-lowest transition-shadow duration-state-change';
+  const baseClasses = 'rounded-xl bg-surface-container-lowest transition-[box-shadow,border-color,background-color] duration-200 ease-out';
   const variantClasses = {
-    default: 'border border-outline-variant',
-    outlined: 'border-2 border-outline-variant',
-    elevated: 'shadow-md border-none',
+    default: 'border border-outline-variant shadow-card',
+    outlined: 'border-2 border-outline-variant shadow-card',
+    elevated: 'shadow-popover border-none',
   };
 
   return (
     <div
       className={`${baseClasses} ${variantClasses[variant]} ${className} ${
-        interactive ? 'hover:border-accent hover:shadow-lg hover:bg-surface-container-low' : ''
+        interactive ? 'hover:border-accent/70 hover:shadow-card-hover hover:bg-surface-container-low' : ''
       }`}
     >
       {children}

@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Modal } from '../../components/ui/Modal';
+import { StateBanner } from '../../components/ui/StateBanner';
 import { Input, Select, Toggle } from '../../components/ui/FormControls';
 import { Shield, Bell, Database, Globe, Info } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -233,7 +236,7 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-3xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Settings"
         subtitle="Configure application settings"
@@ -419,56 +422,45 @@ export const AdminSettingsPage: React.FC = () => {
                 : 'App is operational for all users.'
             }
           />
-          <div className="p-gutter-md bg-warning-container rounded-lg border border-warning/30 mt-gutter-md">
-            <p className="text-label-sm font-label text-on-warning-container">⚠️ Warning</p>
-            <p className="text-body-sm text-on-surface-variant mt-1">
-              Enabling maintenance mode will prevent all members from accessing the application.
-              Only the Super Admin will be able to log in.
-            </p>
-          </div>
+          <StateBanner
+            variant="warning"
+            title="Warning"
+            description="Enabling maintenance mode will prevent all members from accessing the application. Only the Super Admin will be able to log in."
+            className="mt-gutter-md"
+          />
         </CardContent>
       </Card>
 
       {/* Maintenance confirmation modal */}
-      {showMaintenanceConfirm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setShowMaintenanceConfirm(false)}
-            aria-hidden="true"
-          />
-          <div
-            className="relative bg-surface-container-lowest rounded-xl border border-outline-variant p-gutter-lg shadow-xl w-full max-w-md"
-          >
-            <h3 className="text-title-md font-title text-on-surface mb-gutter-md">
-              Enable Maintenance Mode?
-            </h3>
-            <p className="text-body-sm text-on-surface-variant mb-gutter-lg">
-              This will prevent all members from accessing the app. Only Super Admin can log in.
-            </p>
-            <div className="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:items-center">
-              <Button
-                variant="secondary"
-                onClick={() => setShowMaintenanceConfirm(false)}
-                className="w-full sm:w-auto"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={confirmMaintenance}
-                className="w-full sm:w-auto"
-              >
-                Enable Maintenance Mode
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={showMaintenanceConfirm}
+        onClose={() => setShowMaintenanceConfirm(false)}
+        title="Enable Maintenance Mode?"
+        description="This will prevent all members from accessing the app. Only Super Admin can log in."
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setShowMaintenanceConfirm(false)}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmMaintenance}
+              className="w-full sm:w-auto"
+            >
+              Enable Maintenance Mode
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body-sm text-on-surface-variant">
+          Members will see a maintenance notice until you turn maintenance mode off.
+        </p>
+      </Modal>
 
       {/* About */}
       <Card>
@@ -507,6 +499,6 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </PageWrap>
   );
 };

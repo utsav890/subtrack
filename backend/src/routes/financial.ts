@@ -32,7 +32,7 @@ router.get('/monthly-activity', authenticate, asyncHandler(async (req: Request, 
 
 router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const memberships = await prisma.groupMember.findMany({
-    where: { userId: req.user!.id, status: 'ACTIVE' },
+    where: { userId: req.user!.id, status: 'ACTIVE', group: { isTrip: false } },
     include: {
       group: {
         select: {

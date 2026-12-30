@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -186,14 +188,15 @@ export const AdminSettlementsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto p-6">
+      <PageWrap className="max-w-6xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-64 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-6xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Settlement Management"
         subtitle="View and manage all group settlements"
@@ -311,7 +314,7 @@ export const AdminSettlementsPage: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-gutter-sm">
+            <StaggerGroup respectReducedMotion className="space-y-gutter-sm">
               {nettedSettlements
                 .filter((n) => {
                   if (groupFilter !== 'all' && n.groupId !== groupFilter) return false;
@@ -324,8 +327,9 @@ export const AdminSettlementsPage: React.FC = () => {
                   );
                 })
                 .map((n) => (
-                  <div
+                  <motion.div
                     key={n.id}
+                    variants={listItemVariants}
                     className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest"
                   >
                     <div className="flex items-center justify-between gap-gutter-md">
@@ -348,9 +352,9 @@ export const AdminSettlementsPage: React.FC = () => {
                       fromMemberName={n.fromMemberName}
                       toMemberName={n.toMemberName}
                     />
-                  </div>
+                  </motion.div>
                 ))}
-            </div>
+            </StaggerGroup>
           </CardContent>
         </Card>
       )}
@@ -362,11 +366,13 @@ export const AdminSettlementsPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           {filteredSettlements.length === 0 ? (
-            <EmptyState
-              icon={<Wallet className="h-5 w-5 text-on-surface-variant" />}
-              title={search ? 'No settlements found' : 'No settlements yet'}
-              description={search ? 'Try adjusting your search or filters' : 'Settlements will appear here as users report payments.'}
-            />
+            !loadError && (
+              <EmptyState
+                icon={<Wallet className="h-5 w-5 text-on-surface-variant" />}
+                title={search ? 'No settlements found' : 'No settlements yet'}
+                description={search ? 'Try adjusting your search or filters' : 'Settlements will appear here as users report payments.'}
+              />
+            )
           ) : (
             <div className="overflow-x-auto -mx-gutter-md px-gutter-md sm:mx-0 sm:px-0">
               <table className="w-full min-w-[880px] text-left border-collapse">
@@ -539,6 +545,6 @@ export const AdminSettlementsPage: React.FC = () => {
           </div>
         )}
       </Modal>
-    </div>
+    </PageWrap>
   );
 };

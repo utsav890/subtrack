@@ -21,7 +21,7 @@ vi.mock('framer-motion', () => {
       return target;
     },
   });
-  return { motion, AnimatePresence: ({ children }: any) => <>{children}</>, MotionConfig: ({ children }: any) => <>{children}</> };
+  return { motion, AnimatePresence: ({ children }: any) => <>{children}</>, MotionConfig: ({ children }: any) => <>{children}</>, useReducedMotion: () => false };
 });
 vi.mock('motion/react', () => {
   const MotionComp = ({ children, ...props }: any) => {

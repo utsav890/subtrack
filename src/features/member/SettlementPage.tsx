@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input, Select } from '../../components/ui/FormControls';
@@ -324,14 +326,15 @@ export const SettlementPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-48 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Settlements"
         subtitle="Pay, report, and confirm group payments"
@@ -342,6 +345,8 @@ export const SettlementPage: React.FC = () => {
           variant="error"
           title="Could not load settlements"
           description={loadError}
+          actionLabel="Retry"
+          onAction={refreshData}
         />
       )}
 
@@ -419,7 +424,7 @@ export const SettlementPage: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-gutter-md">
+            <StaggerGroup respectReducedMotion className="space-y-gutter-md">
               {pendingSettlements.map((settlement) => {
                 const isIOwe = settlement.fromMemberId === currentMemberId;
                 const isOwedToMe =
@@ -439,8 +444,9 @@ export const SettlementPage: React.FC = () => {
                 ).filter((payment) => payment.status === 'awaiting_confirmation');
 
                 return (
-                  <div
+                  <motion.div
                     key={settlement.id}
+                    variants={listItemVariants}
                     className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest"
                   >
                     <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-start sm:justify-between">
@@ -676,10 +682,10 @@ export const SettlementPage: React.FC = () => {
                         This settlement is between other group members.
                       </div>
                     )}
-                  </div>
+                  </motion.div>
                 );
               })}
-            </div>
+            </StaggerGroup>
           </CardContent>
         </Card>
       )}
@@ -697,15 +703,16 @@ export const SettlementPage: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-gutter-sm">
+            <StaggerGroup respectReducedMotion className="space-y-gutter-sm">
               {completedSettlements.slice(0, 10).map((settlement) => {
                 const isIOwe = settlement.fromMemberId === currentMemberId;
                 const otherParty = isIOwe
                   ? settlement.toMember
                   : settlement.fromMember;
                 return (
-                  <div
+                  <motion.div
                     key={settlement.id}
+                    variants={listItemVariants}
                     className="flex flex-col items-start gap-gutter-xs p-gutter-sm sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
@@ -726,10 +733,10 @@ export const SettlementPage: React.FC = () => {
                     <p className="text-body-md font-medium text-success money tabular-nums">
                       {formatCurrency(Number(settlement.amount))}
                     </p>
-                  </div>
+                  </motion.div>
                 );
               })}
-            </div>
+            </StaggerGroup>
           </CardContent>
         </Card>
       )}
@@ -737,11 +744,19 @@ export const SettlementPage: React.FC = () => {
       {!loadError && pendingSettlements.length === 0 && completedSettlements.length === 0 && (
         <Card>
           <CardContent className="py-gutter-xl text-center">
-            <EmptyState
-              icon={<Banknote className="h-5 w-5 text-on-surface-variant" />}
-              title="All settled up!"
-              description="No settlements are open for this group."
-            />
+            {groups.length === 0 ? (
+              <EmptyState
+                icon={<Banknote className="h-5 w-5 text-on-surface-variant" />}
+                title="No groups yet"
+                description="Join or create a group to start tracking settlements."
+              />
+            ) : (
+              <EmptyState
+                icon={<Banknote className="h-5 w-5 text-on-surface-variant" />}
+                title="All settled up!"
+                description="No settlements are open for this group."
+              />
+            )}
           </CardContent>
         </Card>
       )}
@@ -792,6 +807,6 @@ export const SettlementPage: React.FC = () => {
         onClose={() => setConfirmingSettlement(null)}
         onConfirm={handleConfirmNetted}
       />
-    </div>
+    </PageWrap>
   );
 };

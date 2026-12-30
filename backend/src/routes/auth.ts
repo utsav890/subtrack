@@ -205,6 +205,7 @@ router.post('/login', loginLimiter, validate(loginSchema), async (req: Request, 
 
     const groups = await prisma.group.findMany({
       where: {
+        isTrip: false,
         members: { some: { userId: user.id, status: 'ACTIVE' } },
       },
       select: { id: true, name: true, description: true, currency: true, createdAt: true },
@@ -325,6 +326,7 @@ router.get('/me', authenticate, async (req: Request, res: Response) => {
   try {
     const groups = await prisma.group.findMany({
       where: {
+        isTrip: false,
         members: { some: { userId: req.user!.id, status: 'ACTIVE' } },
       },
       select: { id: true, name: true, description: true, currency: true, createdAt: true },

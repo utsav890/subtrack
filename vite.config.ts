@@ -146,6 +146,7 @@ export default defineConfig(({ mode }) => {
         '/financial': apiTarget,
         '/personal-expenses': apiTarget,
         '/subscriptions': apiTarget,
+        '/trips': apiTarget,
         '/admin': apiTarget,
       },
     },

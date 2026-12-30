@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -125,17 +126,29 @@ export const NotificationBell: React.FC = () => {
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[10px] font-semibold flex items-center justify-center tabular-nums">
+          <motion.span
+            key={unreadCount}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+            className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[10px] font-semibold flex items-center justify-center tabular-nums"
+          >
             {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
+          </motion.span>
         )}
       </Button>
 
+      <AnimatePresence>
       {open && (
-        <div
+        <motion.div
+          key="notifications-popover"
           role="dialog"
           aria-label="Notifications"
-          className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[380px] max-h-[70vh] overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-lg z-50 flex flex-col"
+          initial={{ opacity: 0, y: -6, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.98 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[380px] sm:origin-top-right max-h-[70vh] overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-popover z-50 flex flex-col"
         >
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-outline-variant">
             <div className="flex items-center gap-2">
@@ -205,7 +218,7 @@ export const NotificationBell: React.FC = () => {
                   onClick={(event) => handleDismiss(event, notification.id)}
                   aria-label={`Dismiss ${notification.title}`}
                   title="Dismiss"
-                  className="mt-3 mr-2 shrink-0 min-h-8 min-w-8 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
+                  className="mt-2 mr-1 shrink-0 min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center transition-colors"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -220,8 +233,9 @@ export const NotificationBell: React.FC = () => {
           >
             View all notifications
           </Link>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 };

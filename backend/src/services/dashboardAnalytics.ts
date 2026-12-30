@@ -251,6 +251,7 @@ async function loadHistoryStart(): Promise<Date | null> {
 function confirmedPaymentWhere(start: Date, end: Date) {
   return {
     status: 'CONFIRMED' as const,
+    settlement: { group: { isTrip: false } },
     OR: [
       { confirmedAt: { gte: start, lt: end } },
       { confirmedAt: null, paidAt: { gte: start, lt: end } },
@@ -276,6 +277,7 @@ export async function getAdminMonthlyAnalytics(
       where: {
         deletedAt: null,
         reversedAt: null,
+        group: { isTrip: false },
         date: { gte: rangeStart, lt: rangeEnd },
       },
       select: { date: true, amount: true },
@@ -289,7 +291,7 @@ export async function getAdminMonthlyAnalytics(
       select: { createdAt: true },
     }),
     prisma.group.findMany({
-      where: { createdAt: { gte: rangeStart, lt: rangeEnd } },
+      where: { createdAt: { gte: rangeStart, lt: rangeEnd }, isTrip: false },
       select: { createdAt: true },
     }),
     loadHistoryStart(),
@@ -321,6 +323,7 @@ export async function getAdminDailyAnalytics(
       where: {
         deletedAt: null,
         reversedAt: null,
+        group: { isTrip: false },
         date: { gte: rangeStart, lt: rangeEnd },
       },
       select: { date: true, amount: true },
@@ -334,7 +337,7 @@ export async function getAdminDailyAnalytics(
       select: { createdAt: true },
     }),
     prisma.group.findMany({
-      where: { createdAt: { gte: rangeStart, lt: rangeEnd } },
+      where: { createdAt: { gte: rangeStart, lt: rangeEnd }, isTrip: false },
       select: { createdAt: true },
     }),
     loadHistoryStart(),

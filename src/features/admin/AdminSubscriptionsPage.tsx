@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -177,14 +179,15 @@ export const AdminSubscriptionsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <PageWrap className="max-w-6xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-64 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-6xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Subscription Management"
         subtitle="Manage recurring group subscriptions"
@@ -193,6 +196,7 @@ export const AdminSubscriptionsPage: React.FC = () => {
             variant="primary"
             leftIcon={<Plus className="h-4 w-4" />}
             onClick={() => setShowCreateDialog(true)}
+            disabled={groups.length === 0}
           >
             Create Subscription
           </Button>
@@ -256,23 +260,28 @@ export const AdminSubscriptionsPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           {subscriptions.length === 0 ? (
-            <EmptyState
-              icon={<Wallet className="h-5 w-5 text-on-surface-variant" />}
-              title="No subscriptions yet"
-              description="Create your first recurring subscription to auto-split costs among group members."
-              action={
-                <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
-                  Create Subscription
-                </Button>
-              }
-            />
+            !loadError && (
+              <EmptyState
+                icon={<Wallet className="h-5 w-5 text-on-surface-variant" />}
+                title="No subscriptions yet"
+                description={groups.length === 0
+                  ? 'No groups are available yet. Create a group before adding a subscription.'
+                  : 'Create your first recurring subscription to auto-split costs among group members.'}
+                action={groups.length > 0 ? (
+                  <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setShowCreateDialog(true)}>
+                    Create Subscription
+                  </Button>
+                ) : undefined}
+              />
+            )
           ) : (
-            <div className="space-y-0">
+            <StaggerGroup respectReducedMotion className="space-y-0">
               {subscriptions.map((sub) => {
-                                const isOverdue = new Date(sub.nextRenewalDate) < new Date();
-                                return (
-                  <div
+                const isOverdue = new Date(sub.nextRenewalDate) < new Date();
+                return (
+                  <motion.div
                     key={sub.id}
+                    variants={listItemVariants}
                     className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
@@ -352,10 +361,10 @@ export const AdminSubscriptionsPage: React.FC = () => {
                         />
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
-            </div>
+            </StaggerGroup>
           )}
         </CardContent>
       </Card>
@@ -421,6 +430,6 @@ export const AdminSubscriptionsPage: React.FC = () => {
           />
         </form>
       </Modal>
-    </div>
+    </PageWrap>
   );
 };

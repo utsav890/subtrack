@@ -95,6 +95,7 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
     if (!userGroupIds.includes(String(groupId))) throw ApiError.forbidden('Not a member of this group');
     where.groupId = String(groupId);
   }
+  if (!groupId) where.group = { isTrip: false };
   if (status) where.status = String(status).toUpperCase();
 
   const settlements = await prisma.settlement.findMany({

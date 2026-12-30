@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/domain';
@@ -25,6 +25,7 @@ export const adminNavItems: NavItem[] = [
 export const memberNavItems: NavItem[] = [
   { to: '/member/home', label: 'Home', icon: 'home' },
   { to: '/member/groups', label: 'Groups', icon: 'folder_shared' },
+  { to: '/member/trips', label: 'Trips', icon: 'luggage' },
   { to: '/member/personal', label: 'Personal', icon: 'account_balance_wallet' },
   { to: '/member/subscriptions', label: 'Subscriptions', icon: 'subscriptions' },
   { to: '/member/wrapped', label: 'Wrapped', icon: 'auto_awesome' },
@@ -53,6 +54,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const showAdminNav = !isMemberRoute && (isSuperAdmin || role === 'admin');
   const items = showAdminNav ? adminNavItems : memberNavItems;
   const isAdmin = showAdminNav;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCloseMobile?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
 
   const navContent = (
     <div
@@ -101,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             aria-label="Close navigation"
             className={[
-              'p-gutter-xs rounded-md lg:hidden cursor-pointer text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change',
+              'inline-flex h-11 w-11 items-center justify-center rounded-md lg:hidden cursor-pointer text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change',
             ].join(' ')}
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
@@ -185,24 +195,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
 
       {/* Mobile slide-over drawer */}
-      {mobileOpen && (
-        <AnimatePresence mode="wait">
+      <AnimatePresence>
+        {mobileOpen && (
           <motion.div
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            variants={slideInRight}
+            key="mobile-nav"
             className="fixed inset-0 z-50 flex lg:hidden"
           >
-            <div
-              className="fixed inset-0 bg-black/30 transition-opacity"
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-black/35"
               onClick={onCloseMobile}
               aria-hidden="true"
             />
-            <div className="relative z-10 w-64 h-full shadow-xl">{navContent}</div>
+            <motion.div
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              variants={slideInRight}
+              className="relative z-10 w-64 h-full shadow-popover"
+            >
+              {navContent}
+            </motion.div>
           </motion.div>
-        </AnimatePresence>
-      )}
+        )}
+      </AnimatePresence>
     </>
   );
 };

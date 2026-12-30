@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -289,14 +291,15 @@ export const SubscriptionsPage: React.FC = () => {
                   />
                 </div>
               ) : (
-                <div>
+                <StaggerGroup respectReducedMotion>
                   {subscriptions.map((subscription) => {
                     const amount = Number(subscription.amountPaise ?? subscription.amount ?? 0) / (subscription.amountPaise ? 100 : 1);
                     const isOverdue = subscription.isActive && new Date(subscription.nextRenewalDate) < new Date();
                     const participants = subscription.members || [];
                     return (
-                      <div
+                      <motion.div
                         key={subscription.id}
+                        variants={memberListItemVariants}
                         className="flex flex-col gap-gutter-md p-gutter-md border-b border-outline-variant/50 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="flex min-w-0 items-start gap-gutter-md">
@@ -350,10 +353,10 @@ export const SubscriptionsPage: React.FC = () => {
                             aria-label={`Cancel ${subscription.name}`}
                           />
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
-                </div>
+                </StaggerGroup>
               )}
             </CardContent>
           </Card>

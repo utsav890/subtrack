@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -72,6 +74,7 @@ export const AddExpensePage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -377,27 +380,46 @@ export const AddExpensePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-44 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   if (loadError) {
     return (
-      <div className="max-w-3xl mx-auto">
+      <PageWrap className="max-w-3xl mx-auto">
         <EmptyState
           icon={<AlertCircle className="h-5 w-5 text-on-surface-variant" />}
           title="Unable to load members"
           description={loadError}
-          action={<Button onClick={loadMembers}>Retry</Button>}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+              <Button onClick={loadMembers}>Try again</Button>
+              <Button variant="tertiary" onClick={() => navigate(-1)}>Go Back</Button>
+            </div>
+          }
         />
-      </div>
+      </PageWrap>
+    );
+  }
+
+  if (members.length === 0) {
+    return (
+      <PageWrap className="max-w-3xl mx-auto">
+        <EmptyState
+          icon={<AlertCircle className="h-5 w-5 text-on-surface-variant" />}
+          title="No members in this group"
+          description="Add at least one member before you create an expense."
+          action={<Button onClick={() => navigate(`/member/groups/${groupId}`)}>Back to group</Button>}
+        />
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-3xl mx-auto space-y-gutter-lg">
       <PageHeading
         title="Add Expense"
         subtitle="Split costs with your group"
@@ -416,7 +438,12 @@ export const AddExpensePage: React.FC = () => {
       <ReceiptScanDialog open={scanOpen} onClose={() => setScanOpen(false)} onApply={handleApplyReceipt} />
 
       {receiptMeta && (formData.splitMethod === 'item' || formData.amount) && (
-        <div className={`rounded-lg border p-3 flex items-start gap-2 ${receiptMeta.lowConfidence ? 'border-warning/50 bg-warning/5' : 'border-outline-variant bg-surface-container-lowest'}`}>
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+          className={`rounded-lg border p-3 flex items-start gap-2 ${receiptMeta.lowConfidence ? 'border-warning/50 bg-warning/5' : 'border-outline-variant bg-surface-container-lowest'}`}
+        >
           <AlertCircle className={`h-4 w-4 shrink-0 mt-0.5 ${receiptMeta.lowConfidence ? 'text-warning' : 'text-on-surface-variant'}`} aria-hidden="true" />
           <div className="min-w-0 text-body-sm">
             <p className="font-medium text-on-surface">Receipt data applied — review before saving</p>
@@ -441,7 +468,7 @@ export const AddExpensePage: React.FC = () => {
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
-        </div>
+        </motion.div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-gutter-lg">
@@ -886,7 +913,7 @@ export const AddExpensePage: React.FC = () => {
                 {formData.splitMethod === 'custom' && 'Enter custom amounts:'}
                 {formData.splitMethod === 'item' && 'Member shares from item assignments and proportional charges:'}
               </p>
-              <div className="space-y-gutter-xs">
+              <StaggerGroup respectReducedMotion className="space-y-gutter-xs">
                 {effectiveParticipants.map((memberId) => {
                   const member = members.find((m) => m.id === memberId);
                   const sharePaise = effectiveSharesPaise[memberId] ?? 0;
@@ -896,8 +923,9 @@ export const AddExpensePage: React.FC = () => {
                     : isSinglePayer ? effectiveTotalPaise : 0;
 
                   return (
-                    <div
+                    <motion.div
                       key={memberId}
+                      variants={listItemVariants}
                       className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-sm rounded-md bg-surface-container-low"
                     >
                       <div className="flex min-w-0 items-center gap-gutter-sm">
@@ -969,10 +997,10 @@ export const AddExpensePage: React.FC = () => {
                           {formatCurrency(sharePaise / 100)}
                         </span>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
-              </div>
+              </StaggerGroup>
               <div className="flex items-center justify-between mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
                 <span className="text-label-md font-label text-on-surface">Total shares</span>
                 <span className={`text-title-md font-title money tabular-nums ${sharesMatch ? 'text-on-surface' : 'text-danger'}`}>
@@ -1017,6 +1045,6 @@ export const AddExpensePage: React.FC = () => {
           </Button>
         </div>
       </form>
-    </div>
+    </PageWrap>
   );
 };

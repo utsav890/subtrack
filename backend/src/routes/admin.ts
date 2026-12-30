@@ -108,19 +108,19 @@ router.get('/dashboard', async (req: Request, res: Response) => {
       analyticsDaily,
     ] = await Promise.all([
       prisma.user.count(),
-      prisma.group.count(),
-      prisma.expense.count({ where: { deletedAt: null, reversedAt: null } }),
-      prisma.expense.aggregate({ where: { deletedAt: null, reversedAt: null }, _sum: { amount: true } }),
-      prisma.settlement.count({ where: { status: { not: 'COMPLETED' } } }),
-      prisma.settlement.count({ where: { status: 'COMPLETED' } }),
+      prisma.group.count({ where: { isTrip: false } }),
+      prisma.expense.count({ where: { deletedAt: null, reversedAt: null, group: { isTrip: false } } }),
+      prisma.expense.aggregate({ where: { deletedAt: null, reversedAt: null, group: { isTrip: false } }, _sum: { amount: true } }),
+      prisma.settlement.count({ where: { status: { not: 'COMPLETED' }, group: { isTrip: false } } }),
+      prisma.settlement.count({ where: { status: 'COMPLETED', group: { isTrip: false } } }),
       prisma.user.count({ where: { groupMembers: { some: { status: 'ACTIVE' } } } }),
-      prisma.group.count({ where: { members: { some: { status: 'ACTIVE' } } } }),
+      prisma.group.count({ where: { members: { some: { status: 'ACTIVE' } }, isTrip: false } }),
       prisma.subscription.count(),
       prisma.subscription.count({ where: { isActive: true } }),
       prisma.billingCycle.count({ where: { status: 'PENDING' } }),
       prisma.user.findMany({ take: 5, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, email: true, createdAt: true, role: true } }),
-      prisma.expense.findMany({ where: { deletedAt: null, reversedAt: null }, take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
-      prisma.group.findMany({ select: { id: true } }),
+      prisma.expense.findMany({ where: { deletedAt: null, reversedAt: null, group: { isTrip: false } }, take: 5, orderBy: { createdAt: 'desc' }, include: { group: { select: { name: true } }, paidBy: { select: { name: true } } } }),
+      prisma.group.findMany({ where: { isTrip: false }, select: { id: true } }),
       prisma.payment.aggregate({ where: { status: 'CONFIRMED' }, _sum: { amount: true } }),
       prisma.feedback.count({ where: { status: { in: ['open', 'in-progress'] } } }),
       prisma.user.count({
@@ -130,6 +130,7 @@ router.get('/dashboard', async (req: Request, res: Response) => {
         },
       }),
       prisma.settlement.findMany({
+        where: { group: { isTrip: false } },
         take: 5,
         orderBy: { createdAt: 'desc' },
         include: {
@@ -376,7 +377,7 @@ router.get('/groups', async (req: Request, res: Response) => {
   try {
     const { limit = '50', offset = '0', search } = req.query;
 
-    const where = search ? { name: { contains: search as string } } : {};
+    const where: any = { isTrip: false, ...(search ? { name: { contains: search as string } } : {}) };
 
     const [groups, total] = await Promise.all([
       prisma.group.findMany({
@@ -518,6 +519,7 @@ router.get('/expenses', async (req: Request, res: Response) => {
 
     const where: any = {};
     if (groupId) where.groupId = groupId;
+    else where.group = { isTrip: false };
     if (category) where.category = category;
     if (includeDeleted !== 'true') {
       where.deletedAt = null;
@@ -554,6 +556,7 @@ router.get('/settlements', async (req: Request, res: Response) => {
     const where: any = {};
     if (status) where.status = status;
     if (groupId) where.groupId = groupId;
+    else where.group = { isTrip: false };
 
     const [settlements, total] = await Promise.all([
       prisma.settlement.findMany({

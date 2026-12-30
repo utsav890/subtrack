@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -50,6 +51,7 @@ function monthLabel(key: string): string {
 }
 
 export const PersonalExpensesPage: React.FC = () => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { showToast } = useToast();
   const [month, setMonth] = useState(currentMonthKey());
   const [expenses, setExpenses] = useState<PersonalExpense[]>([]);
@@ -283,9 +285,11 @@ export const PersonalExpensesPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-gutter-sm h-2 w-full rounded-full bg-surface-container-high overflow-hidden">
-                  <div
+                  <motion.div
+                    initial={{ width: prefersReducedMotion ? `${Math.min(100, summary.utilizationPercent)}%` : 0 }}
+                    animate={{ width: `${Math.min(100, summary.utilizationPercent)}%` }}
+                    transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                     className={`h-full rounded-full ${summary.overBudget ? 'bg-danger' : 'bg-accent'}`}
-                    style={{ width: `${Math.min(100, summary.utilizationPercent)}%` }}
                   />
                 </div>
               </CardContent>
@@ -302,7 +306,7 @@ export const PersonalExpensesPage: React.FC = () => {
                   <div className="space-y-gutter-sm">
                     {summary.categoryBreakdown
                       .filter((row) => row.spentPaise > 0)
-                      .map((row) => (
+                      .map((row, index) => (
                         <div key={row.category} className="space-y-1">
                           <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
                             <span className="flex items-center gap-gutter-sm text-on-surface">
@@ -314,7 +318,12 @@ export const PersonalExpensesPage: React.FC = () => {
                             </span>
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
-                            <div className="h-full rounded-full bg-accent" style={{ width: `${row.percentage}%` }} />
+                            <motion.div
+                              initial={{ width: prefersReducedMotion ? `${row.percentage}%` : 0 }}
+                              animate={{ width: `${row.percentage}%` }}
+                              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                              className="h-full rounded-full bg-accent"
+                            />
                           </div>
                         </div>
                       ))}
@@ -332,7 +341,7 @@ export const PersonalExpensesPage: React.FC = () => {
               <CardContent>
                 {summary && summary.trends && summary.trends.length > 0 ? (
                   <div className="flex items-end justify-between gap-gutter-sm h-40">
-                    {summary.trends.map((row) => {
+                    {summary.trends.map((row, index) => {
                       const max = Math.max(...summary.trends.map((item) => item.spentPaise), 1);
                       const height = Math.max(4, Math.round((row.spentPaise / max) * 100));
                       return (
@@ -341,9 +350,11 @@ export const PersonalExpensesPage: React.FC = () => {
                             {row.spentPaise > 0 ? formatCurrency(row.spent) : '—'}
                           </span>
                           <div className="w-full flex items-end h-24">
-                            <div
+                            <motion.div
+                              initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
+                              animate={{ height: `${height}%` }}
+                              transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
                               className={`w-full rounded-t-md ${row.month === month ? 'bg-accent' : 'bg-surface-container-high'}`}
-                              style={{ height: `${height}%` }}
                               title={`${monthLabel(row.month)}: ${formatCurrency(row.spent)}`}
                             />
                           </div>

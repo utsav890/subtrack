@@ -269,6 +269,9 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
     if (!userGroupIds.includes(String(groupId))) throw ApiError.forbidden('Not a member of this group');
     where.groupId = String(groupId);
   }
+  // Trip expenses live in our isolated group namespace. Without an explicit
+  // groupId, general expense lists must not include them.
+  if (!groupId) where.group = { isTrip: false };
   if (category) where.category = String(category).toUpperCase();
 
   const expenses = await prisma.expense.findMany({

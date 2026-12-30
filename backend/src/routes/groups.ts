@@ -56,6 +56,7 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
 
   if (isSuperAdmin) {
     const groups = await prisma.group.findMany({
+      where: { isTrip: false },
       orderBy: { createdAt: 'desc' },
       include: {
         _count: { select: { members: true, expenses: true } },
@@ -66,7 +67,7 @@ router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) =
   }
 
   const memberships = await prisma.groupMember.findMany({
-    where: { userId: req.user!.id, status: 'ACTIVE' },
+    where: { userId: req.user!.id, status: 'ACTIVE', group: { isTrip: false } },
     include: {
       group: {
         include: {

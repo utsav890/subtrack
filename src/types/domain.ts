@@ -226,3 +226,44 @@ export interface MemberDashboardData {
   recentExpenses: Expense[];
   pendingSettlements: Settlement[];
 }
+export type TripStatus = 'upcoming' | 'active' | 'completed' | 'archived';
+
+export interface TripSummary {
+  id: string;
+  groupId: string;
+  name: string;
+  destination: string;
+  description?: string | null;
+  startDate: string;
+  endDate: string;
+  coverImageUrl?: string | null;
+  budgetPaise: number | null;
+  budget?: number | null;
+  currency: string;
+  status: TripStatus;
+  storedStatus?: string;
+  creatorId: string;
+  creator?: { id: string; name: string; email?: string };
+  createdAt: string;
+  updatedAt: string;
+  memberCount: number;
+  totalSpentPaise: number;
+  myContributionPaise: number;
+  myNetBalancePaise: number;
+  myRole?: string;
+}
+
+export interface TripItineraryItem {
+  id: string;
+  tripId: string;
+  title: string;
+  date: string;
+  time?: string | null;
+  location?: string | null;
+  description?: string | null;
+  estimatedCostPaise?: number | null;
+  notes?: string | null;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}

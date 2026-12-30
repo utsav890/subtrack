@@ -145,6 +145,11 @@
   --transition-state-change: 120ms;
   --transition-surface-enter: 220ms;
   --transition-surface-exit: 150ms;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgba(23, 25, 35, 0.04), 0 1px 3px rgba(23, 25, 35, 0.03);
+  --shadow-card-hover: 0 2px 4px rgba(23, 25, 35, 0.05), 0 6px 16px rgba(23, 25, 35, 0.06);
+  --shadow-popover: 0 4px 12px rgba(23, 25, 35, 0.08), 0 12px 32px rgba(23, 25, 35, 0.12);
 }
 
 :root[data-theme='dark'] {
@@ -183,9 +188,22 @@
   --color-text-on-surface-container-high: #D0D2D9;
 }
 
-html[data-theme='dark'] :focus-visible {
-  outline: 2px solid var(--color-accent);
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+html[data-theme='dark'] :focus-visible {
+  outline-color: var(--color-accent);
 }
 
 @layer base {
@@ -204,6 +222,7 @@ html[data-theme='dark'] :focus-visible {
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-headline);
+    text-wrap: balance;
   }
 
   .font-display { font-family: var(--font-display); }

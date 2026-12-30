@@ -27,7 +27,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
-import { listItemVariants, StaggerGroup } from '../../components/ui/Motion';
+import { PageWrap, listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 import { formatRelativeDate, formatShortDate } from '../../utils/format';
 
 interface User {
@@ -301,14 +301,15 @@ export const AdminUsersPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-56 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-gutter-lg">
+    <PageWrap className="max-w-4xl mx-auto space-y-gutter-lg">
       {loadError && (
         <StateBanner
           variant="error"
@@ -864,6 +865,6 @@ export const AdminUsersPage: React.FC = () => {
           </p>
         </form>
       </Modal>
-    </div>
+    </PageWrap>
   );
 };

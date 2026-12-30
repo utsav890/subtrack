@@ -15,9 +15,9 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent text-on-accent hover:opacity-90 active:opacity-70 border border-transparent focus-visible:ring-2 focus-visible:ring-accent/30',
+    'bg-accent text-on-accent shadow-xs hover:brightness-95 active:brightness-90 border border-transparent focus-visible:ring-2 focus-visible:ring-accent/30',
   secondary:
-    'bg-primary text-on-primary hover:bg-secondary active:bg-primary focus-visible:ring-2 focus-visible:ring-primary/20',
+    'bg-primary text-on-primary shadow-xs hover:bg-secondary active:bg-primary focus-visible:ring-2 focus-visible:ring-primary/20',
   tertiary:
     'bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container active:bg-surface-container-low focus-visible:ring-2 focus-visible:ring-primary/20',
   ghost:
@@ -35,7 +35,7 @@ const sizeClasses: Record<ButtonSize, string> = {
 
 const Spinner = ({ className = '' }: { className?: string }) => (
   <svg
-    className={`w-4 h-4 ${className}`}
+    className={`w-4 h-4 animate-spin ${className}`}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -75,8 +75,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
+        whileHover={isDisabled ? undefined : { scale: 1.02 }}
+        whileTap={isDisabled ? undefined : { scale: 0.98 }}
         className={[
           'inline-flex items-center justify-center whitespace-nowrap transition-colors duration-state-change outline-none select-none cursor-pointer',
           'disabled:bg-surface-container-high disabled:text-on-surface-variant disabled:border-outline-variant disabled:opacity-100 disabled:cursor-not-allowed',

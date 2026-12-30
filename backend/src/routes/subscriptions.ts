@@ -62,7 +62,7 @@ async function requireSubscriptionAccess(subscriptionId: string, userId: string)
 
 router.get('/', authenticate, asyncHandler(async (req: Request, res: Response) => {
   const memberships = await prisma.groupMember.findMany({
-    where: { userId: req.user!.id, status: 'ACTIVE' },
+    where: { userId: req.user!.id, status: 'ACTIVE', group: { isTrip: false } },
     select: { groupId: true },
   });
   const groupIds = memberships.map((membership) => membership.groupId);

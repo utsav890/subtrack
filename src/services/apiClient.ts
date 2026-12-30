@@ -1005,6 +1005,66 @@ const realApiClient = {
     return fetchApi(`/groups/${groupId}`);
   },
 
+  // Trip Mode
+  async listTrips() {
+    return fetchApi<any>('/trips');
+  },
+
+  async createTrip(data: {
+    name: string;
+    destination: string;
+    description?: string;
+    startDate: string;
+    endDate: string;
+    budget?: number | string | null;
+    currency?: string;
+    coverImageUrl?: string;
+    memberIds?: string[];
+  }) {
+    return fetchApi<{ trip: any }>('/trips', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async getTrip(tripId: string) {
+    return fetchApi<any>(`/trips/${tripId}`);
+  },
+
+  async updateTrip(tripId: string, data: Record<string, unknown>) {
+    return fetchApi<{ trip: any }>(`/trips/${tripId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async inviteTripMember(tripId: string, email: string) {
+    return fetchApi<{ member: any }>(`/trips/${tripId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async createItineraryItem(tripId: string, data: Record<string, unknown>) {
+    return fetchApi<{ item: any }>(`/trips/${tripId}/itinerary`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async updateItineraryItem(tripId: string, itemId: string, data: Record<string, unknown>) {
+    return fetchApi<{ item: any }>(`/trips/${tripId}/itinerary/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  async deleteItineraryItem(tripId: string, itemId: string) {
+    return fetchApi<{ success: boolean }>(`/trips/${tripId}/itinerary/${itemId}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Admin
   async adminListUsers() {
     return (await fetchApiList<User>('/admin/users', 'users')).map(normalizeUser);

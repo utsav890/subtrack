@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import type { NettedBreakdownItem } from '../../types/domain';
 import { formatCurrency, formatShortDate } from '../../utils/format';
@@ -33,6 +34,7 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
   toMemberName,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   if (!breakdown || breakdown.length === 0) return null;
 
@@ -52,7 +54,7 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="inline-flex items-center gap-1 text-label-sm font-label text-primary hover:underline cursor-pointer"
+        className="inline-flex items-center gap-1 min-h-11 sm:min-h-0 -my-3 sm:my-0 text-label-sm font-label text-primary hover:underline cursor-pointer"
         aria-expanded={expanded}
       >
         {expanded ? (
@@ -68,7 +70,16 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
         )}
       </button>
 
+      <AnimatePresence initial={false}>
       {expanded && (
+        <motion.div
+          key="breakdown"
+          initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="overflow-hidden"
+        >
         <div className="mt-2 rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-3 text-body-sm">
           {/* Reconciliation summary */}
           <div className="space-y-1.5 rounded-md bg-surface-container-lowest p-2.5 text-body-xs">
@@ -163,7 +174,9 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
             ))}
           </div>
         </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 };

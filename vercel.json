@@ -82,6 +82,14 @@
       "destination": "https://subtrack-api-w248.onrender.com/subscriptions/:path*"
     },
     {
+      "source": "/trips",
+      "destination": "https://subtrack-api-w248.onrender.com/trips"
+    },
+    {
+      "source": "/trips/:path*",
+      "destination": "https://subtrack-api-w248.onrender.com/trips/:path*"
+    },
+    {
       "source": "/admin/:path*",
       "has": [
         {

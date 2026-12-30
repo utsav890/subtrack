@@ -171,7 +171,7 @@ export async function getUserGlobalBalances(userId: string): Promise<{
   groupBalances: { groupId: string; groupName: string; balance: Decimal; balancePaise: number }[];
 }> {
   const memberships = await prisma.groupMember.findMany({
-    where: { userId, status: 'ACTIVE' },
+    where: { userId, status: 'ACTIVE', group: { isTrip: false } },
     select: { id: true, groupId: true, group: { select: { name: true } } },
   });
 

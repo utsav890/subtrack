@@ -81,6 +81,12 @@ const MonthlyWrappedPage = lazyWithRetry(() =>
 const SubscriptionsPage = lazyWithRetry(() =>
   import('./features/member/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage }))
 );
+const TripsPage = lazyWithRetry(() =>
+  import('./features/trips/TripsPage').then((m) => ({ default: m.TripsPage }))
+);
+const TripDetailPage = lazyWithRetry(() =>
+  import('./features/trips/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
+);
 const AdminSettlementsPage = lazyWithRetry(() =>
   import('./features/admin/SettlementsPage').then((m) => ({ default: m.AdminSettlementsPage }))
 );
@@ -376,6 +382,8 @@ const AppRoutes: React.FC = () => {
                       <Route path="/member/subscriptions" element={<ErrorBoundary><SubscriptionsPage /></ErrorBoundary>} />
                       <Route path="/member/profile" element={<ErrorBoundary><MemberProfilePage /></ErrorBoundary>} />
                       <Route path="/member/feedback" element={<ErrorBoundary><FeedbackPage /></ErrorBoundary>} />
+                      <Route path="/member/trips" element={<ErrorBoundary><TripsPage /></ErrorBoundary>} />
+                      <Route path="/member/trips/:tripId" element={<ErrorBoundary><TripDetailPage /></ErrorBoundary>} />
 
                       {/* Admin routes */}
                       <Route path="/admin/dashboard" element={<AdminRoute><ErrorBoundary><AdminDashboardPage /></ErrorBoundary></AdminRoute>} />

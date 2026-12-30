@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PageWrap } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Avatar, AVATAR_PRESETS } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -580,14 +581,15 @@ export const MemberProfilePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <PageWrap className="max-w-2xl mx-auto space-y-gutter-lg" aria-busy="true">
+        <div className="h-8 w-40 rounded-lg bg-surface-container-high shimmer" aria-hidden="true" />
         <LoadingSkeleton variant="overview" />
-      </div>
+      </PageWrap>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4 sm:space-y-gutter-lg min-w-0">
+    <PageWrap className="max-w-2xl mx-auto space-y-4 sm:space-y-gutter-lg min-w-0">
       <PageHeading title="Profile" subtitle="Manage your account settings" />
 
       {/* Profile Header + Avatar */}
@@ -1342,6 +1344,6 @@ export const MemberProfilePage: React.FC = () => {
           />
         </form>
       </Modal>
-    </div>
+    </PageWrap>
   );
 };
