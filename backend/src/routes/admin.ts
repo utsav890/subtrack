@@ -1178,6 +1178,26 @@ router.post(
       category: 'EXPENSE',
     });
 
+    try {
+      const { notifyExpenseEvent } = await import('../services/notifications');
+      const recipients = subscription.group.members
+        .map((member: any) => member.user?.id)
+        .filter((userId: string | undefined): userId is string => Boolean(userId) && userId !== req.user!.id);
+      await notifyExpenseEvent({
+        eventType: 'recurring_expense_created',
+        groupId: subscription.groupId,
+        groupName: subscription.group.name,
+        expenseId: expense.id,
+        expenseTitle: expense.title,
+        amountPaise: Math.round(Number(expense.amount) * 100),
+        actorName: req.user!.name,
+        recipientUserIds: recipients,
+        dedupeId: expense.id,
+      });
+    } catch (error) {
+      console.error('Failed to create renewal notifications:', error);
+    }
+
     res.json({
       success: true,
       expense,

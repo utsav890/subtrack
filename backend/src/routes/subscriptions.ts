@@ -13,6 +13,7 @@ import {
   renewSubscription,
   subscriptionInclude,
 } from '../services/subscriptionService';
+import { getActiveGroupRecipients, notifyExpenseEvent } from '../services/notifications';
 
 const router = Router();
 
@@ -179,6 +180,25 @@ router.post('/:id/renew', authenticate, asyncHandler(async (req: Request, res: R
     category: 'EXPENSE',
     groupId: subscription.groupId,
   });
+  if (!result.alreadyProcessed && result.expense) {
+    try {
+      const recipients = await getActiveGroupRecipients(subscription.groupId, req.user!.id);
+      const group = await prisma.group.findUnique({ where: { id: subscription.groupId }, select: { name: true } });
+      await notifyExpenseEvent({
+        eventType: 'recurring_expense_created',
+        groupId: subscription.groupId,
+        groupName: group?.name ?? 'your group',
+        expenseId: result.expense.id,
+        expenseTitle: result.expense.title,
+        amountPaise: Math.round(Number(result.expense.amount) * 100),
+        actorName: req.user!.name,
+        recipientUserIds: recipients,
+        dedupeId: result.expense.id,
+      });
+    } catch (error) {
+      console.error('Failed to create renewal notifications:', error);
+    }
+  }
   res.json(result);
 }));
 

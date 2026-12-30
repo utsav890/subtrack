@@ -4,6 +4,7 @@ import { Compass, WifiOff } from 'lucide-react';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { memberPageVariants, pageVariants } from './components/ui/Motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NotificationProvider } from './context/NotificationContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ToastProvider } from './context/ToastContext';
 import { ToastContainer } from './components/ui/Toast';
@@ -64,6 +65,9 @@ const FeedbackPage = lazyWithRetry(() =>
 );
 const TransactionHistoryPage = lazyWithRetry(() =>
   import('./features/member/TransactionHistoryPage').then((m) => ({ default: m.TransactionHistoryPage }))
+);
+const NotificationCentrePage = lazyWithRetry(() =>
+  import('./features/member/NotificationCentrePage').then((m) => ({ default: m.NotificationCentrePage }))
 );
 const MemberProfilePage = lazyWithRetry(() =>
   import('./features/member/MemberProfilePage').then((m) => ({ default: m.MemberProfilePage }))
@@ -367,6 +371,7 @@ const AppRoutes: React.FC = () => {
                       <Route path="/member/expenses/:expenseId" element={<ErrorBoundary><ExpenseDetailPage /></ErrorBoundary>} />
                       <Route path="/member/settlements" element={<ErrorBoundary><SettlementPage /></ErrorBoundary>} />
                       <Route path="/member/activity" element={<ErrorBoundary><TransactionHistoryPage /></ErrorBoundary>} />
+                      <Route path="/member/notifications" element={<ErrorBoundary><NotificationCentrePage /></ErrorBoundary>} />
                       <Route path="/member/personal" element={<ErrorBoundary><PersonalExpensesPage /></ErrorBoundary>} />
                       <Route path="/member/subscriptions" element={<ErrorBoundary><SubscriptionsPage /></ErrorBoundary>} />
                       <Route path="/member/profile" element={<ErrorBoundary><MemberProfilePage /></ErrorBoundary>} />
@@ -401,15 +406,17 @@ export function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <AppStateProvider>
-            <MotionConfig reducedMotion="user">
-              <OnlineOnly>
-                <AppRoutes />
-                <ToastContainer />
-                <UpdateNotification />
-              </OnlineOnly>
-            </MotionConfig>
-          </AppStateProvider>
+          <NotificationProvider>
+            <AppStateProvider>
+              <MotionConfig reducedMotion="user">
+                <OnlineOnly>
+                  <AppRoutes />
+                  <ToastContainer />
+                  <UpdateNotification />
+                </OnlineOnly>
+              </MotionConfig>
+            </AppStateProvider>
+          </NotificationProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

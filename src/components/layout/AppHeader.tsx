@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
 import { getSystemPrefersDark, resolveThemePreference } from '../../utils/theme';
+import { NotificationBell } from './NotificationBell';
 
 interface AppHeaderProps {
   onOpenMobileNav: () => void;
@@ -67,6 +68,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-gutter-sm shrink-0">
+        {user && <NotificationBell />}
         {user && (
           <Button
             variant="ghost"

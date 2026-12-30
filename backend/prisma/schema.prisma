@@ -39,6 +39,7 @@ enum SplitMethod {
   PERCENTAGE
   EXACT
   SHARES
+  ITEM
 }
 
 enum SettlementStatus {
@@ -183,6 +184,7 @@ model GroupMember {
   expensePayers ExpensePayer[]
   ownedSubscriptions Subscription[] @relation("SubscriptionOwner")
   subscriptionMembers SubscriptionMember[]
+  itemAssignments ExpenseItemAssignment[]
 
   @@unique([groupId, userId])
   @@index([groupId])
@@ -203,6 +205,11 @@ model Expense {
   description   String?
   createdById   String        // User ID
   idempotencyKey String?      @unique
+  subtotalPaise BigInt?
+  taxPaise      BigInt?
+  discountPaise BigInt?
+  tipPaise      BigInt?
+  additionalChargePaise BigInt?
   deletedAt     DateTime?
   reversedAt    DateTime?
   createdAt     DateTime      @default(now())
@@ -219,11 +226,42 @@ model Expense {
   settlements   Settlement[]
   billingCycles BillingCycle[]
   transactions  FinancialTransaction[]
+  items         ExpenseItem[]
 
   @@index([groupId])
   @@index([paidById])
   @@index([createdById])
   @@index([date])
+}
+
+model ExpenseItem {
+  id          String   @id @default(cuid())
+  expenseId   String
+  name        String
+  quantity    Int      @default(1)
+  unitPricePaise BigInt
+  totalPaise  BigInt
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  expense     Expense     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  assignments ExpenseItemAssignment[]
+
+  @@index([expenseId])
+}
+
+model ExpenseItemAssignment {
+  id         String @id @default(cuid())
+  itemId     String
+  memberId   String
+  sharePaise BigInt
+
+  item       ExpenseItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  member     GroupMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([itemId, memberId])
+  @@index([itemId])
+  @@index([memberId])
 }
 
 model ExpenseShare {
@@ -334,7 +372,11 @@ model Notification {
   body      String
   read      Boolean          @default(false)
   type      NotificationType
+  eventType String?
+  actionUrl String?
+  groupId   String?
   relatedId String?
+  dedupeKey String?          @unique
   createdAt DateTime         @default(now())
 
   // Relations
@@ -343,6 +385,8 @@ model Notification {
   @@index([userId])
   @@index([read])
   @@index([createdAt])
+  @@index([eventType])
+  @@index([groupId])
 }
 
 model Activity {

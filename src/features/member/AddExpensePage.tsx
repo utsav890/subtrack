@@ -17,9 +17,11 @@ import {
   toPaise,
   weightToUnits,
 } from '../../utils/money';
-import { X, Save, Calculator, AlertCircle } from 'lucide-react';
+import { X, Save, Calculator, AlertCircle, ScanLine, Plus, Copy, Trash2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import type { ExpenseCategory, SplitMethod } from '../../types/domain';
+import { previewItemSplit, type ItemChargeDraft, type ItemDraft } from '../../utils/itemSplit';
+import { ReceiptScanDialog, type ReceiptScanApply } from './ReceiptScanDialog';
 
 interface GroupMember {
   id: string;
@@ -48,7 +50,16 @@ const SPLIT_METHODS: Array<{ value: SplitMethod; label: string }> = [
   { value: 'percentage', label: 'Percentage' },
   { value: 'exact', label: 'Exact' },
   { value: 'shares', label: 'Shares' },
+  { value: 'item', label: 'By Item' },
 ];
+
+function newItemId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const EMPTY_ITEM_CHARGES: ItemChargeDraft = { tax: '', discount: '', tip: '', additionalCharge: '' };
 
 function equalPercentages(memberIds: string[]): Record<string, string> {
   if (memberIds.length === 0) return {};
@@ -67,6 +78,10 @@ export const AddExpensePage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [payerMode, setPayerMode] = useState<'single' | 'multiple'>('single');
   const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<ItemDraft[]>([]);
+  const [itemCharges, setItemCharges] = useState<ItemChargeDraft>(EMPTY_ITEM_CHARGES);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [receiptMeta, setReceiptMeta] = useState<{ warnings: string[]; lowConfidence: boolean } | null>(null);
 
   const [formData, setFormData] = useState<FormData>({
     title: '',
@@ -149,8 +164,15 @@ export const AddExpensePage: React.FC = () => {
     return amounts;
   })();
 
-  const totalSharesPaise = Object.values(sharesPaise).reduce((sum, value) => sum + value, 0);
-  const sharesMatch = totalPaise > 0 && totalSharesPaise === totalPaise;
+  const itemPreview = previewItemSplit(items, itemCharges);
+  const isItemSplit = formData.splitMethod === 'item';
+  const effectiveTotalPaise = isItemSplit ? itemPreview.totalPaise : totalPaise;
+  const effectiveSharesPaise: Record<string, number> = isItemSplit ? itemPreview.shares : sharesPaise;
+  const effectiveParticipants = isItemSplit ? itemPreview.participants : formData.participants;
+  const totalSharesPaise = Object.values(effectiveSharesPaise).reduce((sum, value) => sum + value, 0);
+  const sharesMatch = isItemSplit
+    ? itemPreview.errors.length === 0 && itemPreview.sharesMatch
+    : totalPaise > 0 && totalSharesPaise === totalPaise;
 
   const individualPayers = members
     .map((member) => ({ memberId: member.id, amountPaise: toPaise(payerAmounts[member.id] ?? '0') ?? -1 }))
@@ -158,12 +180,12 @@ export const AddExpensePage: React.FC = () => {
   const payerTotalPaise = individualPayers.reduce((sum, row) => sum + row.amountPaise, 0);
   const payersValid = payerMode === 'single'
     ? Boolean(formData.paidBy)
-    : individualPayers.length > 0 && payerTotalPaise === totalPaise;
+    : individualPayers.length > 0 && payerTotalPaise === effectiveTotalPaise;
 
   const isValid = Boolean(
     formData.title.trim()
-    && totalPaise > 0
-    && formData.participants.length > 0
+    && effectiveTotalPaise > 0
+    && effectiveParticipants.length > 0
     && sharesMatch
     && payersValid,
   );
@@ -183,10 +205,19 @@ export const AddExpensePage: React.FC = () => {
         ? Object.fromEntries(formData.participants.map((id) => [id, formData.shareWeights[id] || '0']))
         : undefined;
 
+      const itemsPayload = isItemSplit
+        ? itemPreview.items.map((item) => ({
+          name: item.name,
+          quantity: item.quantity,
+          unitPrice: (item.unitPricePaise / 100).toFixed(2),
+          assignments: item.assignments.map((assignment) => ({ memberId: assignment.memberId })),
+        }))
+        : undefined;
+
       await apiClient.createExpense({
         groupId: groupId!,
         title: formData.title.trim(),
-        amount: totalPaise / 100,
+        amount: effectiveTotalPaise / 100,
         category: formData.category,
         date: new Date(formData.date).toISOString(),
         paidBy: payerMode === 'single' ? formData.paidBy : individualPayers[0]?.memberId,
@@ -196,11 +227,16 @@ export const AddExpensePage: React.FC = () => {
             amount: (row.amountPaise / 100).toFixed(2),
           }))
           : undefined,
-        participants: formData.participants,
+        participants: effectiveParticipants,
         splitMethod: formData.splitMethod,
         customShares: exactShares,
         percentageShares,
         shareWeights,
+        items: itemsPayload,
+        taxAmount: isItemSplit && itemCharges.tax.trim() ? itemCharges.tax.trim() : undefined,
+        discountAmount: isItemSplit && itemCharges.discount.trim() ? itemCharges.discount.trim() : undefined,
+        tipAmount: isItemSplit && itemCharges.tip.trim() ? itemCharges.tip.trim() : undefined,
+        additionalCharge: isItemSplit && itemCharges.additionalCharge.trim() ? itemCharges.additionalCharge.trim() : undefined,
         description: formData.description.trim() || undefined,
       });
       navigate(`/member/groups/${groupId}`);
@@ -214,6 +250,80 @@ export const AddExpensePage: React.FC = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const addItem = () => {
+    const defaultAssignees = formData.participants.length > 0
+      ? formData.participants
+      : formData.paidBy
+        ? [formData.paidBy]
+        : [];
+    setItems((prev) => [
+      ...prev,
+      { id: newItemId(), name: '', quantity: '1', unitPrice: '', assignedMemberIds: defaultAssignees },
+    ]);
+  };
+
+  const updateItem = (itemId: string, patch: Partial<ItemDraft>) => {
+    setItems((prev) => prev.map((item) => (item.id === itemId ? { ...item, ...patch } : item)));
+  };
+
+  const removeItem = (itemId: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== itemId));
+  };
+
+  const duplicateItem = (itemId: string) => {
+    setItems((prev) => {
+      const source = prev.find((item) => item.id === itemId);
+      if (!source) return prev;
+      return [...prev, { ...source, id: newItemId(), name: `${source.name} copy` }];
+    });
+  };
+
+  const toggleItemMember = (itemId: string, memberId: string) => {
+    setItems((prev) => prev.map((item) => {
+      if (item.id !== itemId) return item;
+      const assigned = item.assignedMemberIds.includes(memberId);
+      return {
+        ...item,
+        assignedMemberIds: assigned
+          ? item.assignedMemberIds.filter((id) => id !== memberId)
+          : [...item.assignedMemberIds, memberId],
+      };
+    }));
+  };
+
+  const handleApplyReceipt = (result: ReceiptScanApply) => {
+    setReceiptMeta({ warnings: result.warnings, lowConfidence: result.lowConfidence });
+    setFormData((prev) => {
+      const nextDate = result.date || prev.date;
+      return {
+        ...prev,
+        title: result.title || prev.title,
+        amount: result.amount,
+        date: nextDate,
+        category: result.category,
+        splitMethod: result.items.length > 0 ? 'item' : prev.splitMethod,
+      };
+    });
+    if (result.items.length > 0) {
+      const defaultAssignees = formData.participants.length > 0
+        ? formData.participants
+        : members.map((member) => member.id);
+      setItems(result.items.map((item) => ({
+        id: newItemId(),
+        name: item.name,
+        quantity: item.quantity || '1',
+        unitPrice: item.unitPrice,
+        assignedMemberIds: defaultAssignees,
+      })));
+      setItemCharges({ tax: result.tax, discount: '', tip: '', additionalCharge: '' });
+    }
+    showToast({
+      variant: 'success',
+      title: 'Receipt data added to the form',
+      description: 'Review every field and item before you create the expense.',
+    });
   };
 
   const toggleParticipant = (memberId: string) => {
@@ -292,11 +402,47 @@ export const AddExpensePage: React.FC = () => {
         title="Add Expense"
         subtitle="Split costs with your group"
         actions={
-          <Button variant="ghost" onClick={() => navigate(-1)} leftIcon={<X className="h-4 w-4" />}>
-            Cancel
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => setScanOpen(true)} leftIcon={<ScanLine className="h-4 w-4" />}>
+              Scan Receipt
+            </Button>
+            <Button variant="ghost" onClick={() => navigate(-1)} leftIcon={<X className="h-4 w-4" />}>
+              Cancel
+            </Button>
+          </div>
         }
       />
+
+      <ReceiptScanDialog open={scanOpen} onClose={() => setScanOpen(false)} onApply={handleApplyReceipt} />
+
+      {receiptMeta && (formData.splitMethod === 'item' || formData.amount) && (
+        <div className={`rounded-lg border p-3 flex items-start gap-2 ${receiptMeta.lowConfidence ? 'border-warning/50 bg-warning/5' : 'border-outline-variant bg-surface-container-lowest'}`}>
+          <AlertCircle className={`h-4 w-4 shrink-0 mt-0.5 ${receiptMeta.lowConfidence ? 'text-warning' : 'text-on-surface-variant'}`} aria-hidden="true" />
+          <div className="min-w-0 text-body-sm">
+            <p className="font-medium text-on-surface">Receipt data applied — review before saving</p>
+            <p className="text-on-surface-variant">
+              {receiptMeta.lowConfidence
+                ? 'OCR confidence was low. Check the amount, date and every item.'
+                : 'Check the merchant, date, amount and items. OCR can make mistakes.'}
+            </p>
+            {receiptMeta.warnings.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-body-xs text-on-surface-variant">
+                {receiptMeta.warnings.slice(0, 4).map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setReceiptMeta(null)}
+            aria-label="Dismiss receipt notes"
+            className="ml-auto min-h-8 min-w-8 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-gutter-lg">
         {/* Basic Info */}
@@ -320,9 +466,10 @@ export const AddExpensePage: React.FC = () => {
                 step="0.01"
                 min="0.01"
                 placeholder="0.00"
-                value={formData.amount}
+                value={isItemSplit ? (effectiveTotalPaise / 100).toFixed(2) : formData.amount}
                 onChange={(e) => setFormData((prev) => ({ ...prev, amount: e.target.value }))}
-                required
+                readOnly={isItemSplit}
+                required={!isItemSplit}
               />
               <Select
                 label="Category"
@@ -363,8 +510,8 @@ export const AddExpensePage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setPayerMode(mode);
-                      if (mode === 'multiple' && formData.paidBy && totalPaise > 0 && Object.keys(payerAmounts).length === 0) {
-                        setPayerAmounts({ [formData.paidBy]: (totalPaise / 100).toFixed(2) });
+                      if (mode === 'multiple' && formData.paidBy && effectiveTotalPaise > 0 && Object.keys(payerAmounts).length === 0) {
+                        setPayerAmounts({ [formData.paidBy]: (effectiveTotalPaise / 100).toFixed(2) });
                       }
                     }}
                     aria-pressed={payerMode === mode}
@@ -405,7 +552,7 @@ export const AddExpensePage: React.FC = () => {
             ) : (
               <div className="space-y-gutter-sm">
                 <p className="text-body-sm text-on-surface-variant">
-                  Enter how much each member paid. The total must equal {formatCurrency(totalPaise / 100)}.
+                  Enter how much each member paid. The total must equal {formatCurrency(effectiveTotalPaise / 100)}.
                 </p>
                 {members.map((member) => (
                   <div key={member.id} className="flex items-center justify-between gap-gutter-md p-gutter-sm rounded-lg bg-surface-container-lowest">
@@ -425,8 +572,8 @@ export const AddExpensePage: React.FC = () => {
                     />
                   </div>
                 ))}
-                <p className={`text-body-sm ${payerTotalPaise === totalPaise && payerTotalPaise > 0 ? 'text-success' : 'text-danger'}`}>
-                  Payer total: {formatCurrency(payerTotalPaise / 100)} / {formatCurrency(totalPaise / 100)}
+                <p className={`text-body-sm ${payerTotalPaise === effectiveTotalPaise && payerTotalPaise > 0 ? 'text-success' : 'text-danger'}`}>
+                  Payer total: {formatCurrency(payerTotalPaise / 100)} / {formatCurrency(effectiveTotalPaise / 100)}
                 </p>
               </div>
             )}
@@ -436,33 +583,265 @@ export const AddExpensePage: React.FC = () => {
         {/* Participants */}
         <Card>
           <CardHeader>
-            <span className="text-title-md font-title text-on-surface">Participants</span>
+            <span className="text-title-md font-title text-on-surface">
+              {isItemSplit ? 'Participants (from item assignments)' : 'Participants'}
+            </span>
           </CardHeader>
           <CardContent>
-            <p className="text-body-sm text-on-surface-variant mb-gutter-md">
-              Select who participated. Excluded members are not charged.
-            </p>
-            <div className="flex flex-wrap gap-gutter-sm">
-              {members.map((member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  onClick={() => toggleParticipant(member.id)}
-                  aria-pressed={formData.participants.includes(member.id)}
-                  className={[
-                    'flex min-h-11 max-w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
-                    formData.participants.includes(member.id)
-                      ? 'border-accent bg-accent-tint text-on-accent-tint'
-                      : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
-                  ].join(' ')}
-                >
-                  <Avatar name={member.name} size="sm" />
-                  <span className="truncate font-medium">{member.name}</span>
-                </button>
-              ))}
-            </div>
+            {isItemSplit ? (
+              <div className="space-y-gutter-sm">
+                <p className="text-body-sm text-on-surface-variant">
+                  In item-level split, participants are the members assigned to at least one item. Edit the assignments in the Items section below.
+                </p>
+                {itemPreview.participants.length === 0 ? (
+                  <p className="text-body-sm text-danger">No members are assigned yet.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-gutter-sm">
+                    {itemPreview.participants.map((memberId) => {
+                      const member = members.find((m) => m.id === memberId);
+                      return (
+                        <span key={memberId} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-accent bg-accent-tint text-on-accent-tint text-body-sm">
+                          <Avatar name={member?.name || 'Unknown'} size="sm" />
+                          {member?.name || 'Unknown'}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="text-body-sm text-on-surface-variant mb-gutter-md">
+                  Select who participated. Excluded members are not charged.
+                </p>
+                <div className="flex flex-wrap gap-gutter-sm">
+                  {members.map((member) => (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => toggleParticipant(member.id)}
+                      aria-pressed={formData.participants.includes(member.id)}
+                      className={[
+                        'flex min-h-11 max-w-full items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg border transition-colors duration-state-change',
+                        formData.participants.includes(member.id)
+                          ? 'border-accent bg-accent-tint text-on-accent-tint'
+                          : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
+                      ].join(' ')}
+                    >
+                      <Avatar name={member.name} size="sm" />
+                      <span className="truncate font-medium">{member.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
+
+        {isItemSplit && (
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col items-start gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="text-title-md font-title text-on-surface">Items &amp; Charges</span>
+                  <p className="text-body-xs text-on-surface-variant mt-0.5">
+                    Assign each item to one or more members. Item cost is split equally among its assigned members.
+                  </p>
+                </div>
+                <Button type="button" variant="secondary" size="sm" onClick={addItem} leftIcon={<Plus className="h-4 w-4" />}>
+                  Add item
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-gutter-md">
+              {items.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest p-5 text-center">
+                  <p className="text-body-sm text-on-surface">No items yet</p>
+                  <p className="text-body-xs text-on-surface-variant mt-1">Add items from the bill, or scan a receipt.</p>
+                  <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={addItem} leftIcon={<Plus className="h-4 w-4" />}>
+                    Add first item
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-gutter-sm">
+                  {items.map((item, index) => {
+                    const qty = Number(item.quantity);
+                    const unitPaise = toPaise(item.unitPrice) ?? 0;
+                    const lineTotalPaise = Number.isFinite(qty) && qty > 0 ? qty * unitPaise : 0;
+                    return (
+                      <div key={item.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-3 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-label-md font-label text-on-surface-variant">Item {index + 1}</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => duplicateItem(item.id)}
+                              aria-label={`Duplicate item ${index + 1}`}
+                              title="Duplicate item"
+                              className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center justify-center"
+                            >
+                              <Copy className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.id)}
+                              aria-label={`Remove item ${index + 1}`}
+                              title="Remove item"
+                              className="min-h-9 min-w-9 rounded-md text-on-surface-variant hover:text-danger hover:bg-surface-container flex items-center justify-center"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_90px_130px_110px] gap-2 items-end">
+                          <Input
+                            label="Item name"
+                            placeholder="e.g. Pizza"
+                            value={item.name}
+                            onChange={(e) => updateItem(item.id, { name: e.target.value })}
+                          />
+                          <Input
+                            label="Qty"
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={item.quantity}
+                            onChange={(e) => updateItem(item.id, { quantity: e.target.value })}
+                          />
+                          <Input
+                            label="Unit price (₹)"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={item.unitPrice}
+                            onChange={(e) => updateItem(item.id, { unitPrice: e.target.value })}
+                          />
+                          <div className="pb-2 text-right sm:text-right">
+                            <p className="text-body-xs text-on-surface-variant">Item total</p>
+                            <p className="text-body-sm font-medium text-on-surface money tabular-nums">{formatCurrency(lineTotalPaise / 100)}</p>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-body-xs text-on-surface-variant mb-1.5">Assign to members</p>
+                          <div className="flex flex-wrap gap-2">
+                            {members.map((member) => {
+                              const assigned = item.assignedMemberIds.includes(member.id);
+                              return (
+                                <button
+                                  key={member.id}
+                                  type="button"
+                                  onClick={() => toggleItemMember(item.id, member.id)}
+                                  aria-pressed={assigned}
+                                  className={[
+                                    'inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-lg border text-body-xs font-medium transition-colors',
+                                    assigned
+                                      ? 'border-accent bg-accent-tint text-on-accent-tint'
+                                      : 'border-outline-variant text-on-surface-variant hover:bg-surface-container',
+                                  ].join(' ')}
+                                >
+                                  <Avatar name={member.name} size="sm" />
+                                  {member.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="rounded-lg bg-surface-container-lowest p-gutter-md space-y-gutter-sm">
+                <p className="text-label-md font-label text-on-surface-variant">Taxes, discount, tip and extra charges</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm">
+                  <Input
+                    label="Tax (₹)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={itemCharges.tax}
+                    onChange={(e) => setItemCharges((prev) => ({ ...prev, tax: e.target.value }))}
+                  />
+                  <Input
+                    label="Discount (₹)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={itemCharges.discount}
+                    onChange={(e) => setItemCharges((prev) => ({ ...prev, discount: e.target.value }))}
+                  />
+                  <Input
+                    label="Tip (₹)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={itemCharges.tip}
+                    onChange={(e) => setItemCharges((prev) => ({ ...prev, tip: e.target.value }))}
+                  />
+                  <Input
+                    label="Other charge (₹)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={itemCharges.additionalCharge}
+                    onChange={(e) => setItemCharges((prev) => ({ ...prev, additionalCharge: e.target.value }))}
+                  />
+                </div>
+                <p className="text-body-xs text-on-surface-variant">
+                  Charges and discount are shared in proportion to each member's item value. Rounding is done in paise so shares always add up to the exact total.
+                </p>
+
+                <div className="space-y-1 pt-2 border-t border-outline-variant text-body-sm">
+                  <div className="flex justify-between text-on-surface-variant">
+                    <span>Items subtotal</span>
+                    <span className="tabular-nums">{formatCurrency(itemPreview.subtotalPaise / 100)}</span>
+                  </div>
+                  {itemPreview.taxPaise > 0 && (
+                    <div className="flex justify-between text-on-surface-variant">
+                      <span>Tax</span>
+                      <span className="tabular-nums">+ {formatCurrency(itemPreview.taxPaise / 100)}</span>
+                    </div>
+                  )}
+                  {itemPreview.tipPaise > 0 && (
+                    <div className="flex justify-between text-on-surface-variant">
+                      <span>Tip</span>
+                      <span className="tabular-nums">+ {formatCurrency(itemPreview.tipPaise / 100)}</span>
+                    </div>
+                  )}
+                  {itemPreview.additionalChargePaise > 0 && (
+                    <div className="flex justify-between text-on-surface-variant">
+                      <span>Other charge</span>
+                      <span className="tabular-nums">+ {formatCurrency(itemPreview.additionalChargePaise / 100)}</span>
+                    </div>
+                  )}
+                  {itemPreview.discountPaise > 0 && (
+                    <div className="flex justify-between text-on-surface-variant">
+                      <span>Discount</span>
+                      <span className="tabular-nums">− {formatCurrency(itemPreview.discountPaise / 100)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-1 border-t border-outline-variant font-medium text-on-surface">
+                    <span>Final total</span>
+                    <span className="tabular-nums">{formatCurrency(itemPreview.totalPaise / 100)}</span>
+                  </div>
+                </div>
+                {itemPreview.errors.length > 0 && (
+                  <ul className="space-y-1 text-body-sm text-danger list-disc pl-5">
+                    {itemPreview.errors.map((error, index) => (
+                      <li key={index}>{error}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Split Method */}
         <Card>
@@ -472,13 +851,13 @@ export const AddExpensePage: React.FC = () => {
               <div className="flex items-center gap-gutter-sm">
                 <Calculator className="h-4 w-4 text-on-surface-variant" />
                 <span className="text-body-sm text-on-surface-variant">
-                  Total: {formatCurrency(totalSharesPaise / 100)} / {formatCurrency(totalPaise / 100)}
+                  Total: {formatCurrency(totalSharesPaise / 100)} / {formatCurrency(effectiveTotalPaise / 100)}
                 </span>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-gutter-md">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
               {SPLIT_METHODS.map((method) => (
                 <button
                   key={method.value}
@@ -505,15 +884,16 @@ export const AddExpensePage: React.FC = () => {
                 {formData.splitMethod === 'exact' && 'Enter the exact amount for each participant:'}
                 {formData.splitMethod === 'shares' && 'Enter share weights, for example 2 : 1 : 1:'}
                 {formData.splitMethod === 'custom' && 'Enter custom amounts:'}
+                {formData.splitMethod === 'item' && 'Member shares from item assignments and proportional charges:'}
               </p>
               <div className="space-y-gutter-xs">
-                {formData.participants.map((memberId) => {
+                {effectiveParticipants.map((memberId) => {
                   const member = members.find((m) => m.id === memberId);
-                  const sharePaise = sharesPaise[memberId] ?? 0;
+                  const sharePaise = effectiveSharesPaise[memberId] ?? 0;
                   const isSinglePayer = payerMode === 'single' && formData.paidBy === memberId;
                   const paidPaise = payerMode === 'multiple'
                     ? (toPaise(payerAmounts[memberId] ?? '0') ?? 0)
-                    : isSinglePayer ? totalPaise : 0;
+                    : isSinglePayer ? effectiveTotalPaise : 0;
 
                   return (
                     <div
@@ -601,15 +981,23 @@ export const AddExpensePage: React.FC = () => {
               </div>
             </div>
 
-            {!sharesMatch && totalPaise > 0 && formData.participants.length > 0 && (
+            {!sharesMatch && effectiveTotalPaise > 0 && effectiveParticipants.length > 0 && (
               <p className="text-body-sm text-danger flex items-center gap-gutter-sm">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                {formData.splitMethod === 'percentage' && Object.values(sharesPaise).length === 0
-                  ? 'Percentages must add up to exactly 100%.'
-                  : `Shares must add up to the expense amount (${formatCurrency(totalPaise / 100)}).`}
+                {isItemSplit
+                  ? 'Fix the item split errors above so member shares equal the final total.'
+                  : formData.splitMethod === 'percentage' && Object.values(sharesPaise).length === 0
+                    ? 'Percentages must add up to exactly 100%.'
+                    : `Shares must add up to the expense amount (${formatCurrency(effectiveTotalPaise / 100)}).`}
               </p>
             )}
-            {!payersValid && totalPaise > 0 && (
+            {isItemSplit && itemPreview.participants.length > 0 && !itemPreview.sharesMatch && itemPreview.errors.length === 0 && itemPreview.totalPaise > 0 && (
+              <p className="text-body-sm text-danger flex items-center gap-gutter-sm">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                Member shares do not match the final total yet.
+              </p>
+            )}
+            {!payersValid && effectiveTotalPaise > 0 && (
               <p className="text-body-sm text-danger flex items-center gap-gutter-sm">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 Payer amounts must add up to the expense amount.

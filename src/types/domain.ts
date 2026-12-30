@@ -2,7 +2,7 @@ export type UserRole = 'super_admin' | 'admin' | 'member';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type GroupRole = 'admin' | 'member';
 export type MemberStatus = 'active' | 'invited' | 'inactive';
-export type SplitMethod = 'equal' | 'custom' | 'exact' | 'percentage' | 'shares';
+export type SplitMethod = 'equal' | 'custom' | 'exact' | 'percentage' | 'shares' | 'item';
 export type SettlementStatus = 'pending' | 'partial' | 'completed';
 export type PaymentMethod = 'upi' | 'cash' | 'bank_transfer';
 export type ExpenseCategory =
@@ -63,6 +63,26 @@ export interface ExpensePayer {
   member?: { id: string; name: string };
 }
 
+export interface ExpenseItemAssignment {
+  id?: string;
+  memberId: string;
+  sharePaise?: number;
+  share?: number;
+  member?: { id: string; name: string; email?: string };
+}
+
+export interface ExpenseItem {
+  id?: string;
+  name: string;
+  quantity: number;
+  unitPricePaise?: number;
+  totalPaise?: number;
+  unitPrice?: number;
+  total?: number;
+  sortOrder?: number;
+  assignments: ExpenseItemAssignment[];
+}
+
 export interface Expense {
   id: string;
   groupId: string;
@@ -79,6 +99,12 @@ export interface Expense {
   createdBy: string; // userId
   createdAt: string;
   updatedAt: string;
+  subtotalPaise?: number | null;
+  taxPaise?: number | null;
+  discountPaise?: number | null;
+  tipPaise?: number | null;
+  additionalChargePaise?: number | null;
+  items?: ExpenseItem[];
 }
 
 export type NettedPaymentStatus = 'UNPAID' | 'PARTIAL' | 'AWAITING_CONFIRMATION' | 'PAID';
@@ -167,14 +193,21 @@ export interface ActivityEvent {
   category: 'expense' | 'settlement' | 'member' | 'group' | 'settings';
 }
 
+export type NotificationType = 'expense' | 'settlement' | 'info' | 'reminder';
+
 export interface MemberNotification {
   id: string;
-  memberId: string;
+  memberId?: string;
+  userId?: string;
   title: string;
   body: string;
   createdAt: string;
   read: boolean;
-  type: 'expense' | 'settlement' | 'info' | 'reminder';
+  type: NotificationType;
+  eventType?: string | null;
+  actionUrl?: string | null;
+  groupId?: string | null;
+  relatedId?: string | null;
 }
 
 export interface GroupSummary {

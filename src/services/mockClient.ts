@@ -582,11 +582,23 @@ export const mockApiClient = {
     return mockService.getGroupActivities(db, groupId, limit);
   },
 
-  async listMyNotifications(groupId: string) {
-    const membership = memberOfGroup(groupId);
-    if (!membership) return { notifications: [], unread_count: 0 };
-    const notifs = mockService.getMemberNotifications(db, membership.id);
-    return { notifications: notifs, unread_count: notifs.filter((n) => !n.read).length };
+  async listMyNotifications(_groupId?: string, filters?: { type?: string; eventType?: string; unreadOnly?: boolean; limit?: number }) {
+    const u = requireUser();
+    const memberIds = new Set(db.groupMembers.filter((m) => m.userId === u.id).map((m) => m.id));
+    let notifs = db.notifications
+      .filter((n) => Boolean(n.memberId) && memberIds.has(n.memberId as string))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const unreadCount = notifs.filter((n) => !n.read).length;
+    if (filters?.type) notifs = notifs.filter((n) => n.type === filters.type!.toLowerCase());
+    if (filters?.eventType) notifs = notifs.filter((n) => n.eventType === filters.eventType);
+    if (filters?.unreadOnly) notifs = notifs.filter((n) => !n.read);
+    if (filters?.limit) notifs = notifs.slice(0, filters.limit);
+    return { notifications: notifs, unread_count: unreadCount, total: notifs.length };
+  },
+
+  async getUnreadNotificationCount() {
+    const res = await this.listMyNotifications();
+    return res.unread_count;
   },
 
   async markNotificationRead(notificationId: string) {
@@ -596,7 +608,25 @@ export const mockApiClient = {
   },
 
   async markAllNotificationsRead() {
+    const u = requireUser();
+    const memberIds = new Set(db.groupMembers.filter((m) => m.userId === u.id).map((m) => m.id));
+    const next = clone(db);
+    next.notifications.forEach((n) => {
+      if (n.memberId && memberIds.has(n.memberId)) n.read = true;
+    });
+    db = next;
     return { success: true };
+  },
+
+  async deleteNotification(notificationId: string) {
+    const next = clone(db);
+    next.notifications = next.notifications.filter((n) => n.id !== notificationId);
+    db = next;
+    return { success: true };
+  },
+
+  async scanReceipt(_file: File) {
+    throw new Error('Receipt scanning requires the SubTrack backend server (turn off mock mode).');
   },
 
   // Dashboard

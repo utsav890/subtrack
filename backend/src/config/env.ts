@@ -34,6 +34,11 @@ export const config = {
   // Rate limiting
   rateLimitWindowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10), // 15 min
   rateLimitMaxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '750', 10),
+
+  // Receipt OCR (processing is in memory; files are never persisted)
+  ocrMaxFileSize: parseInt(process.env.OCR_MAX_FILE_SIZE || '5242880', 10), // 5MB
+  ocrRateLimitWindowMs: parseInt(process.env.OCR_RATE_LIMIT_WINDOW_MS || '600000', 10), // 10 min
+  ocrRateLimitMax: parseInt(process.env.OCR_RATE_LIMIT_MAX || '10', 10),
 };
 
 // Validate required env vars

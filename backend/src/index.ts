@@ -20,6 +20,7 @@ import feedbackRoutes from './routes/feedback';
 import financialRoutes from './routes/financial';
 import personalExpensesRoutes from './routes/personalExpenses';
 import subscriptionsRoutes from './routes/subscriptions';
+import receiptsRoutes from './routes/receipts';
 
 const app = express();
 
@@ -70,6 +71,7 @@ app.use('/notifications', notificationsRoutes);
 app.use('/financial', financialRoutes);
 app.use('/personal-expenses', personalExpensesRoutes);
 app.use('/subscriptions', subscriptionsRoutes);
+app.use('/receipts', receiptsRoutes);
 app.use('/admin/subscriptions', adminSubscriptionsRoutes);
 app.use('/admin', adminRoutes);
 app.use('/feedback', feedbackRoutes);

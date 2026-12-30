@@ -6,7 +6,7 @@ import { authenticate, requireGroupMember } from '../middleware/auth';
 import { asyncHandler, validate } from '../middleware/index';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { createNotification } from '../services/notifications';
+import { getActiveGroupRecipients, notifyExpenseEvent } from '../services/notifications';
 import {
   distributePaise,
   fromPaise,
@@ -19,6 +19,7 @@ import {
 import { recalculateExpenseSettlements } from '../services/balance';
 import { recordExpenseLedger, recordTransaction } from '../services/ledger';
 import { logAudit } from '../services/audit';
+import { calculateItemSplit } from '../services/itemSplit';
 
 const router = Router();
 
@@ -28,12 +29,24 @@ const expenseCategorySchema = z.string()
 
 const splitMethodSchema = z.string()
   .transform((value) => value.toUpperCase())
-  .pipe(z.enum(['EQUAL', 'CUSTOM', 'PERCENTAGE', 'EXACT', 'SHARES']));
+  .pipe(z.enum(['EQUAL', 'CUSTOM', 'PERCENTAGE', 'EXACT', 'SHARES', 'ITEM']));
 
 const moneyValue = z.union([z.number(), z.string()]);
 const payerSchema = z.object({
   memberId: z.string(),
   amount: moneyValue,
+});
+
+const itemAssignmentSchema = z.object({
+  memberId: z.string(),
+  share: moneyValue.optional(),
+});
+
+const expenseItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  quantity: z.coerce.number().int().min(1).max(100000),
+  unitPrice: moneyValue,
+  assignments: z.array(itemAssignmentSchema).min(1),
 });
 
 const createExpenseSchema = z.object({
@@ -50,6 +63,14 @@ const createExpenseSchema = z.object({
     customShares: z.record(z.string(), moneyValue).optional(),
     percentageShares: z.record(z.string(), moneyValue).optional(),
     shareWeights: z.record(z.string(), moneyValue).optional(),
+    items: z.array(expenseItemSchema).max(200).optional(),
+    taxPercent: moneyValue.optional(),
+    discountPercent: moneyValue.optional(),
+    tipPercent: moneyValue.optional(),
+    taxAmount: moneyValue.optional(),
+    discountAmount: moneyValue.optional(),
+    tipAmount: moneyValue.optional(),
+    additionalCharge: moneyValue.optional(),
     description: z.string().max(1000).optional(),
     idempotencyKey: z.string().max(200).optional(),
   }),
@@ -68,6 +89,7 @@ const updateExpenseSchema = z.object({
     customShares: z.record(z.string(), moneyValue).optional(),
     percentageShares: z.record(z.string(), moneyValue).optional(),
     shareWeights: z.record(z.string(), moneyValue).optional(),
+    items: z.array(expenseItemSchema).max(200).optional(),
     description: z.string().max(1000).optional(),
     reason: z.string().max(500).optional(),
   }),
@@ -210,6 +232,14 @@ function expenseDetailInclude() {
       orderBy: { amount: 'desc' as const },
     },
     payers: { include: { member: { select: { id: true, name: true, email: true } } } },
+    items: {
+      orderBy: { sortOrder: 'asc' as const },
+      include: {
+        assignments: {
+          include: { member: { select: { id: true, name: true, email: true } } },
+        },
+      },
+    },
     settlements: { include: { fromMember: true, toMember: true, payments: true } },
   };
 }
@@ -282,7 +312,7 @@ router.get('/:expenseId', authenticate, asyncHandler(async (req: Request, res: R
 }));
 
 router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async (req: Request, res: Response) => {
-  const { groupId, title, amount, category, date, paidBy, payers, participants, splitMethod, customShares, percentageShares, shareWeights, description } = req.body;
+  const { groupId, title, amount, category, date, paidBy, payers, participants, splitMethod, customShares, percentageShares, shareWeights, description, items, taxPercent, discountPercent, tipPercent, taxAmount, discountAmount, tipAmount, additionalCharge } = req.body;
   const idempotencyKey = String(req.header('Idempotency-Key') || req.body.idempotencyKey || '').trim() || null;
 
   const membership = await prisma.groupMember.findUnique({
@@ -300,15 +330,49 @@ router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async
     if (existing) return res.status(200).json({ expense: existing, idempotent: true });
   }
 
-  const amountPaise = parsePositivePaise(amount, 'Amount');
+  let amountPaise = splitMethod === 'ITEM' ? 0 : parsePositivePaise(amount, 'Amount');
   const activeMembers = await prisma.groupMember.findMany({
     where: { groupId, status: 'ACTIVE' },
     select: { id: true, userId: true, name: true },
   });
   const validMemberIds = new Set(activeMembers.map((member) => member.id));
-  const uniqueParticipants = uniqueIds(participants, 'Participants');
-  for (const memberId of uniqueParticipants) {
+  const requestedParticipants = uniqueIds(participants, 'Participants');
+  for (const memberId of requestedParticipants) {
     if (!validMemberIds.has(memberId)) throw ApiError.badRequest(`Invalid participant: ${memberId}`);
+  }
+
+  let uniqueParticipants = requestedParticipants;
+  let itemResult: ReturnType<typeof calculateItemSplit> | null = null;
+  if (splitMethod === 'ITEM') {
+    if (!items || items.length === 0) {
+      throw ApiError.badRequest('Item-level split requires at least one item');
+    }
+    const parsedItems = items.map((item: any, index: number) => ({
+      name: item.name,
+      quantity: item.quantity,
+      unitPricePaise: parsePositivePaise(item.unitPrice, `Item ${index + 1} unit price`),
+      assignments: item.assignments.map((assignment: any) => ({
+        memberId: assignment.memberId,
+        sharePaise: assignment.share === undefined
+          ? undefined
+          : parseNonNegativePaise(assignment.share, `Item ${index + 1} member share`),
+      })),
+    }));
+    itemResult = calculateItemSplit({
+      items: parsedItems,
+      validMemberIds,
+      charges: {
+        taxPercent,
+        discountPercent,
+        tipPercent,
+        taxPaise: taxAmount === undefined ? undefined : parseNonNegativePaise(taxAmount, 'Tax'),
+        discountPaise: discountAmount === undefined ? undefined : parseNonNegativePaise(discountAmount, 'Discount'),
+        tipPaise: tipAmount === undefined ? undefined : parseNonNegativePaise(tipAmount, 'Tip'),
+        additionalChargePaise: additionalCharge === undefined ? 0 : parseNonNegativePaise(additionalCharge, 'Additional charge'),
+      },
+    });
+    amountPaise = itemResult.totalPaise;
+    uniqueParticipants = itemResult.participants;
   }
 
   const resolvedPayers = resolvePayers({ amountPaise, paidBy, payers });
@@ -316,14 +380,16 @@ router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async
     if (!validMemberIds.has(payer.memberId)) throw ApiError.badRequest(`Invalid payer: ${payer.memberId}`);
   }
 
-  const sharePaise = buildShares({
-    amountPaise,
-    participants: uniqueParticipants,
-    splitMethod,
-    customShares,
-    percentageShares,
-    shareWeights,
-  });
+  const sharePaise = itemResult
+    ? itemResult.shares
+    : buildShares({
+      amountPaise,
+      participants: uniqueParticipants,
+      splitMethod,
+      customShares,
+      percentageShares,
+      shareWeights,
+    });
 
   const contributedByMember: Record<string, number> = {};
   for (const payer of resolvedPayers.payers) {
@@ -364,6 +430,28 @@ router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async
             amountPaise: BigInt(payer.amountPaise),
           })),
         },
+        ...(itemResult && {
+          subtotalPaise: BigInt(itemResult.subtotalPaise),
+          taxPaise: BigInt(itemResult.taxPaise),
+          discountPaise: BigInt(itemResult.discountPaise),
+          tipPaise: BigInt(itemResult.tipPaise),
+          additionalChargePaise: BigInt(itemResult.additionalChargePaise),
+          items: {
+            create: itemResult.items.map((item, index) => ({
+              name: item.name,
+              quantity: item.quantity,
+              unitPricePaise: BigInt(item.unitPricePaise),
+              totalPaise: BigInt(item.totalPaise),
+              sortOrder: index,
+              assignments: {
+                create: item.assignments.map((assignment) => ({
+                  memberId: assignment.memberId,
+                  sharePaise: BigInt(assignment.sharePaise),
+                })),
+              },
+            })),
+          },
+        }),
       },
     });
 
@@ -387,7 +475,27 @@ router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async
       entityType: 'EXPENSE',
       entityId: created.id,
       groupId,
-      after: { title, amountPaise, splitMethod, participants: uniqueParticipants, payers: resolvedPayers.payers, shares },
+      after: {
+        title,
+        amountPaise,
+        splitMethod,
+        participants: uniqueParticipants,
+        payers: resolvedPayers.payers,
+        shares,
+        ...(itemResult && {
+          items: itemResult.items.map((item) => ({
+            name: item.name,
+            quantity: item.quantity,
+            unitPricePaise: item.unitPricePaise,
+            totalPaise: item.totalPaise,
+            assignments: item.assignments,
+          })),
+          taxPaise: itemResult.taxPaise,
+          discountPaise: itemResult.discountPaise,
+          tipPaise: itemResult.tipPaise,
+          additionalChargePaise: itemResult.additionalChargePaise,
+        }),
+      },
     }, tx);
 
     return created;
@@ -404,21 +512,21 @@ router.post('/', authenticate, validate(createExpenseSchema), asyncHandler(async
     groupId,
   });
 
-  const memberById = new Map(activeMembers.map((member) => [member.id, member]));
-  const payerMember = memberById.get(resolvedPayers.paidBy);
-  if (payerMember) {
-    for (const share of sharePaise) {
-      if (share.memberId === payerMember.id || share.amountPaise <= 0) continue;
-      const participant = memberById.get(share.memberId);
-      if (!participant || participant.userId === req.user!.id) continue;
-      await createNotification({
-        userId: participant.userId,
-        title: `You owe ₹${(share.amountPaise / 100).toFixed(2)} to ${payerMember.name}`,
-        body: `For "${title}" in ${fullExpense.group.name}`,
-        type: 'SETTLEMENT',
-        relatedId: expense.id,
-      });
-    }
+  try {
+    const recipients = await getActiveGroupRecipients(groupId, req.user!.id);
+    await notifyExpenseEvent({
+      eventType: 'expense_added',
+      groupId,
+      groupName: fullExpense.group.name,
+      expenseId: expense.id,
+      expenseTitle: title,
+      amountPaise,
+      actorName: req.user!.name,
+      recipientUserIds: recipients,
+      dedupeId: expense.id,
+    });
+  } catch (error) {
+    console.error('Failed to create expense notifications:', error);
   }
 
   res.status(201).json({ expense: fullExpense });
@@ -449,6 +557,10 @@ router.patch('/:expenseId', authenticate, validate(updateExpenseSchema), asyncHa
     || updates.shareWeights !== undefined
     || updates.payers !== undefined
     || updates.paidBy !== undefined;
+  const touchesItemSplit = needsRecalc || updates.items !== undefined;
+  if ((existing.splitMethod === 'ITEM' || updates.splitMethod === 'ITEM' || updates.items !== undefined) && touchesItemSplit) {
+    throw ApiError.badRequest('Item-level expenses cannot change their split. Edit the title, date, category or description, or delete and recreate the expense.');
+  }
 
   const effectiveAmountPaise = updates.amount !== undefined ? parsePositivePaise(updates.amount, 'Amount') : toPaise(existing.amount);
   const effectiveParticipants = uniqueIds(updates.participants ?? existing.participants, 'Participants');
@@ -621,11 +733,30 @@ router.patch('/:expenseId', authenticate, validate(updateExpenseSchema), asyncHa
     groupId: existing.groupId,
   });
 
+  const responseExpense = await prisma.expense.findUniqueOrThrow({
+    where: { id: expenseId },
+    include: { shares: true, payers: true, paidBy: true, group: true },
+  });
+
+  try {
+    const recipients = await getActiveGroupRecipients(existing.groupId, req.user!.id);
+    await notifyExpenseEvent({
+      eventType: 'expense_updated',
+      groupId: existing.groupId,
+      groupName: responseExpense.group.name,
+      expenseId,
+      expenseTitle: responseExpense.title,
+      amountPaise: toPaise(responseExpense.amount),
+      actorName: req.user!.name,
+      recipientUserIds: recipients,
+      dedupeId: `${expenseId}:${Date.now()}`,
+    });
+  } catch (error) {
+    console.error('Failed to create expense update notifications:', error);
+  }
+
   res.json({
-    expense: await prisma.expense.findUniqueOrThrow({
-      where: { id: expenseId },
-      include: { shares: true, payers: true, paidBy: true, group: true },
-    }),
+    expense: responseExpense,
     revisionRecorded: true,
   });
 }));
@@ -679,6 +810,23 @@ router.post('/:expenseId/reverse', authenticate, asyncHandler(async (req: Reques
     category: 'EXPENSE',
     groupId: expense.groupId,
   });
+
+  try {
+    const recipients = await getActiveGroupRecipients(expense.groupId, req.user!.id);
+    await notifyExpenseEvent({
+      eventType: 'expense_deleted',
+      groupId: expense.groupId,
+      groupName: expense.group.name,
+      expenseId: expense.id,
+      expenseTitle: expense.title,
+      amountPaise: toPaise(expense.amount),
+      actorName: req.user!.name,
+      recipientUserIds: recipients,
+      dedupeId: expense.id,
+    });
+  } catch (error) {
+    console.error('Failed to create expense reversal notifications:', error);
+  }
 
   res.json({ success: true, reversedExpenseId: expense.id });
 }));
@@ -746,6 +894,23 @@ router.delete('/:expenseId', authenticate, asyncHandler(async (req: Request, res
     category: 'EXPENSE',
     groupId: expense.groupId,
   });
+
+  try {
+    const recipients = await getActiveGroupRecipients(expense.groupId, req.user!.id);
+    await notifyExpenseEvent({
+      eventType: 'expense_deleted',
+      groupId: expense.groupId,
+      groupName: expense.group.name,
+      expenseId: expense.id,
+      expenseTitle: expense.title,
+      amountPaise: toPaise(expense.amount),
+      actorName: req.user!.name,
+      recipientUserIds: recipients,
+      dedupeId: expense.id,
+    });
+  } catch (error) {
+    console.error('Failed to create expense delete notifications:', error);
+  }
 
   res.json({
     success: true,

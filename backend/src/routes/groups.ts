@@ -6,7 +6,7 @@ import { authenticate, requireSuperAdmin, requireGroupMember } from '../middlewa
 import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { createNotification } from '../services/notifications';
+import { createNotification, getActiveGroupRecipients, notifyGroupAdded, notifyMemberJoined } from '../services/notifications';
 import { calculateMemberBalance, getGroupBalanceSummary } from '../services/balance';
 import { loadNettedSettlements } from '../services/settlementNetting';
 
@@ -205,12 +205,11 @@ router.post('/', authenticate, validate(createGroupSchema), asyncHandler(async (
   });
 
   for (const memberId of memberIds) {
-    await createNotification({
+    await notifyGroupAdded({
       userId: memberId,
-      title: `Added to group: ${group.name}`,
-      body: `You've been added to "${group.name}"`,
-      type: 'INFO',
-      relatedId: group.id,
+      groupId: group.id,
+      groupName: group.name,
+      inviterName: req.user!.name,
     });
   }
 
@@ -341,12 +340,21 @@ router.post('/:groupId/members', authenticate, requireGroupMember(), requireLoca
   }
 
   try {
-    await createNotification({
+    await notifyGroupAdded({
       userId: user.id,
-      title: `Added to group: ${group.name}`,
-      body: `You've been added to "${group.name}"`,
-      type: 'INFO',
-      relatedId: groupId,
+      groupId,
+      groupName: group.name,
+      inviterName: req.user!.name,
+    });
+    const recipients = (await getActiveGroupRecipients(groupId, user.id)).filter(
+      (recipientId) => recipientId !== req.user!.id,
+    );
+    await notifyMemberJoined({
+      groupId,
+      groupName: group.name,
+      memberId: member.id,
+      memberName: member.name,
+      recipientUserIds: recipients,
     });
   } catch (error) {
     console.error('Failed to create notification for added member:', error);
@@ -402,7 +410,10 @@ router.delete('/:groupId/members/:memberId', authenticate, requireSuperAdmin, as
     title: `Removed from group`,
     body: `You've been removed from a group`,
     type: 'INFO',
+    eventType: 'member_removed',
     relatedId: groupId,
+    groupId,
+    dedupeKey: `member-removed:${groupId}:${member.id}:${member.userId}`,
   });
 
   res.json({ success: true });

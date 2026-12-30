@@ -5,6 +5,7 @@ import type {
   Group,
   GroupMember,
   MemberNotification,
+  NotificationType,
   PaymentMethod,
   Settlement,
   SettlementPayment,
@@ -106,6 +107,7 @@ function normalizeExpense(raw: ApiExpenseResponse | any): NormalizedExpense {
   const groupRelation = raw.group && typeof raw.group === 'object' ? raw.group : null;
   const paidByName: string | undefined = raw.paidByName ?? paidByRelation?.name;
   const groupName: string | undefined = raw.groupName ?? groupRelation?.name;
+  const toMajor = (paise: unknown) => Number(Number(paise ?? 0) / 100);
 
   return {
     ...raw,
@@ -117,11 +119,38 @@ function normalizeExpense(raw: ApiExpenseResponse | any): NormalizedExpense {
     shares: Array.isArray(raw.shares)
       ? raw.shares.map((share: any) => ({ ...share, amount: Number(share.amount ?? 0) }))
       : [],
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item: any) => ({
+        ...item,
+        quantity: Number(item.quantity ?? 1),
+        unitPrice: item.unitPrice !== undefined ? Number(item.unitPrice) : toMajor(item.unitPricePaise),
+        total: item.total !== undefined ? Number(item.total) : toMajor(item.totalPaise),
+        assignments: Array.isArray(item.assignments)
+          ? item.assignments.map((assignment: any) => ({
+            ...assignment,
+            share: assignment.share !== undefined
+              ? Number(assignment.share)
+              : toMajor(assignment.sharePaise),
+          }))
+          : [],
+      }))
+      : undefined,
     createdBy: raw.createdBy ?? raw.createdById ?? '',
     date: raw.date ?? raw.createdAt,
     ...(paidByName ? { paidByName } : {}),
     ...(groupName ? { groupName } : {}),
   } as NormalizedExpense;
+}
+
+function normalizeNotification(raw: any): MemberNotification {
+  return {
+    ...raw,
+    type: String(raw.type ?? 'INFO').toLowerCase() as NotificationType,
+    eventType: raw.eventType ?? null,
+    actionUrl: raw.actionUrl ?? null,
+    groupId: raw.groupId ?? null,
+    relatedId: raw.relatedId ?? null,
+  } as MemberNotification;
 }
 
 type ApiSettlementResponse = Omit<Settlement, 'status' | 'payments'> & {
@@ -586,11 +615,24 @@ const realApiClient = {
     customShares?: Record<string, number | string>;
     percentageShares?: Record<string, number | string>;
     shareWeights?: Record<string, number | string>;
+    items?: Array<{
+      name: string;
+      quantity: number;
+      unitPrice: number | string;
+      assignments: Array<{ memberId: string; share?: number | string }>;
+    }>;
+    taxPercent?: number | string;
+    discountPercent?: number | string;
+    tipPercent?: number | string;
+    taxAmount?: number | string;
+    discountAmount?: number | string;
+    tipAmount?: number | string;
+    additionalCharge?: number | string;
     description?: string;
     idempotencyKey?: string;
   }) {
     const idempotencyKey = data.idempotencyKey || (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
-    const result = await fetchApi<{ expense: Expense }>('/expenses', {
+    const result = await fetchApi<{ expense: ApiExpenseResponse }>('/expenses', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({
@@ -600,7 +642,7 @@ const realApiClient = {
         splitMethod: data.splitMethod.toUpperCase(),
       }),
     });
-    return result.expense ?? result;
+    return result.expense ? normalizeExpense(result.expense) : result;
   },
 
   async updateExpense(expenseId: string, data: Partial<Expense>) {
@@ -759,8 +801,24 @@ const realApiClient = {
     return fetchApi<ActivityEvent[]>(`/groups/${groupId}/activity?limit=${limit}`);
   },
 
-  async listMyNotifications(groupId: string) {
-    return fetchApi<{ notifications: MemberNotification[]; unread_count: number }>(`/notifications?groupId=${groupId}`);
+  async listMyNotifications(_groupId?: string, filters?: { type?: string; eventType?: string; unreadOnly?: boolean; limit?: number }) {
+    const params = new URLSearchParams();
+    if (filters?.type) params.set('type', filters.type);
+    if (filters?.eventType) params.set('eventType', filters.eventType);
+    if (filters?.unreadOnly) params.set('unreadOnly', 'true');
+    if (filters?.limit) params.set('limit', String(filters.limit));
+    const query = params.toString();
+    const result = await fetchApi<{ notifications: any[]; unread_count: number; total?: number }>(`/notifications${query ? `?${query}` : ''}`);
+    return {
+      notifications: (result.notifications ?? []).map(normalizeNotification),
+      unread_count: Number(result.unread_count ?? 0),
+      total: Number(result.total ?? (result.notifications ?? []).length),
+    };
+  },
+
+  async getUnreadNotificationCount() {
+    const result = await fetchApi<{ count: number }>('/notifications/unread-count');
+    return Number(result.count ?? 0);
   },
 
   async markNotificationRead(notificationId: string) {
@@ -769,6 +827,19 @@ const realApiClient = {
 
   async markAllNotificationsRead() {
     return fetchApi('/notifications/read-all', { method: 'PATCH' });
+  },
+
+  async deleteNotification(notificationId: string) {
+    return fetchApi(`/notifications/${notificationId}`, { method: 'DELETE' });
+  },
+
+  async scanReceipt(file: File) {
+    const formData = new FormData();
+    formData.append('receipt', file);
+    return fetchApi<{ receipt: any; meta: { mimeType: string; fileSize: number; ocrConfidence: number } }>('/receipts/scan', {
+      method: 'POST',
+      body: formData,
+    });
   },
 
   async getFinancialSummary() {

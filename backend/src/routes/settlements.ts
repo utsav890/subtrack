@@ -203,6 +203,7 @@ router.post(
         amountPaise / 100,
         'Netted group balance',
         result.payments[0]?.id,
+        req.params.groupId,
       );
       await logActivity({
         actorId: req.user!.id,
@@ -375,6 +376,7 @@ router.post('/:groupId/report-payment', authenticate, requireGroupMember('groupI
       amountPaise / 100,
       settlement.expense?.title || 'Expense',
       payment.id,
+      settlement.groupId,
     );
   }
 
@@ -486,6 +488,8 @@ router.post('/payments/:paymentId/confirm', authenticate, validate(confirmPaymen
     req.user!.name,
     toPaise(payment.amount) / 100,
     payment.settlement.expense?.title || 'Expense',
+    payment.id,
+    payment.settlement.groupId,
   );
 
   await logActivity({
@@ -570,6 +574,8 @@ router.post('/payments/:paymentId/reject', authenticate, validate(rejectPaymentS
     toPaise(payment.amount) / 100,
     payment.settlement.expense?.title || 'Expense',
     reason,
+    payment.id,
+    payment.settlement.groupId,
   );
 
   await logActivity({

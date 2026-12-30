@@ -156,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setGroups([]);
     setSelectedGroupId(null);
+    setUnreadNotificationsCount(0);
   }, []);
 
   const updateThemePreference = useCallback(async (preference: ThemePreference) => {
@@ -180,17 +181,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const selectedGroup = (groups ?? []).find((g) => g.id === selectedGroupId) ?? (groups ?? [])[0] ?? null;
 
   const refreshUnreadCount = useCallback(async () => {
-    if (!user || !selectedGroup) {
+    if (!user) {
       setUnreadNotificationsCount(0);
       return;
     }
     try {
-      const res = await apiClient.listMyNotifications(selectedGroup.id);
+      const res = await apiClient.listMyNotifications();
       setUnreadNotificationsCount(res.unread_count);
     } catch {
       setUnreadNotificationsCount(0);
     }
-  }, [user, selectedGroup]);
+  }, [user]);
 
   useEffect(() => {
     refreshUnreadCount();

@@ -48,6 +48,21 @@ interface Expense {
   updatedAt: string;
   paidByName?: string;
   groupName?: string;
+  subtotalPaise?: number | null;
+  taxPaise?: number | null;
+  discountPaise?: number | null;
+  tipPaise?: number | null;
+  additionalChargePaise?: number | null;
+  items?: Array<{
+    id?: string;
+    name: string;
+    quantity: number;
+    unitPrice?: number;
+    total?: number;
+    unitPricePaise?: number;
+    totalPaise?: number;
+    assignments: Array<{ memberId: string; member?: { id: string; name: string }; share?: number; sharePaise?: number }>;
+  }>;
 }
 
 interface GroupMember {
@@ -291,12 +306,85 @@ export const ExpenseDetailPage: React.FC = () => {
             </div>
           )}
 
+          {/* Item-level breakdown */}
+          {expense.items && expense.items.length > 0 && (
+            <div className="pt-gutter-md border-t border-outline-variant space-y-gutter-sm">
+              <div className="flex items-center justify-between">
+                <p className="text-label-md font-label text-on-surface">Items</p>
+                <span className="text-body-xs text-on-surface-variant">Item-level split</span>
+              </div>
+              <div className="space-y-2">
+                {expense.items.map((item, index) => {
+                  const itemTotal = item.total ?? (item.totalPaise ?? 0) / 100;
+                  const unitPrice = item.unitPrice ?? (item.unitPricePaise ?? 0) / 100;
+                  return (
+                    <div key={item.id ?? index} className="rounded-lg bg-surface-container-lowest p-gutter-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-body-sm font-medium text-on-surface">
+                          {item.name} <span className="text-on-surface-variant font-normal">× {item.quantity}</span>
+                        </p>
+                        <p className="text-body-sm font-medium text-on-surface money tabular-nums">
+                          {formatCurrency(itemTotal)}
+                        </p>
+                      </div>
+                      <p className="text-body-xs text-on-surface-variant mt-0.5">
+                        Unit price {formatCurrency(unitPrice)}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        {item.assignments.map((assignment) => {
+                          const member = members.find((m) => m.id === assignment.memberId) ?? assignment.member;
+                          const share = assignment.share ?? (assignment.sharePaise ?? 0) / 100;
+                          return (
+                            <span key={assignment.memberId} className="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-body-xs text-on-surface">
+                              {member?.name || 'Member'}: {formatCurrency(share)}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {(() => {
+                const charges: Array<[string, number]> = [
+                  ['Subtotal', (expense.subtotalPaise ?? 0) / 100],
+                  ['Tax', (expense.taxPaise ?? 0) / 100],
+                  ['Tip', (expense.tipPaise ?? 0) / 100],
+                  ['Other charge', (expense.additionalChargePaise ?? 0) / 100],
+                  ['Discount', (expense.discountPaise ?? 0) / 100],
+                ];
+                return (
+                  <div className="rounded-lg bg-surface-container-lowest p-gutter-sm space-y-1 text-body-sm">
+                    {charges.map(([label, value]) => (value > 0 || label === 'Subtotal' ? (
+                      <div key={label} className="flex justify-between text-on-surface-variant">
+                        <span>{label}</span>
+                        <span className="tabular-nums">{label === 'Discount' ? '− ' : ''}{formatCurrency(value)}</span>
+                      </div>
+                    ) : null))}
+                    <div className="flex justify-between pt-1 border-t border-outline-variant font-medium text-on-surface">
+                      <span>Total</span>
+                      <span className="tabular-nums">{formatCurrency(expense.amount)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
           {/* Split Details */}
           <div className="pt-gutter-md border-t border-outline-variant">
             <div className="flex items-center justify-between mb-gutter-md">
               <p className="text-label-md font-label text-on-surface">Split Details</p>
               <span className="text-body-sm text-on-surface-variant">
-                {expense.splitMethod === 'equal' ? 'Equal split' : 'Custom amounts'}
+                {expense.splitMethod === 'equal'
+                  ? 'Equal split'
+                  : expense.splitMethod === 'item'
+                    ? 'Item-level split'
+                    : expense.splitMethod === 'percentage'
+                      ? 'Percentage split'
+                      : expense.splitMethod === 'shares'
+                        ? 'Shares split'
+                        : 'Custom amounts'}
               </span>
             </div>
             <div className="space-y-gutter-sm">

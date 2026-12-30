@@ -9,7 +9,7 @@ import { supabaseAdmin } from '../config/supabase';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { ApiError, asyncHandler } from '../utils/errors';
 import { logActivity } from '../services/activity';
-import { createNotification } from '../services/notifications';
+import { createNotification, notifySecurityEvent } from '../services/notifications';
 import { resolveAvatarUrl } from '../services/files';
 import { validate } from '../middleware/validation';
 import {
@@ -178,6 +178,8 @@ router.post('/register', validate(registerSchema), async (req: Request, res: Res
       title: 'Welcome to SubTrack!',
       body: 'Start creating groups and splitting expenses with friends.',
       type: 'INFO',
+      eventType: 'welcome',
+      dedupeKey: `welcome:${user.id}`,
     });
 
     res.status(201).json({ user, groups: [] });
@@ -431,6 +433,17 @@ router.post(
         where: { userId: resetToken.userId, id: { not: resetToken.id } },
       });
     });
+
+    try {
+      await notifySecurityEvent({
+        userId: resetToken.userId,
+        title: 'Password changed',
+        body: 'Your SubTrack password was reset. If this was not you, contact support immediately.',
+        dedupeKey: `security:password-reset:${resetToken.id}`,
+      });
+    } catch (error) {
+      console.error('Failed to create security notification:', error);
+    }
 
     return res.json({ message: 'Password reset successful' });
   })
