@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { APP_BUILD_ID, APP_VERSION, type AppVersionInfo } from '../../lib/appVersion';
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
 const WAITING_WORKER_TIMEOUT_MS = 4000;
 const WORKER_ACTIVATION_TIMEOUT_MS = 2000;
+const UPDATE_SNOOZE_MS = 30 * 60 * 1000;
+const UPDATE_COMPLETE_PAUSE_MS = 900;
+const UPDATE_COMPLETE_PAUSE_REDUCED_MS = 250;
+
+type UpdatePhase = 'available' | 'updating' | 'complete';
 
 async function fetchLatestVersion(): Promise<AppVersionInfo | null> {
   try {
@@ -26,25 +31,30 @@ async function fetchLatestVersion(): Promise<AppVersionInfo | null> {
   }
 }
 
-function activateWaitingWorker(worker: ServiceWorker): Promise<void> {
+/**
+ * Tell the waiting worker to activate. Resolves true only when the
+ * browser confirms the new worker took control (controllerchange).
+ */
+function activateWaitingWorker(worker: ServiceWorker): Promise<boolean> {
   return new Promise((resolve) => {
     if (!('serviceWorker' in navigator)) {
-      resolve();
+      resolve(false);
       return;
     }
 
     let settled = false;
     let timer = 0;
-    const finish = () => {
+    const finish = (activated: boolean) => {
       if (settled) return;
       settled = true;
-      navigator.serviceWorker.removeEventListener('controllerchange', finish);
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.clearTimeout(timer);
-      resolve();
+      resolve(activated);
     };
+    const handleControllerChange = () => finish(true);
 
-    navigator.serviceWorker.addEventListener('controllerchange', finish);
-    timer = window.setTimeout(finish, WORKER_ACTIVATION_TIMEOUT_MS);
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+    timer = window.setTimeout(() => finish(false), WORKER_ACTIVATION_TIMEOUT_MS);
     worker.postMessage({ type: 'SKIP_WAITING' });
   });
 }
@@ -99,14 +109,167 @@ async function clearAppCaches() {
   );
 }
 
+/** Pause nonessential motion while the card is offscreen or the tab is hidden. */
+function useCardActive(ref: { current: HTMLElement | null }, active: boolean): boolean {
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+  );
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!active || !node || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [active, ref]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => setTabVisible(document.visibilityState !== 'hidden');
+    handleVisibility();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  return active && inView && tabVisible;
+}
+
+const UpdateIcon: React.FC<{ phase: UpdatePhase; animate: boolean }> = ({ phase, animate }) => {
+  return (
+    <div
+      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-colors duration-300 ${
+        phase === 'complete'
+          ? 'border-[#C6F352]/50 bg-[#1A3C2B]'
+          : 'border-[#2E5744] bg-[#173127]'
+      }`}
+    >
+      {phase === 'available' && (
+        <>
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-1.5 rounded-full bg-[#C6F352]/25 blur-md"
+            animate={
+              animate
+                ? { scale: [0.85, 1.15, 0.85], opacity: [0.35, 0.7, 0.35] }
+                : { scale: 1, opacity: 0.4 }
+            }
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0.5 rounded-full border border-dashed border-[#C6F352]/45"
+            animate={animate ? { rotate: 360 } : undefined}
+            transition={{ duration: 11, repeat: Infinity, ease: 'linear' }}
+          />
+          <motion.span
+            aria-hidden="true"
+            className="relative flex items-center justify-center text-[#C6F352]"
+            animate={animate ? { y: [-1.5, 1.5, -1.5] } : undefined}
+            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <Download className="h-[18px] w-[18px]" strokeWidth={2.3} />
+          </motion.span>
+          {animate && (
+            <>
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-1 -top-1 h-1.5 w-1.5 rotate-45 rounded-[1px] bg-[#E6FF9A]"
+                animate={{ opacity: [0, 0, 1, 0, 0], scale: [0.3, 0.3, 1, 0.7, 0.3] }}
+                transition={{ duration: 4.8, repeat: Infinity, delay: 0.5, ease: 'easeInOut' }}
+              />
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-0.5 -left-1 h-1 w-1 rounded-full bg-[#C6F352]/80"
+                animate={{ opacity: [0, 0, 0.9, 0, 0], scale: [0.4, 0.4, 1, 0.6, 0.4] }}
+                transition={{ duration: 5.6, repeat: Infinity, delay: 1.9, ease: 'easeInOut' }}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      {phase === 'updating' && (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0.5 rounded-full border border-[#C6F352]/20"
+          />
+          <motion.span
+            aria-hidden="true"
+            className="h-5 w-5 rounded-full border-2 border-[#C6F352]/25 border-t-[#C6F352]"
+            animate={animate ? { rotate: 360 } : undefined}
+            transition={{ duration: 0.85, repeat: Infinity, ease: 'linear' }}
+          />
+        </>
+      )}
+
+      {phase === 'complete' && (
+        <>
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-1 rounded-full bg-[#C6F352]/20 blur-md"
+            animate={
+              animate
+                ? { scale: [0.9, 1.15, 1], opacity: [0.5, 0.8, 0.55] }
+                : { opacity: 0.5 }
+            }
+            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="relative h-6 w-6 text-[#C6F352]"
+            initial={animate ? { scale: 0.7, opacity: 0 } : false}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+          >
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" />
+            <motion.path
+              d="M8 12.3l2.6 2.6L16.2 9.3"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={animate ? { pathLength: 0 } : false}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.42, ease: 'easeOut', delay: 0.08 }}
+            />
+          </motion.svg>
+        </>
+      )}
+    </div>
+  );
+};
+
 export const UpdateNotification: React.FC = () => {
   const [show, setShow] = useState(false);
-  const [updating, setUpdating] = useState(false);
+  const [phase, setPhase] = useState<UpdatePhase>('available');
   const [latestVersion, setLatestVersion] = useState<AppVersionInfo | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const phaseRef = useRef<UpdatePhase>('available');
+  const deferredUntilRef = useRef(0);
+  const shouldReduceMotion = useReducedMotion() ?? false;
+
+  const setUpdatePhase = useCallback((next: UpdatePhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
 
   const markUpdateAvailable = useCallback((version: AppVersionInfo | null) => {
     if (version && version.buildId === APP_BUILD_ID) return;
+    if (phaseRef.current !== 'available') return;
+    if (Date.now() < deferredUntilRef.current) return;
     setLatestVersion(version);
     setShow(true);
   }, []);
@@ -179,9 +342,10 @@ export const UpdateNotification: React.FC = () => {
   }, [checkForUpdates]);
 
   const handleRefresh = async () => {
-    if (updating) return;
-    setUpdating(true);
+    if (phaseRef.current !== 'available') return;
+    setUpdatePhase('updating');
 
+    let confirmed = false;
     try {
       if ('serviceWorker' in navigator) {
         const registration =
@@ -192,7 +356,7 @@ export const UpdateNotification: React.FC = () => {
         if (registration) {
           const waiting = await findWaitingWorker(registration);
           if (waiting) {
-            await activateWaitingWorker(waiting);
+            confirmed = await activateWaitingWorker(waiting);
           } else {
             // No waiting worker: remove stale app cache and worker, then
             // reload from the network. User data in localStorage is kept.
@@ -209,25 +373,63 @@ export const UpdateNotification: React.FC = () => {
       // The reload below still fetches the latest app shell.
     }
 
+    // Only show the success state after the browser confirms the new worker
+    // took control. Other paths reload directly, exactly as before.
+    if (confirmed) {
+      setUpdatePhase('complete');
+      await new Promise<void>((resolve) => {
+        window.setTimeout(
+          resolve,
+          shouldReduceMotion ? UPDATE_COMPLETE_PAUSE_REDUCED_MS : UPDATE_COMPLETE_PAUSE_MS,
+        );
+      });
+    }
+
     window.location.reload();
   };
 
-  const shouldReduceMotion = useReducedMotion() ?? false;
+  const handleDefer = useCallback(() => {
+    if (phaseRef.current !== 'available') return;
+    deferredUntilRef.current = Date.now() + UPDATE_SNOOZE_MS;
+    setShow(false);
+  }, []);
+
+  const cardActive = useCardActive(cardRef, show && !shouldReduceMotion);
+  const animateNow = !shouldReduceMotion && cardActive;
 
   const versionLabel =
     latestVersion?.version && latestVersion.version !== APP_VERSION
-      ? ` ${latestVersion.version}`
+      ? `v${latestVersion.version}`
       : '';
+
+  const title =
+    phase === 'available'
+      ? 'A new SubTrack update is ready'
+      : phase === 'updating'
+        ? 'Updating SubTrack…'
+        : 'Update complete';
+
+  const description =
+    phase === 'available'
+      ? 'Refresh to load the latest features and fixes.'
+      : phase === 'updating'
+        ? 'Applying the latest update. The app will reload when it is ready.'
+        : 'SubTrack is up to date. Reloading now…';
+
+  const interactiveMotion = animateNow
+    ? { whileHover: { scale: 1.025 }, whileTap: { scale: 0.97 } }
+    : {};
 
   return (
     <AnimatePresence>
       {show && (
         <motion.div
+          ref={cardRef}
           key="pwa-update-notification"
           initial={
             shouldReduceMotion
               ? { opacity: 0 }
-              : { opacity: 0, y: 36, scale: 0.96 }
+              : { opacity: 0, y: 24, scale: 0.97 }
           }
           animate={
             shouldReduceMotion
@@ -237,139 +439,217 @@ export const UpdateNotification: React.FC = () => {
           exit={
             shouldReduceMotion
               ? { opacity: 0 }
-              : { opacity: 0, y: 28, scale: 0.97 }
+              : { opacity: 0, y: 16, scale: 0.97 }
           }
           transition={
             shouldReduceMotion
               ? { duration: 0.15 }
-              : { type: 'spring', stiffness: 360, damping: 28, mass: 0.9 }
+              : { type: 'spring', stiffness: 340, damping: 30, mass: 0.9 }
           }
-          className="fixed left-4 right-4 sm:left-auto sm:right-6 sm:w-full sm:max-w-[420px] z-50 overflow-hidden rounded-2xl border border-[#2A4C3C]/85 bg-[#12261E] px-4 py-3.5 shadow-[0_20px_48px_-12px_rgba(7,20,14,0.65),0_0_28px_-4px_rgba(198,243,82,0.14)]"
-          style={{
-            bottom: 'calc(4rem + env(safe-area-inset-bottom) + 1rem)',
-          }}
           role="status"
           aria-live="polite"
+          aria-atomic="true"
+          aria-busy={phase === 'updating'}
+          className="fixed left-3 right-3 bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] z-[60] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[22px] border border-[#2A4C3C]/90 bg-[#12261E] shadow-[0_24px_60px_-18px_rgba(4,14,10,0.75),0_0_32px_-10px_rgba(198,243,82,0.2)] sm:bottom-6 sm:left-auto sm:right-6 sm:w-[420px] sm:max-w-[calc(100vw-3rem)]"
         >
-          {/* Subtle background ambient light movement */}
-          {!shouldReduceMotion && (
+          {/* Ambient background light movement */}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-16 -top-20 h-48 w-72 rounded-full bg-[radial-gradient(circle_at_center,rgba(198,243,82,0.15),transparent_68%)] blur-2xl"
+            animate={
+              animateNow
+                ? { x: [-10, 26, -10], opacity: [0.35, 0.6, 0.35] }
+                : { x: 0, opacity: 0.4 }
+            }
+            transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+          />
+
+          {/* Subtle animated lime highlight along the top edge */}
+          {animateNow && (
             <motion.div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-12 -left-10 h-36 w-56 rounded-full bg-[radial-gradient(circle_at_center,rgba(198,243,82,0.16),transparent_68%)] blur-xl"
-              animate={{
-                x: [-12, 24, -12],
-                opacity: [0.45, 0.75, 0.45],
-              }}
+              className="pointer-events-none absolute left-0 top-0 h-px w-1/3 bg-gradient-to-r from-transparent via-[#C6F352]/80 to-transparent"
+              animate={{ x: ['-110%', '330%'] }}
               transition={{
-                duration: 7,
+                duration: 5.5,
                 repeat: Infinity,
+                repeatDelay: 1.2,
                 ease: 'easeInOut',
               }}
             />
           )}
 
           {/* Soft pulsing border glow */}
-          {!shouldReduceMotion && (
-            <motion.div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-2xl border border-[#C6F352]/30"
-              animate={{ opacity: [0.2, 0.55, 0.2] }}
-              transition={{
-                duration: 3.6,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-            />
-          )}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[22px] border border-[#C6F352]/25"
+            animate={animateNow ? { opacity: [0.25, 0.65, 0.25] } : { opacity: 0.35 }}
+            transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+          />
 
-          <div className="relative flex items-center justify-between gap-3.5">
-            {/* Animated icon with glow, rotating lime orbit, and floating motion */}
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2E5744] bg-[#183529]">
-              <motion.span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-1 rounded-full bg-[#C6F352]/20 blur-md"
-                animate={
-                  shouldReduceMotion
-                    ? undefined
-                    : { scale: [0.9, 1.18, 0.9], opacity: [0.35, 0.75, 0.35] }
-                }
-                transition={{
-                  duration: 3,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-              />
-              <motion.span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0.5 rounded-full border border-dashed border-[#C6F352]/45"
-                animate={shouldReduceMotion ? undefined : { rotate: 360 }}
-                transition={{
-                  duration: 10,
-                  repeat: Infinity,
-                  ease: 'linear',
-                }}
-              />
-              <motion.span
-                aria-hidden="true"
-                className="relative flex items-center justify-center text-[#C6F352]"
-                animate={shouldReduceMotion ? undefined : { y: [-1.5, 1.5, -1.5] }}
-                transition={{
-                  duration: 2.6,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-              >
-                <Download className="h-4 w-4" strokeWidth={2.25} />
-              </motion.span>
-            </div>
+          <div className="relative flex flex-col gap-3 px-4 py-4 sm:px-5">
+            <div className="flex items-start gap-3.5">
+              <UpdateIcon phase={phase} animate={animateNow} />
 
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-semibold tracking-tight text-[#F4F8F5]">
-                New version{versionLabel} available
-              </p>
-              <p className="text-[12px] leading-snug text-[#9EB5A8]">
-                Refresh to load the latest changes.
-              </p>
-            </div>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={phase}
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0.12 }
+                        : { duration: 0.18, ease: 'easeOut' }
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-[14px] font-semibold leading-5 tracking-tight text-[#F4F8F5]">
+                        {title}
+                      </p>
+                      {phase === 'available' && versionLabel && (
+                        <span className="inline-flex items-center rounded-full border border-[#C6F352]/25 bg-[#C6F352]/10 px-2 py-0.5 text-[10.5px] font-semibold tracking-wide text-[#D6F77B]">
+                          {versionLabel}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[12.5px] leading-[1.45] text-[#9EB5A8]">
+                      {description}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
-            <motion.button
-              type="button"
-              onClick={handleRefresh}
-              disabled={updating}
-              whileHover={shouldReduceMotion || updating ? undefined : { scale: 1.03 }}
-              whileTap={shouldReduceMotion || updating ? undefined : { scale: 0.96 }}
-              transition={{ type: 'spring', stiffness: 450, damping: 25 }}
-              className="relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-[#C6F352] px-3.5 py-2 text-[12.5px] font-semibold text-[#0F2119] shadow-[0_4px_14px_rgba(198,243,82,0.28)] transition-colors hover:bg-[#D2F76E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {!shouldReduceMotion && !updating && (
-                <motion.span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 w-10 -skew-x-12 bg-gradient-to-r from-transparent via-white/45 to-transparent"
-                  animate={{ x: ['-160%', '260%'] }}
-                  transition={{
-                    duration: 2.2,
-                    repeat: Infinity,
-                    repeatDelay: 2.4,
-                    ease: 'easeInOut',
-                  }}
-                />
+              {phase === 'available' && (
+                <motion.button
+                  type="button"
+                  onClick={handleDefer}
+                  aria-label="Dismiss update notification"
+                  whileTap={animateNow ? { scale: 0.9 } : undefined}
+                  transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+                  className="-mr-1.5 -mt-1.5 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8FA79A] transition-colors hover:bg-white/5 hover:text-[#F4F8F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E]"
+                >
+                  <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                </motion.button>
               )}
-              <motion.span
-                aria-hidden="true"
-                className="relative flex items-center"
-                animate={
-                  shouldReduceMotion || updating ? undefined : { y: [0, 1.5, 0] }
-                }
-                transition={{
-                  duration: 1.8,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                }}
-              >
-                <Download className="h-3.5 w-3.5" strokeWidth={2.4} />
-              </motion.span>
-              <span className="relative">{updating ? 'Updating…' : 'Update'}</span>
-            </motion.button>
+            </div>
+
+            <div className="relative min-h-11">
+              <AnimatePresence mode="wait" initial={false}>
+                {phase === 'available' && (
+                  <motion.div
+                    key="actions"
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0.12 }
+                        : { duration: 0.18, ease: 'easeOut' }
+                    }
+                    className="flex items-center gap-2"
+                  >
+                    <motion.button
+                      type="button"
+                      onClick={handleRefresh}
+                      whileHover={interactiveMotion.whileHover}
+                      whileTap={interactiveMotion.whileTap}
+                      transition={{ type: 'spring', stiffness: 450, damping: 26 }}
+                      className="relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#C6F352] px-4 text-[13px] font-semibold text-[#0F2119] shadow-[0_4px_14px_rgba(198,243,82,0.26)] transition-colors hover:bg-[#D2F76E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E] sm:flex-none"
+                    >
+                      {animateNow && (
+                        <motion.span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 w-10 -skew-x-12 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+                          animate={{ x: ['-160%', '320%'] }}
+                          transition={{
+                            duration: 2.2,
+                            repeat: Infinity,
+                            repeatDelay: 2.6,
+                            ease: 'easeInOut',
+                          }}
+                        />
+                      )}
+                      <Download className="relative h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+                      <span className="relative">Update now</span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      onClick={handleDefer}
+                      whileHover={animateNow ? { scale: 1.02 } : undefined}
+                      whileTap={animateNow ? { scale: 0.97 } : undefined}
+                      transition={{ type: 'spring', stiffness: 450, damping: 26 }}
+                      className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-[#2E5744] bg-[#173127]/70 px-4 text-[13px] font-medium text-[#CFE0D5] transition-colors hover:border-[#3A6A54] hover:bg-[#1C3A2D] hover:text-[#F4F8F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E]"
+                    >
+                      Later
+                    </motion.button>
+                  </motion.div>
+                )}
+
+                {phase === 'updating' && (
+                  <motion.div
+                    key="updating"
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0.12 }
+                        : { duration: 0.18, ease: 'easeOut' }
+                    }
+                  >
+                    <button
+                      type="button"
+                      disabled
+                      aria-busy="true"
+                      className="inline-flex min-h-11 w-full cursor-wait items-center justify-center gap-2 rounded-xl border border-[#C6F352]/25 bg-[#C6F352]/10 px-4 text-[13px] font-semibold text-[#D6F77B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6F352] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12261E] disabled:cursor-wait sm:w-auto"
+                    >
+                      <motion.span
+                        aria-hidden="true"
+                        className="h-4 w-4 rounded-full border-2 border-[#C6F352]/25 border-t-[#C6F352]"
+                        animate={animateNow ? { rotate: 360 } : undefined}
+                        transition={{ duration: 0.85, repeat: Infinity, ease: 'linear' }}
+                      />
+                      Updating…
+                    </button>
+                  </motion.div>
+                )}
+
+                {phase === 'complete' && (
+                  <motion.div
+                    key="complete"
+                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0.12 }
+                        : { duration: 0.18, ease: 'easeOut' }
+                    }
+                    className="flex min-h-11 items-center gap-2 text-[12.5px] font-medium text-[#B8E986]"
+                  >
+                    <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#C6F352]/15">
+                      {animateNow ? (
+                        <motion.span
+                          aria-hidden="true"
+                          className="absolute inset-y-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#C6F352]/80 to-transparent"
+                          animate={{ x: ['-100%', '220%'] }}
+                          transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-0 left-0 w-1/2 rounded-full bg-[#C6F352]/60"
+                        />
+                      )}
+                    </span>
+                    <span className="shrink-0">Reloading</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </motion.div>
       )}
