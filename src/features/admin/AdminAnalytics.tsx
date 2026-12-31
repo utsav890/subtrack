@@ -108,7 +108,7 @@ function niceMax(value: number): number {
   const exponent = Math.floor(Math.log10(value));
   const base = 10 ** exponent;
   const fraction = value / base;
-  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 3 ? 3 : fraction <= 5 ? 5 : 10;
   return nice * base;
 }
 
@@ -140,11 +140,7 @@ function sumPoints(points: ChartPoint[], field: keyof Pick<ChartPoint, 'expenseV
 }
 
 const ChangeBadge: React.FC<{ change: ChangeResult | null; suffix?: string }> = ({ change, suffix }) => {
-  if (!change) {
-    return (
-      <span className="text-[11px] font-label text-on-surface-variant">No previous-period data</span>
-    );
-  }
+  if (!change) return null;
   const Icon = change.direction === 'up' ? TrendingUp : change.direction === 'down' ? TrendingDown : null;
   const colorClass =
     change.direction === 'up'
@@ -161,47 +157,53 @@ const ChangeBadge: React.FC<{ change: ChangeResult | null; suffix?: string }> = 
   );
 };
 
-const MiniTrend: React.FC<{
+const SummaryTile: React.FC<{
   label: string;
   totalLabel: string;
-  values: Array<{ value: number; hasData: boolean; title: string }>;
+  values: Array<{ value: number; hasData: boolean; title: string; currency?: boolean }>;
   barClass: string;
   change: ChangeResult | null;
   changeSuffix: string;
   reduced: boolean;
 }> = ({ label, totalLabel, values, barClass, change, changeSuffix, reduced }) => {
+  const hasHistory = values.some((item) => item.hasData);
   const max = values.reduce((highest, item) => (item.hasData ? Math.max(highest, item.value) : highest), 0);
   return (
-    <div className="flex items-center gap-2.5 sm:gap-3">
-      <div className="w-28 sm:w-36 shrink-0 min-w-0">
-        <p className="text-label-sm font-label text-on-surface-variant truncate">{label}</p>
-        <p className="text-body-sm font-medium text-on-surface tabular-nums">{totalLabel}</p>
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-2.5 min-w-0 flex flex-col gap-1.5">
+      <div className="min-w-0">
+        <p className="text-[11px] font-label text-on-surface-variant truncate">{label}</p>
+        <p className="text-body-sm font-medium text-on-surface tabular-nums truncate">{totalLabel}</p>
       </div>
-      <div className="flex-1 min-w-0 flex items-end gap-0.5 h-7" aria-hidden="true">
-        {values.map((item, index) => {
-          if (!item.hasData) {
+      {hasHistory ? (
+        <div className="flex items-end gap-0.5 h-6" aria-hidden="true">
+          {values.map((item, index) => {
+            if (!item.hasData) {
+              return (
+                <div key={`${index}-${label}`} className="flex-1 min-w-[3px] h-full flex items-end">
+                  <span
+                    className="w-full h-1 rounded-sm border border-dashed border-outline-variant/70"
+                    title={`${item.title}: no historical data`}
+                  />
+                </div>
+              );
+            }
             return (
-              <div
+              <motion.div
                 key={`${index}-${label}`}
-                className="flex-1 min-w-[3px] h-full rounded-sm border border-dashed border-outline-variant/70"
-                title={`${item.title}: no historical data`}
+                className={`flex-1 min-w-[3px] rounded-t ${barClass} ${item.value > 0 ? '' : 'opacity-40'}`}
+                initial={reduced ? false : { height: 0 }}
+                animate={{ height: item.value > 0 ? percentHeight(item.value, max) : '2px' }}
+                transition={reduced ? { duration: 0 } : { duration: 0.4, delay: index * 0.02, ease: [0.22, 1, 0.36, 1] }}
+                title={`${item.title}: ${item.currency ? formatCurrency(item.value) : formatCount(item.value)}`}
               />
             );
-          }
-          return (
-            <motion.div
-              key={`${index}-${label}`}
-              className={`flex-1 min-w-[3px] rounded-t ${barClass} ${item.value > 0 ? '' : 'opacity-40'}`}
-              initial={reduced ? false : { height: 0 }}
-              animate={{ height: item.value > 0 ? percentHeight(item.value, max) : '2px' }}
-              transition={reduced ? { duration: 0 } : { duration: 0.4, delay: index * 0.02, ease: [0.22, 1, 0.36, 1] }}
-              title={`${item.title}: ${formatCount(item.value)}`}
-            />
-          );
-        })}
-      </div>
-      <div className="w-20 shrink-0 text-right">
-        <ChangeBadge change={change} suffix={changeSuffix} />
+          })}
+        </div>
+      ) : (
+        <p className="text-[11px] text-on-surface-variant">No historical data</p>
+      )}
+      <div className="min-h-[14px]">
+        {change && <ChangeBadge change={change} suffix={changeSuffix} />}
       </div>
     </div>
   );
@@ -466,37 +468,17 @@ export const AdminAnalytics: React.FC<{
               <span className="inline-flex flex-wrap items-center gap-1.5 text-on-surface-variant">
                 <span className="w-2.5 h-2.5 rounded-sm bg-accent" aria-hidden="true" />
                 Expense volume
-                <span className="text-on-surface font-medium tabular-nums">
-                  {formatCurrency(totals.expenseVolume)}
-                </span>
-                <ChangeBadge
-                  change={
-                    previousTotals ? computeChange(totals.expenseVolume, previousTotals.expenseVolume) : null
-                  }
-                  suffix={comparisonSuffix}
-                />
               </span>
               <span className="inline-flex flex-wrap items-center gap-1.5 text-on-surface-variant">
                 <span className="w-2.5 h-2.5 rounded-sm bg-on-surface-variant/50" aria-hidden="true" />
                 Confirmed payments
-                <span className="text-on-surface font-medium tabular-nums">
-                  {formatCurrency(totals.settlementVolume)}
-                </span>
-                <ChangeBadge
-                  change={
-                    previousTotals
-                      ? computeChange(totals.settlementVolume, previousTotals.settlementVolume)
-                      : null
-                  }
-                  suffix={comparisonSuffix}
-                />
               </span>
             </div>
 
             <div className="flex gap-2">
               {/* Y-axis value scale */}
               <div
-                className="flex flex-col justify-between h-40 shrink-0 text-[10px] font-label text-on-surface-variant tabular-nums text-right pr-1 select-none"
+                className="flex flex-col justify-between h-32 sm:h-40 shrink-0 text-[10px] font-label text-on-surface-variant tabular-nums text-right pr-1 select-none"
                 aria-hidden="true"
               >
                 {axisTicks.map((tick, index) => (
@@ -510,7 +492,7 @@ export const AdminAnalytics: React.FC<{
                 <div
                   role="group"
                   aria-label={`Monthly chart: expense and confirmed payment volume for ${visible.length} ${rangeUsesDaily ? 'days' : 'months'}. Select a bar group to see exact values.`}
-                  className="flex items-stretch gap-1.5 sm:gap-2"
+                  className="flex items-stretch gap-1.5 sm:gap-2 h-32 sm:h-40"
                   style={{ minWidth: visible.length > 12 ? 720 : undefined }}
                 >
                   {visible.map((point, index) => {
@@ -535,10 +517,9 @@ export const AdminAnalytics: React.FC<{
                       >
                         <div className="flex-1 w-full flex items-end justify-center gap-1 min-h-0">
                           {!point.hasData ? (
-                            <div
-                              className="w-full max-w-6 h-full rounded-sm border border-dashed border-outline-variant/70"
-                              aria-hidden="true"
-                            />
+                            <div className="w-full max-w-6 h-full flex items-end justify-center" aria-hidden="true">
+                              <span className="w-2.5 sm:w-3.5 h-1.5 rounded-sm border border-dashed border-outline-variant/70 bg-surface-container-low" />
+                            </div>
                           ) : (
                             <>
                               <motion.div
@@ -580,21 +561,29 @@ export const AdminAnalytics: React.FC<{
               </div>
             </div>
 
-            <p className="text-[11px] text-on-surface-variant flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-4 h-0.5 bg-accent rounded" aria-hidden="true" /> Expense volume
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-4 h-0.5 bg-on-surface-variant/60 rounded" aria-hidden="true" /> Confirmed payments
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-3 h-3 rounded-sm border border-dashed border-outline-variant" aria-hidden="true" /> No
-                historical data
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-4 h-0.5 bg-accent/40 rounded" aria-hidden="true" /> Zero activity
-              </span>
-            </p>
+            <div className="flex flex-col gap-1">
+              <p className="text-[11px] text-on-surface-variant flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-3 h-2 rounded-sm bg-accent" aria-hidden="true" /> Expense volume
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-3 h-2 rounded-sm bg-on-surface-variant/60" aria-hidden="true" /> Confirmed payments
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2.5 h-1 rounded-sm border border-dashed border-outline-variant" aria-hidden="true" /> No
+                  historical data
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-3 h-0.5 bg-accent/40 rounded" aria-hidden="true" /> Zero activity
+                </span>
+              </p>
+              {visible.some((point) => !point.hasData) && (
+                <p className="text-[11px] text-on-surface-variant">
+                  Dashed marks are periods before recorded history. They are missing data, not zero
+                  activity.
+                </p>
+              )}
+            </div>
 
             {/* Selected period detail */}
             {selected && (
@@ -704,6 +693,11 @@ export const AdminAnalytics: React.FC<{
                         </dd>
                       </div>
                     </dl>
+                    {!selectedPreviousValid && (
+                      <p className="text-body-xs text-on-surface-variant mt-2">
+                        No prior-period data to compare.
+                      </p>
+                    )}
                     {selected.expenseVolume === 0 &&
                       selected.settlementVolume === 0 &&
                       selected.newUsers === 0 &&
@@ -729,50 +723,89 @@ export const AdminAnalytics: React.FC<{
               ))}
             </ul>
 
-            <div className="grid grid-cols-1 gap-2.5 pt-gutter-sm border-t border-outline-variant">
-              <MiniTrend
-                label="New users"
-                totalLabel={`+${formatCount(totals.newUsers)}`}
-                values={visible.map((point) => ({
-                  value: point.newUsers,
-                  hasData: point.hasData,
-                  title: point.labelLong,
-                }))}
-                barClass="bg-accent"
-                change={previousTotals ? computeChange(totals.newUsers, previousTotals.newUsers) : null}
-                changeSuffix={comparisonSuffix}
-                reduced={reduced}
-              />
-              <MiniTrend
-                label="New groups"
-                totalLabel={`+${formatCount(totals.newGroups)}`}
-                values={visible.map((point) => ({
-                  value: point.newGroups,
-                  hasData: point.hasData,
-                  title: point.labelLong,
-                }))}
-                barClass="bg-success/70"
-                change={previousTotals ? computeChange(totals.newGroups, previousTotals.newGroups) : null}
-                changeSuffix={comparisonSuffix}
-                reduced={reduced}
-              />
-              <MiniTrend
-                label="Transactions"
-                totalLabel={formatCount(totals.transactionCount)}
-                values={visible.map((point) => ({
-                  value: point.transactionCount,
-                  hasData: point.hasData,
-                  title: point.labelLong,
-                }))}
-                barClass="bg-on-surface-variant/50"
-                change={
-                  previousTotals
-                    ? computeChange(totals.transactionCount, previousTotals.transactionCount)
-                    : null
-                }
-                changeSuffix={comparisonSuffix}
-                reduced={reduced}
-              />
+            <div className="pt-gutter-sm border-t border-outline-variant space-y-2">
+              {!previousTotals && (
+                <p className="text-[11px] text-on-surface-variant">
+                  No prior-period data to compare. Showing totals only.
+                </p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <SummaryTile
+                  label="Expense volume"
+                  totalLabel={formatCurrency(totals.expenseVolume)}
+                  values={visible.map((point) => ({
+                    value: point.expenseVolume,
+                    hasData: point.hasData,
+                    title: point.labelLong,
+                    currency: true,
+                  }))}
+                  barClass="bg-accent"
+                  change={previousTotals ? computeChange(totals.expenseVolume, previousTotals.expenseVolume) : null}
+                  changeSuffix={comparisonSuffix}
+                  reduced={reduced}
+                />
+                <SummaryTile
+                  label="Confirmed payments"
+                  totalLabel={formatCurrency(totals.settlementVolume)}
+                  values={visible.map((point) => ({
+                    value: point.settlementVolume,
+                    hasData: point.hasData,
+                    title: point.labelLong,
+                    currency: true,
+                  }))}
+                  barClass="bg-on-surface-variant/60"
+                  change={
+                    previousTotals
+                      ? computeChange(totals.settlementVolume, previousTotals.settlementVolume)
+                      : null
+                  }
+                  changeSuffix={comparisonSuffix}
+                  reduced={reduced}
+                />
+                <SummaryTile
+                  label="Transactions"
+                  totalLabel={formatCount(totals.transactionCount)}
+                  values={visible.map((point) => ({
+                    value: point.transactionCount,
+                    hasData: point.hasData,
+                    title: point.labelLong,
+                  }))}
+                  barClass="bg-on-surface-variant/50"
+                  change={
+                    previousTotals
+                      ? computeChange(totals.transactionCount, previousTotals.transactionCount)
+                      : null
+                  }
+                  changeSuffix={comparisonSuffix}
+                  reduced={reduced}
+                />
+                <SummaryTile
+                  label="New users"
+                  totalLabel={`+${formatCount(totals.newUsers)}`}
+                  values={visible.map((point) => ({
+                    value: point.newUsers,
+                    hasData: point.hasData,
+                    title: point.labelLong,
+                  }))}
+                  barClass="bg-accent"
+                  change={previousTotals ? computeChange(totals.newUsers, previousTotals.newUsers) : null}
+                  changeSuffix={comparisonSuffix}
+                  reduced={reduced}
+                />
+                <SummaryTile
+                  label="New groups"
+                  totalLabel={`+${formatCount(totals.newGroups)}`}
+                  values={visible.map((point) => ({
+                    value: point.newGroups,
+                    hasData: point.hasData,
+                    title: point.labelLong,
+                  }))}
+                  barClass="bg-success/70"
+                  change={previousTotals ? computeChange(totals.newGroups, previousTotals.newGroups) : null}
+                  changeSuffix={comparisonSuffix}
+                  reduced={reduced}
+                />
+              </div>
             </div>
           </motion.div>
         )}

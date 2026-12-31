@@ -401,6 +401,59 @@ describe('AdminDashboardPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders December bars for a single active month and marks other months as missing in 12M', async () => {
+    const singleMonth = Array.from({ length: 12 }, (_, index) => {
+      const month = `2026-${String(index + 1).padStart(2, '0')}`;
+      const isDecember = index === 11;
+      return {
+        month,
+        expenseVolume: isDecember ? 2507 : 0,
+        expenseCount: isDecember ? 12 : 0,
+        settlementVolume: isDecember ? 1067.66 : 0,
+        settlementCount: isDecember ? 8 : 0,
+        newUsers: 0,
+        newGroups: isDecember ? 1 : 0,
+        transactionCount: isDecember ? 20 : 0,
+        hasData: isDecember,
+      };
+    });
+    vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue({
+      ...baseDashboard,
+      analytics: singleMonth,
+    } as any);
+    vi.spyOn(apiClient, 'adminHealthCheck').mockResolvedValue({
+      status: 'ok',
+      database: 'connected',
+      timestamp: '2026-12-29T10:00:00.000Z',
+    } as any);
+
+    const { container } = renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Last 12 months' }));
+    expect(screen.getByRole('group', { name: /for 12 months/ })).toBeInTheDocument();
+
+    // December has both expense and confirmed payment bars with visible heights.
+    const december = screen.getByRole('button', { name: /^Dec 2026:/ });
+    const expenseBar = december.querySelector('[title*="expense volume"]') as HTMLElement | null;
+    const paymentBar = december.querySelector('[title*="confirmed payments"]') as HTMLElement | null;
+    expect(expenseBar).not.toBeNull();
+    expect(paymentBar).not.toBeNull();
+    expect(expenseBar!.style.height).not.toBe('0%');
+    expect(paymentBar!.style.height).not.toBe('0%');
+
+    // Earlier months are missing history, not zero activity.
+    expect(
+      screen.getByRole('button', { name: /^Jan 2026, no historical data:/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Dashed marks are periods before recorded history/),
+    ).toBeInTheDocument();
+    // The chart plot area has a fixed height so bar percentage heights resolve.
+    expect(container.querySelector('[role="group"][aria-label*="Monthly chart"]')).toHaveClass(
+      'h-32',
+    );
+  });
+
   it('shows honest empty states when there are no alerts or analytics', async () => {
     vi.spyOn(apiClient, 'adminDashboard').mockResolvedValue({
       ...baseDashboard,
