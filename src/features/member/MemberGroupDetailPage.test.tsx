@@ -117,9 +117,9 @@ function mockGroupApis() {
   return { getGroup };
 }
 
-function renderPage() {
+function renderPage(entry = '/member/groups/group-1') {
   return render(
-    <MemoryRouter initialEntries={['/member/groups/group-1']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/member/groups/:groupId" element={<MemberGroupDetailPage />} />
       </Routes>
@@ -233,6 +233,88 @@ describe('MemberGroupDetailPage smart settlement grouping', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('shows the delete action only for expenses the member created', async () => {
+    mockGroupApis();
+    vi.spyOn(apiClient, 'listGroupExpenses').mockResolvedValue([
+      {
+        id: 'exp-own',
+        groupId: 'group-1',
+        title: 'My expense',
+        amount: 100,
+        category: 'food',
+        date: '2026-12-20T10:00:00.000Z',
+        paidBy: 'mem-a',
+        participants: ['mem-a'],
+        splitMethod: 'equal',
+        shares: [],
+        createdBy: 'user-a',
+        createdAt: '2026-12-20T10:00:00.000Z',
+        updatedAt: '2026-12-20T10:00:00.000Z',
+      },
+      {
+        id: 'exp-other',
+        groupId: 'group-1',
+        title: 'Other expense',
+        amount: 200,
+        category: 'food',
+        date: '2026-12-21T10:00:00.000Z',
+        paidBy: 'mem-b',
+        participants: ['mem-b'],
+        splitMethod: 'equal',
+        shares: [],
+        createdBy: 'user-b',
+        createdAt: '2026-12-21T10:00:00.000Z',
+        updatedAt: '2026-12-21T10:00:00.000Z',
+      },
+    ] as any);
+
+    renderPage('/member/groups/group-1?tab=expenses');
+
+    await waitFor(() => {
+      expect(screen.getByText('My expense')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Delete My expense' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Other expense' })).not.toBeInTheDocument();
+  });
+
+  it('shows the delete action for a group admin on any expense', async () => {
+    mockGroupApis();
+    vi.spyOn(apiClient, 'getGroup').mockResolvedValue({
+      group: { id: 'group-1', name: 'Weekend Crew', description: 'Trips' },
+      members: [],
+      balances: [],
+      pairwiseBalances: [],
+      currentMember: { id: 'mem-a', role: 'ADMIN' },
+      recentExpenses: [],
+      nettedSettlements: [],
+      totalExpenses: 200,
+    } as any);
+    vi.spyOn(apiClient, 'listGroupExpenses').mockResolvedValue([
+      {
+        id: 'exp-other',
+        groupId: 'group-1',
+        title: 'Other expense',
+        amount: 200,
+        category: 'food',
+        date: '2026-12-21T10:00:00.000Z',
+        paidBy: 'mem-b',
+        participants: ['mem-b'],
+        splitMethod: 'equal',
+        shares: [],
+        createdBy: 'user-b',
+        createdAt: '2026-12-21T10:00:00.000Z',
+        updatedAt: '2026-12-21T10:00:00.000Z',
+      },
+    ] as any);
+
+    renderPage('/member/groups/group-1?tab=expenses');
+
+    await waitFor(() => {
+      expect(screen.getByText('Other expense')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Delete Other expense' })).toBeInTheDocument();
   });
 
   it('disables Settle once a payment is awaiting confirmation', async () => {

@@ -409,7 +409,10 @@ export const MemberGroupDetailPage: React.FC = () => {
         <Card>
           <CardContent className="p-0">
             <StaggerGroup respectReducedMotion className="space-y-0">
-              {expenses.map((expense) => (
+              {expenses.map((expense) => {
+                const createdBy = expense.createdBy ?? expense.createdById;
+                const canDelete = isAdmin || user?.role === 'super_admin' || (Boolean(currentUserId) && createdBy === currentUserId);
+                return (
                 <motion.div key={expense.id} variants={memberListItemVariants} className="flex items-center gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors">
                   <Link
                     to={`/member/expenses/${expense.id}`}
@@ -437,15 +440,18 @@ export const MemberGroupDetailPage: React.FC = () => {
                       </p>
                     </div>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    leftIcon={<Trash2 className="h-4 w-4" />}
-                    onClick={() => handleDeleteExpense(expense.id)}
-                    aria-label={`Delete ${expense.title}`}
-                  />
+                  {canDelete && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<Trash2 className="h-4 w-4" />}
+                      onClick={() => handleDeleteExpense(expense.id)}
+                      aria-label={`Delete ${expense.title}`}
+                    />
+                  )}
                 </motion.div>
-              ))}
+                );
+              })}
             </StaggerGroup>
           </CardContent>
         </Card>

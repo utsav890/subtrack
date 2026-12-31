@@ -73,6 +73,7 @@ interface GroupMember {
   avatar?: string;
   upiHandle?: string;
   userId: string;
+  role?: string;
 }
 
 function getPaymentLink(
@@ -234,7 +235,12 @@ export const ExpenseDetailPage: React.FC = () => {
     }
   };
 
-  const canEdit = expense?.createdBy === user?.id;
+  const currentMembership = members.find((m) => m.userId === user?.id);
+  const isGroupAdmin = String(currentMembership?.role ?? '').toUpperCase() === 'ADMIN';
+  const isSuperAdmin = user?.role === 'super_admin';
+  const canDelete = Boolean(
+    expense && user && (expense.createdBy === user.id || isGroupAdmin || isSuperAdmin),
+  );
 
   if (loading) {
     return (
@@ -271,7 +277,7 @@ export const ExpenseDetailPage: React.FC = () => {
         title={expense.title}
         subtitle={`${expense.groupName || 'Group'} • ${formatShortDate(expense.date)}`}
         actions={
-          canEdit && (
+          canDelete && (
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <Button variant="ghost" onClick={() => setShowDeleteDialog(true)} leftIcon={<Trash2 className="h-4 w-4 text-danger" />}>
                 Delete
