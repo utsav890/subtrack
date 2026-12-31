@@ -1,6 +1,6 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useToast, type ToastVariant } from '../../context/ToastContext';
 
 const iconMap: Record<ToastVariant, React.ReactNode> = {
@@ -12,6 +12,7 @@ const iconMap: Record<ToastVariant, React.ReactNode> = {
 
 export const ToastContainer: React.FC = () => {
   const { toasts, dismissToast } = useToast();
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   return (
     <div
@@ -22,11 +23,15 @@ export const ToastContainer: React.FC = () => {
         {toasts.map((t) => (
           <motion.div
             key={t.id}
-            layout
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            layout={prefersReducedMotion ? false : 'position'}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
             className="pointer-events-auto rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 shadow-popover flex items-start gap-3"
           >
             <div className="mt-0.5">{iconMap[t.variant]}</div>
@@ -34,6 +39,19 @@ export const ToastContainer: React.FC = () => {
               <p className="text-sm font-medium text-on-surface break-words">{t.title}</p>
               {t.description && (
                 <p className="text-xs text-on-surface-variant mt-0.5 break-words">{t.description}</p>
+              )}
+              {t.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const action = t.action;
+                    dismissToast(t.id);
+                    action?.onClick();
+                  }}
+                  className="mt-1.5 inline-flex min-h-8 items-center rounded-md px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                >
+                  {t.action.label}
+                </button>
               )}
             </div>
             <button

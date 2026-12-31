@@ -12,12 +12,21 @@ interface NotificationContextValue {
   markRead: (notificationId: string) => Promise<void>;
   markAllRead: () => Promise<void>;
   dismiss: (notificationId: string) => Promise<void>;
+  stageDismiss: (notificationId: string) => boolean;
+  undoDismiss: (notificationId: string) => boolean;
   clearRead: () => Promise<number>;
+}
+
+interface PendingDismissal {
+  timer: number;
+  notification: MemberNotification;
+  index: number;
 }
 
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
 const POLL_INTERVAL_MS = 60_000;
+const UNDO_WINDOW_MS = 5000;
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
@@ -26,6 +35,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
+  const pendingDismissals = useRef(new Map<string, PendingDismissal>());
+
+  const cancelPendingDismissals = useCallback(() => {
+    for (const entry of pendingDismissals.current.values()) {
+      window.clearTimeout(entry.timer);
+    }
+    pendingDismissals.current.clear();
+  }, []);
+
+  useEffect(() => cancelPendingDismissals, [cancelPendingDismissals]);
 
   const refresh = useCallback(async (options?: { silent?: boolean }) => {
     if (!user) {
@@ -52,6 +71,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     if (!user) {
+      cancelPendingDismissals();
       setNotifications([]);
       setUnreadCount(0);
       setError(null);
@@ -72,7 +92,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [user, refresh]);
+  }, [user, refresh, cancelPendingDismissals]);
 
   const markRead = useCallback(async (notificationId: string) => {
     const target = notifications.find((item) => item.id === notificationId);
@@ -114,6 +134,50 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [notifications, refresh]);
 
+  const stageDismiss = useCallback((notificationId: string): boolean => {
+    const index = notifications.findIndex((item) => item.id === notificationId);
+    if (index === -1) return false;
+    const target = notifications[index];
+    const existing = pendingDismissals.current.get(notificationId);
+    if (existing) window.clearTimeout(existing.timer);
+
+    setNotifications((prev) => prev.filter((item) => item.id !== notificationId));
+    if (!target.read) setUnreadCount((count) => Math.max(0, count - 1));
+
+    const timer = window.setTimeout(() => {
+      pendingDismissals.current.delete(notificationId);
+      apiClient.deleteNotification(notificationId)
+        .then(() => {
+          setNotifications((prev) => prev.filter((item) => item.id !== notificationId));
+        })
+        .catch(() => {
+          refresh({ silent: true });
+        });
+    }, UNDO_WINDOW_MS);
+
+    pendingDismissals.current.set(notificationId, { timer, notification: target, index });
+    return true;
+  }, [notifications, refresh]);
+
+  const undoDismiss = useCallback((notificationId: string): boolean => {
+    const entry = pendingDismissals.current.get(notificationId);
+    if (!entry) return false;
+    window.clearTimeout(entry.timer);
+    pendingDismissals.current.delete(notificationId);
+
+    const alreadyVisible = notifications.some((item) => item.id === notificationId);
+    setNotifications((prev) => {
+      if (prev.some((item) => item.id === notificationId)) return prev;
+      const next = [...prev];
+      next.splice(Math.min(entry.index, next.length), 0, entry.notification);
+      return next;
+    });
+    if (!alreadyVisible && !entry.notification.read) {
+      setUnreadCount((count) => count + 1);
+    }
+    return true;
+  }, [notifications]);
+
   const clearRead = useCallback(async () => {
     const readIds = notifications.filter((item) => item.read).map((item) => item.id);
     if (readIds.length === 0) return 0;
@@ -132,7 +196,19 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss, clearRead }}
+      value={{
+        notifications,
+        unreadCount,
+        loading,
+        error,
+        refresh,
+        markRead,
+        markAllRead,
+        dismiss,
+        stageDismiss,
+        undoDismiss,
+        clearRead,
+      }}
     >
       {children}
     </NotificationContext.Provider>

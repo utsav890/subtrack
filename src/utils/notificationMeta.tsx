@@ -33,11 +33,33 @@ export const notificationToneClasses: Record<NotificationTone, string> = {
   warning: 'bg-warning-container text-on-warning-container',
   success: 'bg-success-container text-on-success-container',
   danger: 'bg-danger-container text-on-danger-container',
-  group: 'bg-accent-tint text-on-accent-tint',
+  group: 'bg-accent-tint text-on-accent-tint ring-1 ring-accent/40',
   expense: 'bg-surface-container-high text-on-surface',
-  reminder: 'bg-surface-container text-on-surface',
+  reminder: 'bg-surface-container text-on-surface ring-1 ring-outline-variant',
   neutral: 'bg-surface-container text-on-surface-variant',
 };
+
+export const NOTIFICATION_DAY_GROUPS = ['Today', 'Yesterday', 'This Week', 'Earlier'] as const;
+export type NotificationDayGroup = (typeof NOTIFICATION_DAY_GROUPS)[number];
+
+function localDayNumber(date: Date): number {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+}
+
+/** Group an ISO timestamp using local calendar days, not UTC or fixed 24h offsets. */
+export function groupNotificationDay(iso: string, now: Date = new Date()): NotificationDayGroup {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Earlier';
+  const dayDiff = localDayNumber(now) - localDayNumber(date);
+  if (dayDiff <= 0) return 'Today';
+  if (dayDiff === 1) return 'Yesterday';
+  if (dayDiff <= 7) return 'This Week';
+  return 'Earlier';
+}
+
+export function isPaymentReportedNotification(notification: MemberNotification): boolean {
+  return (notification.eventType ?? '').toLowerCase() === 'payment_submitted' && Boolean(notification.relatedId);
+}
 
 export const notificationStatusClasses: Record<NotificationTone, string> = {
   warning: 'border-warning/40 bg-warning-container text-on-warning-container',

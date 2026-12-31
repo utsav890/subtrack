@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, Check, CheckCheck, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowRight, Bell, Check, CheckCheck, RefreshCw, Trash2, X } from 'lucide-react';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
@@ -11,9 +11,13 @@ import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { useNotifications } from '../../context/NotificationContext';
 import { useToast } from '../../context/ToastContext';
+import { apiClient } from '../../services/apiClient';
 import {
+  NOTIFICATION_DAY_GROUPS,
   formatNotificationTime,
   getNotificationMeta,
+  groupNotificationDay,
+  isPaymentReportedNotification,
   notificationStatusClasses,
   notificationToneClasses,
   safeActionUrl,
@@ -28,29 +32,32 @@ const FILTERS: Array<{ value: 'all' | NotificationType; label: string }> = [
   { value: 'reminder', label: 'Reminders' },
 ];
 
-const GROUP_ORDER = ['Today', 'This Week', 'Earlier'] as const;
-
-function groupLabel(iso: string): (typeof GROUP_ORDER)[number] {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Earlier';
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const time = date.getTime();
-  if (time >= startOfToday) return 'Today';
-  if (time >= startOfToday - 7 * 24 * 60 * 60 * 1000) return 'This Week';
-  return 'Earlier';
-}
-
 export const NotificationCentrePage: React.FC = () => {
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss, clearRead } =
-    useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    loading,
+    error,
+    refresh,
+    markRead,
+    markAllRead,
+    stageDismiss,
+    undoDismiss,
+    clearRead,
+  } = useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | NotificationType>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [paymentDecision, setPaymentDecision] = useState<{
+    notification: MemberNotification;
+    decision: 'confirm' | 'reject';
+  } | null>(null);
+  const [paymentReason, setPaymentReason] = useState('');
+  const [paymentBusy, setPaymentBusy] = useState(false);
 
   const readCount = useMemo(() => notifications.filter((item) => item.read).length, [notifications]);
 
@@ -74,11 +81,14 @@ export const NotificationCentrePage: React.FC = () => {
   const grouped = useMemo(() => {
     const map = new Map<string, MemberNotification[]>();
     for (const notification of filtered) {
-      const label = groupLabel(notification.createdAt);
+      const label = groupNotificationDay(notification.createdAt);
       if (!map.has(label)) map.set(label, []);
       map.get(label)!.push(notification);
     }
-    return GROUP_ORDER.filter((label) => map.has(label)).map((label) => ({ label, items: map.get(label)! }));
+    return NOTIFICATION_DAY_GROUPS.filter((label) => map.has(label)).map((label) => ({
+      label,
+      items: map.get(label)!,
+    }));
   }, [filtered]);
 
   const handleOpen = async (notification: MemberNotification) => {
@@ -119,16 +129,64 @@ export const NotificationCentrePage: React.FC = () => {
     }
   };
 
-  const handleDismiss = async (notification: MemberNotification) => {
+  const handleDismiss = (notification: MemberNotification) => {
+    if (!stageDismiss(notification.id)) return;
+    showToast({
+      variant: 'success',
+      title: 'Notification deleted',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const restored = undoDismiss(notification.id);
+          if (!restored) {
+            showToast({ variant: 'info', title: 'This delete can no longer be undone' });
+          }
+        },
+      },
+    });
+  };
+
+  const requestPaymentDecision = (notification: MemberNotification, decision: 'confirm' | 'reject') => {
+    setPaymentReason('');
+    setPaymentDecision({ notification, decision });
+  };
+
+  const handlePaymentDecision = async () => {
+    if (!paymentDecision || paymentBusy) return;
+    const { notification, decision } = paymentDecision;
+    const paymentId = notification.relatedId;
+    if (!paymentId) return;
+    setPaymentBusy(true);
     try {
-      await dismiss(notification.id);
-      showToast({ variant: 'success', title: 'Notification deleted' });
+      if (decision === 'confirm') {
+        const res = await apiClient.confirmPayment(paymentId);
+        showToast({
+          variant: 'success',
+          title: res?.settlementCompleted ? 'Payment confirmed — settlement completed' : 'Payment confirmed',
+        });
+      } else {
+        const reason = paymentReason.trim();
+        await apiClient.rejectPayment(paymentId, reason || undefined);
+        showToast({ variant: 'success', title: 'Payment rejected' });
+      }
+      setPaymentDecision(null);
+      setPaymentReason('');
+      if (!notification.read) {
+        try {
+          await markRead(notification.id);
+        } catch {
+          // The payment action already succeeded; read state can be retried.
+        }
+      }
+      await refresh({ silent: true });
     } catch (err) {
       showToast({
         variant: 'error',
-        title: 'Could not delete notification',
+        title: decision === 'confirm' ? 'Could not confirm payment' : 'Could not reject payment',
         description: err instanceof Error ? err.message : 'Please try again.',
       });
+    } finally {
+      setPaymentBusy(false);
     }
   };
 
@@ -210,9 +268,9 @@ export const NotificationCentrePage: React.FC = () => {
         />
       )}
 
-      <div className="-mx-gutter-md sm:mx-0 overflow-x-auto hide-scrollbar px-gutter-md sm:px-0 pb-1">
+      <div className="-mx-gutter-md sm:mx-0 overflow-x-auto hide-scrollbar overscroll-x-contain px-gutter-md sm:px-0 pb-1">
         <div
-          className="inline-flex min-w-full sm:min-w-0 items-center gap-2"
+          className="flex w-max min-w-full sm:w-auto sm:min-w-0 items-center gap-2 pr-gutter-md sm:pr-0"
           role="tablist"
           aria-label="Filter notifications by type"
         >
@@ -236,7 +294,11 @@ export const NotificationCentrePage: React.FC = () => {
                   <motion.span
                     layoutId="notification-filter-active"
                     className="absolute inset-0 rounded-full border border-accent bg-accent-tint"
-                    transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 520, damping: 40 }
+                    }
                     aria-hidden="true"
                   />
                 )}
@@ -312,10 +374,10 @@ export const NotificationCentrePage: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: 'easeOut' }}
-            className="space-y-gutter-lg"
+            className="space-y-5"
           >
             {grouped.map((group) => (
-              <section key={group.label} className="space-y-gutter-sm" aria-label={group.label}>
+              <section key={group.label} className="space-y-2" aria-label={group.label}>
                 <div className="flex items-center gap-3">
                   <h2 className="text-label-md font-label uppercase tracking-wide text-on-surface-variant">
                     {group.label}
@@ -332,6 +394,7 @@ export const NotificationCentrePage: React.FC = () => {
                         const meta = getNotificationMeta(notification);
                         const Icon = meta.Icon;
                         const destination = safeActionUrl(notification);
+                        const paymentReported = isPaymentReportedNotification(notification);
                         return (
                           <motion.li
                             key={notification.id}
@@ -346,29 +409,29 @@ export const NotificationCentrePage: React.FC = () => {
                             transition={
                               prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }
                             }
-                            className={`overflow-hidden border-l-2 ${
+                            className={`overflow-hidden border-l-2 transition-colors duration-200 ${
                               notification.read
                                 ? 'border-l-transparent bg-surface-container-lowest'
                                 : 'border-l-accent bg-accent-tint/30'
                             }`}
                           >
-                            <div className="flex items-start gap-1 sm:gap-2">
-                              <div className="min-w-0 flex-1 px-2 py-1.5 sm:px-3 sm:py-2">
+                            <div className="flex items-start gap-0.5 sm:gap-2">
+                              <div className="min-w-0 flex-1 px-1.5 py-1 sm:px-3 sm:py-1.5">
                                 <button
                                   type="button"
                                   onClick={() => handleOpen(notification)}
                                   disabled={busyId === notification.id}
-                                  className="flex w-full min-w-0 items-start gap-3 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface-container/50 disabled:opacity-70"
+                                  className="flex w-full min-w-0 items-start gap-2.5 sm:gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface-container/50 disabled:opacity-70"
                                 >
                                   <span
-                                    className={`mt-0.5 flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
+                                    className={`mt-0.5 flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
                                   >
                                     <Icon className="h-4 w-4" aria-hidden="true" />
                                   </span>
                                   <span className="min-w-0 flex-1">
-                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                       <span
-                                        className={`break-words text-body-sm sm:text-body-md leading-snug ${
+                                        className={`break-words text-body-sm sm:text-[15px] leading-snug tracking-[-0.01em] ${
                                           notification.read
                                             ? 'font-medium text-on-surface'
                                             : 'font-semibold text-on-surface'
@@ -387,17 +450,17 @@ export const NotificationCentrePage: React.FC = () => {
                                                 ? { opacity: 0 }
                                                 : { scale: 0, opacity: 0 }
                                             }
-                                            transition={{ duration: 0.14 }}
+                                            transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
                                             className="h-2 w-2 shrink-0 rounded-full bg-accent"
                                             aria-hidden="true"
                                           />
                                         )}
                                       </AnimatePresence>
                                     </span>
-                                    <span className="mt-1 block break-words text-body-xs sm:text-body-sm leading-relaxed text-on-surface-variant">
+                                    <span className="mt-0.5 block break-words text-body-xs sm:text-body-sm leading-snug text-on-surface-variant">
                                       {notification.body}
                                     </span>
-                                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                       {meta.status && (
                                         <span
                                           className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
@@ -405,7 +468,7 @@ export const NotificationCentrePage: React.FC = () => {
                                           {meta.status}
                                         </span>
                                       )}
-                                      <span className="text-body-xs text-on-surface-variant">
+                                      <span className="text-[11px] sm:text-body-xs text-on-surface-variant">
                                         {formatNotificationTime(notification.createdAt)}
                                       </span>
                                       {!notification.read && (
@@ -414,21 +477,46 @@ export const NotificationCentrePage: React.FC = () => {
                                     </span>
                                   </span>
                                 </button>
-                                {destination && meta.actionLabel && (
-                                  <div className="mt-1 pb-1 pl-[3.25rem] pr-1 sm:pl-[3.75rem]">
+                                {paymentReported ? (
+                                  <div className="mt-1 flex flex-wrap items-center gap-2 pb-1 pl-[2.875rem] pr-1 sm:pl-[3.5rem]">
                                     <Button
-                                      variant={meta.tone === 'warning' ? 'primary' : 'tertiary'}
+                                      variant="primary"
                                       size="sm"
-                                      onClick={() => handleOpen(notification)}
-                                      disabled={busyId === notification.id}
-                                      rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                                      onClick={() => requestPaymentDecision(notification, 'confirm')}
+                                      disabled={busyId === notification.id || paymentBusy}
+                                      leftIcon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
                                     >
-                                      {meta.actionLabel}
+                                      Confirm
+                                    </Button>
+                                    <Button
+                                      variant="tertiary"
+                                      size="sm"
+                                      onClick={() => requestPaymentDecision(notification, 'reject')}
+                                      disabled={busyId === notification.id || paymentBusy}
+                                      leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
+                                      className="text-danger hover:text-danger"
+                                    >
+                                      Reject
                                     </Button>
                                   </div>
+                                ) : (
+                                  destination &&
+                                  meta.actionLabel && (
+                                    <div className="mt-1 pb-1 pl-[2.875rem] pr-1 sm:pl-[3.5rem]">
+                                      <Button
+                                        variant={meta.tone === 'warning' ? 'primary' : 'tertiary'}
+                                        size="sm"
+                                        onClick={() => handleOpen(notification)}
+                                        disabled={busyId === notification.id}
+                                        rightIcon={<ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                                      >
+                                        {meta.actionLabel}
+                                      </Button>
+                                    </div>
+                                  )
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-0.5 pr-1 pt-2 sm:gap-1 sm:pt-3">
+                              <div className="flex shrink-0 items-center gap-0.5 pr-0.5 pt-1.5 sm:gap-1 sm:pr-1 sm:pt-2">
                                 <AnimatePresence initial={false}>
                                   {!notification.read && (
                                     <motion.button
@@ -437,7 +525,7 @@ export const NotificationCentrePage: React.FC = () => {
                                       initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
                                       animate={{ opacity: 1, scale: 1 }}
                                       exit={{ opacity: 0, scale: 0.9 }}
-                                      transition={{ duration: 0.14 }}
+                                      transition={{ duration: prefersReducedMotion ? 0 : 0.14 }}
                                       whileTap={prefersReducedMotion ? undefined : { scale: 0.9 }}
                                       onClick={() => handleMarkRead(notification)}
                                       aria-label={`Mark ${notification.title} as read`}
@@ -477,7 +565,7 @@ export const NotificationCentrePage: React.FC = () => {
         onClose={() => {
           if (!clearing) setConfirmClearOpen(false);
         }}
-        title="Clear read notifications?"
+        title={readCount === 1 ? 'Clear 1 read notification?' : `Clear ${readCount} read notifications?`}
         description="Unread notifications stay. Expenses, payments and settlements are not changed."
         size="sm"
         footer={
@@ -495,6 +583,69 @@ export const NotificationCentrePage: React.FC = () => {
           This deletes {readCount === 1 ? '1 read notification' : `${readCount} read notifications`} from your
           list. This cannot be undone.
         </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(paymentDecision)}
+        onClose={() => {
+          if (!paymentBusy) setPaymentDecision(null);
+        }}
+        title={paymentDecision?.decision === 'confirm' ? 'Confirm this payment?' : 'Reject this payment?'}
+        description={
+          paymentDecision?.decision === 'confirm'
+            ? 'Confirm only after you have received the money.'
+            : 'The payer will see that this payment was rejected.'
+        }
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPaymentDecision(null)} disabled={paymentBusy}>
+              Cancel
+            </Button>
+            {paymentDecision?.decision === 'confirm' ? (
+              <Button variant="primary" onClick={handlePaymentDecision} loading={paymentBusy}>
+                Confirm payment
+              </Button>
+            ) : (
+              <Button variant="destructive" onClick={handlePaymentDecision} loading={paymentBusy}>
+                Reject payment
+              </Button>
+            )}
+          </>
+        }
+      >
+        {paymentDecision && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-3">
+              <p className="text-body-sm font-semibold text-on-surface">{paymentDecision.notification.title}</p>
+              <p className="mt-1 text-body-xs text-on-surface-variant">{paymentDecision.notification.body}</p>
+            </div>
+            {paymentDecision.decision === 'confirm' ? (
+              <p className="text-body-sm text-on-surface-variant">
+                This confirms the payment and updates the settlement balance. This cannot be undone.
+              </p>
+            ) : (
+              <div>
+                <label
+                  htmlFor="notification-reject-reason"
+                  className="mb-1 block text-label-md font-label text-on-surface"
+                >
+                  Reason (optional)
+                </label>
+                <textarea
+                  id="notification-reject-reason"
+                  value={paymentReason}
+                  onChange={(event) => setPaymentReason(event.target.value)}
+                  rows={2}
+                  maxLength={300}
+                  disabled={paymentBusy}
+                  placeholder="For example: money not received yet"
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm text-on-surface focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );

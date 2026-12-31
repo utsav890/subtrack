@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { getNotificationMeta, safeActionUrl } from './notificationMeta';
+import {
+  formatNotificationTime,
+  getNotificationMeta,
+  groupNotificationDay,
+  isPaymentReportedNotification,
+  safeActionUrl,
+} from './notificationMeta';
 import type { MemberNotification } from '../types/domain';
 
 const base: MemberNotification = {
@@ -41,6 +47,39 @@ describe('getNotificationMeta', () => {
       tone: 'reminder',
       status: 'Reminder',
     });
+  });
+});
+
+describe('groupNotificationDay', () => {
+  it('groups timestamps by local calendar day with Yesterday and This Week', () => {
+    const now = new Date(2026, 11, 31, 10, 0, 0);
+    expect(groupNotificationDay(new Date(2026, 11, 31, 0, 5).toISOString(), now)).toBe('Today');
+    expect(groupNotificationDay(new Date(2026, 11, 30, 23, 55).toISOString(), now)).toBe('Yesterday');
+    expect(groupNotificationDay(new Date(2026, 11, 30, 0, 1).toISOString(), now)).toBe('Yesterday');
+    expect(groupNotificationDay(new Date(2026, 11, 28, 12, 0).toISOString(), now)).toBe('This Week');
+    expect(groupNotificationDay(new Date(2026, 11, 24, 12, 0).toISOString(), now)).toBe('This Week');
+    expect(groupNotificationDay(new Date(2026, 11, 23, 23, 59).toISOString(), now)).toBe('Earlier');
+    expect(groupNotificationDay(new Date(2026, 10, 1, 12, 0).toISOString(), now)).toBe('Earlier');
+  });
+
+  it('puts invalid dates in Earlier and future dates in Today', () => {
+    const now = new Date(2026, 11, 31, 10, 0, 0);
+    expect(groupNotificationDay('not-a-date', now)).toBe('Earlier');
+    expect(groupNotificationDay(new Date(2027, 0, 1, 9, 0).toISOString(), now)).toBe('Today');
+  });
+});
+
+describe('isPaymentReportedNotification', () => {
+  it('matches payment submitted events that have a payment id', () => {
+    expect(isPaymentReportedNotification({ ...base, eventType: 'payment_submitted', relatedId: 'pay-1' })).toBe(true);
+    expect(isPaymentReportedNotification({ ...base, eventType: 'payment_submitted', relatedId: null })).toBe(false);
+    expect(isPaymentReportedNotification({ ...base, eventType: 'payment_confirmed', relatedId: 'pay-1' })).toBe(false);
+  });
+});
+
+describe('formatNotificationTime', () => {
+  it('returns a safe empty string for invalid dates', () => {
+    expect(formatNotificationTime('bad-date')).toBe('');
   });
 });
 
