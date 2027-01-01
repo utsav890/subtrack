@@ -788,7 +788,7 @@ export const AdminDashboardPage: React.FC = () => {
                             ? `Paid by ${item.payerName}`
                             : null,
                         item.groupName,
-                        item.date ? formatRelativeDate(item.date) : null,
+                        item.date ? formatRelativeDate(item.date).replace(' ', '\u00A0') : null,
                       ].filter(Boolean);
                       return (
                         <motion.li key={item.key} variants={listItemVariants}>
@@ -807,7 +807,7 @@ export const AdminDashboardPage: React.FC = () => {
                                 )}
                               </span>
                               <span className="min-w-0">
-                                <span className="block text-body-sm font-medium text-on-surface truncate">
+                                <span className="block text-body-sm font-medium text-on-surface leading-snug break-words">
                                   {mainTitle}
                                 </span>
                                 <span className="block text-body-xs text-on-surface-variant leading-snug break-words">

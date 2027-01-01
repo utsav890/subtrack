@@ -95,6 +95,10 @@ function formatCount(value: number): string {
   return Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
+function formatSignedCount(value: number): string {
+  return `${value > 0 ? '+' : ''}${formatCount(value)}`;
+}
+
 function formatAxisValue(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1e7) return `₹${(value / 1e7).toFixed(abs % 1e7 === 0 ? 0 : 1)}Cr`;
@@ -165,17 +169,25 @@ const SummaryTile: React.FC<{
   change: ChangeResult | null;
   changeSuffix: string;
   reduced: boolean;
-}> = ({ label, totalLabel, values, barClass, change, changeSuffix, reduced }) => {
+  wide?: boolean;
+}> = ({ label, totalLabel, values, barClass, change, changeSuffix, reduced, wide = false }) => {
   const hasHistory = values.some((item) => item.hasData);
   const max = values.reduce((highest, item) => (item.hasData ? Math.max(highest, item.value) : highest), 0);
+  const changeBadge = change ? <ChangeBadge change={change} suffix={changeSuffix} /> : null;
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-2.5 min-w-0 flex flex-col gap-1.5">
-      <div className="min-w-0">
+    <div
+      className={[
+        'rounded-xl border border-outline-variant bg-surface-container-lowest p-2.5 min-w-0',
+        wide ? 'col-span-2 flex-row items-center gap-3' : 'flex flex-col gap-1.5',
+      ].join(' ')}
+    >
+      <div className="min-w-0 flex-1">
         <p className="text-[11px] font-label text-on-surface-variant truncate">{label}</p>
         <p className="text-body-sm font-medium text-on-surface tabular-nums truncate">{totalLabel}</p>
+        {wide && <div className="min-h-[14px] mt-0.5">{changeBadge}</div>}
       </div>
       {hasHistory ? (
-        <div className="flex items-end gap-0.5 h-6" aria-hidden="true">
+        <div className={`flex items-end gap-0.5 h-6 ${wide ? 'w-24 shrink-0' : ''}`} aria-hidden="true">
           {values.map((item, index) => {
             if (!item.hasData) {
               return (
@@ -202,9 +214,7 @@ const SummaryTile: React.FC<{
       ) : (
         <p className="text-[11px] text-on-surface-variant">No historical data</p>
       )}
-      <div className="min-h-[14px]">
-        {change && <ChangeBadge change={change} suffix={changeSuffix} />}
-      </div>
+      {!wide && <div className="min-h-[14px]">{changeBadge}</div>}
     </div>
   );
 };
@@ -331,7 +341,7 @@ export const AdminAnalytics: React.FC<{
     [visible],
   );
   const axisMax = useMemo(() => niceMax(maxVolume), [maxVolume]);
-  const axisTicks = useMemo(() => [1, 0.75, 0.5, 0.25, 0].map((ratio) => ratio * axisMax), [axisMax]);
+  const axisTicks = useMemo(() => [1, 0.8, 0.6, 0.4, 0.2, 0].map((ratio) => ratio * axisMax), [axisMax]);
 
   const selected = useMemo<ChartPoint | null>(() => {
     if (visible.length === 0) return null;
@@ -354,6 +364,16 @@ export const AdminAnalytics: React.FC<{
       : range === '12m'
         ? 'vs prev 12 months'
         : 'vs prev period';
+
+  const rangeTotalLabel = rangeUsesDaily
+    ? range === '7d'
+      ? 'Last 7 days'
+      : 'Last 30 days'
+    : range === '6m'
+      ? 'Last 6 months'
+      : range === '12m'
+        ? 'Last 12 months'
+        : `${visible.length} ${visible.length === 1 ? 'month' : 'months'}`;
 
   const selectedPreviousValid = selectedPrevious && selectedPrevious.hasData ? selectedPrevious : null;
 
@@ -537,11 +557,13 @@ export const AdminAnalytics: React.FC<{
                           )}
                         </div>
                         <span
-                          className={`text-[10px] font-label whitespace-nowrap ${
-                            isSelected ? 'text-on-surface font-semibold' : 'text-on-surface-variant'
-                          }`}
+                          className={[
+                            'text-[10px] font-label whitespace-nowrap',
+                            isSelected ? 'text-on-surface font-semibold' : 'text-on-surface-variant',
+                            point.hasData ? '' : 'opacity-60',
+                          ].join(' ')}
                         >
-                          {point.hasData ? point.labelShort : '—'}
+                          {point.labelShort}
                         </span>
                       </button>
                     );
@@ -588,8 +610,11 @@ export const AdminAnalytics: React.FC<{
                   <h3 className="text-body-sm font-title font-medium text-on-surface">
                     {selected.labelLong}
                   </h3>
-                  <span className="text-[11px] font-label text-on-surface-variant">
-                    {selected.hasData ? 'Exact values' : 'No historical data'}
+                  <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 text-[11px] font-label text-on-surface-variant">
+                    <span>{selected.hasData ? 'Exact values' : 'No historical data'}</span>
+                    {selected.hasData && selectedPreviousValid && (
+                      <span>vs {selectedPreviousValid.labelLong}</span>
+                    )}
                   </span>
                 </div>
                 {!selected.hasData ? (
@@ -605,7 +630,8 @@ export const AdminAnalytics: React.FC<{
                           {formatCurrency(selected.expenseVolume)}
                         </dd>
                         <dd className="text-[11px] text-on-surface-variant">
-                          {formatCount(selected.expenseCount)} valid expenses
+                          {formatCount(selected.expenseCount)}{' '}
+                          {selected.expenseCount === 1 ? 'valid expense' : 'valid expenses'}
                         </dd>
                         <dd className="mt-0.5">
                           <ChangeBadge
@@ -613,7 +639,6 @@ export const AdminAnalytics: React.FC<{
                               selected.expenseVolume,
                               selectedPreviousValid?.expenseVolume ?? null,
                             )}
-                            suffix="vs prev"
                           />
                         </dd>
                       </div>
@@ -623,7 +648,8 @@ export const AdminAnalytics: React.FC<{
                           {formatCurrency(selected.settlementVolume)}
                         </dd>
                         <dd className="text-[11px] text-on-surface-variant">
-                          {formatCount(selected.settlementCount)} confirmed payments
+                          {formatCount(selected.settlementCount)}{' '}
+                          {selected.settlementCount === 1 ? 'confirmed payment' : 'confirmed payments'}
                         </dd>
                         <dd className="mt-0.5">
                           <ChangeBadge
@@ -631,7 +657,6 @@ export const AdminAnalytics: React.FC<{
                               selected.settlementVolume,
                               selectedPreviousValid?.settlementVolume ?? null,
                             )}
-                            suffix="vs prev"
                           />
                         </dd>
                       </div>
@@ -640,21 +665,20 @@ export const AdminAnalytics: React.FC<{
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
                           {formatCount(selected.transactionCount)}
                         </dd>
-                        <dd className="text-[11px] text-on-surface-variant">Expenses + confirmed payments</dd>
+                        <dd className="text-[11px] text-on-surface-variant">Expenses + payments</dd>
                         <dd className="mt-0.5">
                           <ChangeBadge
                             change={computeChange(
                               selected.transactionCount,
                               selectedPreviousValid?.transactionCount ?? null,
                             )}
-                            suffix="vs prev"
                           />
                         </dd>
                       </div>
                       <div>
                         <dt className="text-[11px] font-label text-on-surface-variant">New users</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
-                          +{formatCount(selected.newUsers)}
+                          {formatSignedCount(selected.newUsers)}
                         </dd>
                         <dd className="mt-0.5">
                           <ChangeBadge
@@ -662,14 +686,13 @@ export const AdminAnalytics: React.FC<{
                               selected.newUsers,
                               selectedPreviousValid?.newUsers ?? null,
                             )}
-                            suffix="vs prev"
                           />
                         </dd>
                       </div>
                       <div>
                         <dt className="text-[11px] font-label text-on-surface-variant">New groups</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
-                          +{formatCount(selected.newGroups)}
+                          {formatSignedCount(selected.newGroups)}
                         </dd>
                         <dd className="mt-0.5">
                           <ChangeBadge
@@ -677,7 +700,6 @@ export const AdminAnalytics: React.FC<{
                               selected.newGroups,
                               selectedPreviousValid?.newGroups ?? null,
                             )}
-                            suffix="vs prev"
                           />
                         </dd>
                       </div>
@@ -713,6 +735,10 @@ export const AdminAnalytics: React.FC<{
             </ul>
 
             <div className="pt-gutter-sm border-t border-outline-variant space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-body-sm font-title font-medium text-on-surface">Totals</h3>
+                <span className="text-[11px] font-label text-on-surface-variant">{rangeTotalLabel}</span>
+              </div>
               {!previousTotals && (
                 <p className="text-[11px] text-on-surface-variant">
                   No prior-period data to compare. Showing totals only.
@@ -770,7 +796,7 @@ export const AdminAnalytics: React.FC<{
                 />
                 <SummaryTile
                   label="New users"
-                  totalLabel={`+${formatCount(totals.newUsers)}`}
+                  totalLabel={formatSignedCount(totals.newUsers)}
                   values={visible.map((point) => ({
                     value: point.newUsers,
                     hasData: point.hasData,
@@ -783,7 +809,7 @@ export const AdminAnalytics: React.FC<{
                 />
                 <SummaryTile
                   label="New groups"
-                  totalLabel={`+${formatCount(totals.newGroups)}`}
+                  totalLabel={formatSignedCount(totals.newGroups)}
                   values={visible.map((point) => ({
                     value: point.newGroups,
                     hasData: point.hasData,
@@ -793,6 +819,7 @@ export const AdminAnalytics: React.FC<{
                   change={previousTotals ? computeChange(totals.newGroups, previousTotals.newGroups) : null}
                   changeSuffix={comparisonSuffix}
                   reduced={reduced}
+                  wide
                 />
               </div>
             </div>
