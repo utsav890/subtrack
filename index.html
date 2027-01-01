@@ -34,9 +34,211 @@
         rel="stylesheet"
       />
     </noscript>
+
+    <!--
+      Instant boot splash. It paints before any JavaScript or CSS bundle loads,
+      then React fades it out once the app is ready (dismissBootSplash).
+      Keep these styles inline so the first frame is never blank or unstyled.
+    -->
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: #14161f;
+        color: #f6f6f2;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        transition:
+          opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+          visibility 0s linear 420ms;
+      }
+      #boot-splash.boot-splash--hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #boot-splash .boot-glow {
+        position: absolute;
+        width: 420px;
+        height: 420px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(201, 243, 106, 0.16) 0%, rgba(201, 243, 106, 0) 68%);
+        filter: blur(8px);
+        animation: boot-breathe 3.2s ease-in-out infinite;
+      }
+      #boot-splash .boot-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 24px;
+        transition:
+          transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+          opacity 320ms ease-out;
+      }
+      #boot-splash.boot-splash--hidden .boot-inner {
+        opacity: 0;
+        transform: scale(1.04);
+      }
+      #boot-splash .boot-mark {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 76px;
+        height: 76px;
+        border-radius: 24px;
+        border: 1px solid rgba(201, 243, 106, 0.28);
+        background: linear-gradient(160deg, #262a38 0%, #171923 100%);
+        box-shadow:
+          0 18px 40px -14px rgba(0, 0, 0, 0.6),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        animation: boot-mark-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #boot-splash .boot-mark .boot-letters {
+        position: relative;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        color: #c9f36a;
+        text-shadow: 0 0 22px rgba(201, 243, 106, 0.45);
+      }
+      #boot-splash .boot-ring {
+        position: absolute;
+        inset: -17px;
+        border-radius: 50%;
+        border: 1.5px solid transparent;
+        border-top-color: rgba(201, 243, 106, 0.8);
+        border-right-color: rgba(201, 243, 106, 0.28);
+        animation: boot-spin 1.25s linear infinite;
+      }
+      #boot-splash .boot-word {
+        margin-top: 26px;
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        animation: boot-rise 620ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      #boot-splash .boot-tag {
+        margin-top: 6px;
+        font-size: 12.5px;
+        letter-spacing: 0.01em;
+        color: #9ea3b0;
+        animation: boot-rise 620ms 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      #boot-splash .boot-bar {
+        position: relative;
+        margin-top: 26px;
+        width: 132px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        animation: boot-rise 620ms 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      #boot-splash .boot-bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: 45%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(201, 243, 106, 0), #c9f36a, rgba(201, 243, 106, 0));
+        animation: boot-sweep 1.35s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes boot-breathe {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.92);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.08);
+        }
+      }
+      @keyframes boot-mark-in {
+        0% {
+          opacity: 0;
+          transform: scale(0.72) translateY(10px);
+        }
+        60% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1) translateY(0);
+        }
+      }
+      @keyframes boot-rise {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes boot-sweep {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(280%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash,
+        #boot-splash * {
+          animation: none !important;
+          transition-duration: 0.01ms !important;
+        }
+        #boot-splash.boot-splash--hidden .boot-inner {
+          transform: none;
+        }
+        #boot-splash .boot-bar::after {
+          width: 100%;
+          transform: none;
+          background: #c9f36a;
+          opacity: 0.7;
+        }
+      }
+    </style>
   </head>
   <body class="bg-surface text-on-surface font-body antialiased">
+    <div id="boot-splash" aria-hidden="true">
+      <div class="boot-glow"></div>
+      <div class="boot-inner">
+        <div class="boot-mark">
+          <span class="boot-ring"></span>
+          <span class="boot-letters">ST</span>
+        </div>
+        <div class="boot-word">SubTrack</div>
+        <div class="boot-tag">Shared expenses. Sorted.</div>
+        <div class="boot-bar"></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Failsafe: if the app cannot mount, never leave the splash blocking the page.
+      window.setTimeout(function () {
+        var splash = document.getElementById('boot-splash');
+        if (!splash || splash.classList.contains('boot-splash--hidden')) return;
+        splash.classList.add('boot-splash--hidden');
+        window.setTimeout(function () {
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 700);
+      }, 7000);
+    </script>
   </body>
 </html>

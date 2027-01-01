@@ -429,6 +429,96 @@ html[data-theme='dark'] :focus-visible {
   animation: shimmer 1.5s infinite linear;
 }
 
+/* Skeleton bones: soft diagonal shimmer, with an optional per-bone delay */
+.skeleton-bone {
+  background: linear-gradient(
+    100deg,
+    var(--color-surface-container-high) 20%,
+    var(--color-outline-variant) 50%,
+    var(--color-surface-container-high) 80%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.45s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-enter {
+  animation: skeleton-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes skeleton-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Branded app loader: spinning ring, breathing glow, sliding bar */
+.app-loader-ring {
+  animation: app-loader-spin 1.2s linear infinite;
+}
+
+.app-loader-glow {
+  animation: app-loader-breathe 2.6s ease-in-out infinite;
+}
+
+.app-loader-bar {
+  animation: app-loader-bar 1.3s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes app-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes app-loader-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes app-loader-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+/* Slim progress line at the top of a lazy-loaded page fallback */
+.page-progress-bar {
+  animation: page-progress 1.15s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes page-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
 /* Visually hidden utility for accessibility */
 
 /* Hide mobile bottom navigation bar on desktop viewports and remove

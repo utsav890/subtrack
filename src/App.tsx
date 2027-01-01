@@ -10,13 +10,14 @@ import { ToastProvider } from './context/ToastContext';
 import { ToastContainer } from './components/ui/Toast';
 import { UpdateNotification } from './components/ui/UpdateNotification';
 import { EmptyState } from './components/ui/EmptyState';
-import { LoadingSkeleton } from './components/ui/LoadingSkeleton';
+import { AppLoader, PageLoadingFallback } from './components/ui/AppLoader';
 import { Button } from './components/ui/Button';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { AppShell } from './components/layout/AppShell';
 import { useToast } from './context/ToastContext';
 import { apiClient } from './services/apiClient';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { dismissBootSplash } from './lib/bootSplash';
 import {
   SYSTEM_DARK_QUERY,
   applyDocumentTheme,
@@ -166,11 +167,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const location = useLocation();
 
   if (isInitializing) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <LoadingSkeleton variant="overview" />
-      </div>
-    );
+    return <AppLoader variant="fullscreen" label="Checking your session…" />;
   }
 
   if (!isAuthenticated) {
@@ -192,11 +189,7 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, isInitializing, isSuperAdmin } = useAuth();
   if (isInitializing) {
-    return (
-      <div className="max-w-4xl mx-auto p-6">
-        <LoadingSkeleton variant="overview" />
-      </div>
-    );
+    return <AppLoader variant="fullscreen" label="Checking your session…" />;
   }
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -275,6 +268,8 @@ const AppRoutes: React.FC = () => {
   const isAuthenticatedRoute =
     location.pathname.startsWith('/member/') || location.pathname.startsWith('/admin/');
   const { user, isAuthenticated } = useAuth();
+  const showShellFallback =
+    isAuthenticatedRoute && location.pathname !== '/member/wrapped';
 
   useLayoutEffect(() => {
     if (!isAuthenticatedRoute || !isAuthenticated) {
@@ -322,9 +317,11 @@ const AppRoutes: React.FC = () => {
       <RouteRoleSync />
       <Suspense
         fallback={
-          <div className="max-w-4xl mx-auto p-6">
-            <LoadingSkeleton variant="overview" />
-          </div>
+          showShellFallback ? (
+            <PageLoadingFallback />
+          ) : (
+            <AppLoader variant="fullscreen" label="Opening SubTrack…" />
+          )
         }
       >
         <Routes>
@@ -357,13 +354,8 @@ const AppRoutes: React.FC = () => {
                   <motion.div
                     key={location.pathname}
                     variants={isMemberRoute ? memberPageVariants : pageVariants}
-                    initial={isMemberRoute && prefersReducedMotion ? false : 'initial'}
+                    initial={prefersReducedMotion ? false : 'initial'}
                     animate="animate"
-                    transition={
-                      isMemberRoute && prefersReducedMotion
-                        ? { duration: 0 }
-                        : { duration: 0.18, ease: 'easeOut' }
-                    }
                     className="min-w-0"
                   >
                     <Routes>
@@ -409,13 +401,65 @@ const AppRoutes: React.FC = () => {
   );
 };
 
+/**
+ * Fades out the inline boot splash once the session check finishes (or after
+ * a short cap, so a slow network never keeps the splash up for long).
+ */
+const BootGate: React.FC = () => {
+  const { isInitializing } = useAuth();
+
+  useEffect(() => {
+    if (!isInitializing) {
+      const frame = window.requestAnimationFrame(() => dismissBootSplash());
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const timer = window.setTimeout(() => dismissBootSplash(), 1600);
+    return () => window.clearTimeout(timer);
+  }, [isInitializing]);
+
+  return null;
+};
+
+/**
+ * Warm the chunks for the most common screens after the first paint so
+ * navigation opens without a loading fallback flash.
+ */
+const useIdleRoutePrefetch = () => {
+  useEffect(() => {
+    if (!import.meta.env.PROD || typeof window === 'undefined') return;
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (connection?.saveData) return;
+
+    const warmRoutes = () => {
+      void Promise.allSettled([
+        import('./features/auth/LoginPage'),
+        import('./features/member/MemberDashboardPage'),
+        import('./features/member/MemberGroupsPage'),
+        import('./features/admin/AdminDashboardPage'),
+      ]);
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warmRoutes, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warmRoutes, 1200);
+    return () => window.clearTimeout(id);
+  }, []);
+};
+
 export function App() {
+  useIdleRoutePrefetch();
+
   return (
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
           <NotificationProvider>
             <AppStateProvider>
+              <BootGate />
               <MotionConfig reducedMotion="user">
                 <OnlineOnly>
                   <AppRoutes />

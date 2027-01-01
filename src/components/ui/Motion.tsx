@@ -2,16 +2,38 @@ import { motion, useReducedMotion, type Variants } from 'framer-motion';
 
 /** Shared motion variants used across SubTrack pages. */
 
+/** Soft decelerating curve used for page and card openings. */
+const pageEase = [0.22, 1, 0.36, 1] as const;
+
 export const pageVariants: Variants = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
+  initial: { opacity: 0, y: 14, scale: 0.988 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.32, ease: pageEase },
+  },
+  exit: {
+    opacity: 0,
+    y: -8,
+    scale: 0.992,
+    transition: { duration: 0.16, ease: 'easeIn' },
+  },
 };
 
 export const memberPageVariants: Variants = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -4 },
+  initial: { opacity: 0, y: 10, scale: 0.992 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.28, ease: pageEase },
+  },
+  exit: {
+    opacity: 0,
+    y: -4,
+    transition: { duration: 0.14, ease: 'easeIn' },
+  },
 };
 
 export const listItemVariants: Variants = {
