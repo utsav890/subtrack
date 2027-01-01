@@ -273,6 +273,16 @@ export const NotificationCentrePage: React.FC = () => {
           className="flex w-max min-w-full sm:w-auto sm:min-w-0 items-center gap-2 pr-gutter-md sm:pr-0"
           role="tablist"
           aria-label="Filter notifications by type"
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            const current = FILTERS.findIndex((item) => item.value === filter);
+            const step = event.key === 'ArrowRight' ? 1 : -1;
+            const nextIndex = (current + step + FILTERS.length) % FILTERS.length;
+            setFilter(FILTERS[nextIndex].value);
+            const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+            tabs[nextIndex]?.focus();
+          }}
         >
           {FILTERS.map((item) => {
             const active = filter === item.value;
@@ -378,11 +388,9 @@ export const NotificationCentrePage: React.FC = () => {
           >
             {grouped.map((group) => (
               <section key={group.label} className="space-y-2" aria-label={group.label}>
-                <div className="flex items-center gap-3">
-                  <h2 className="text-label-md font-label uppercase tracking-wide text-on-surface-variant">
-                    {group.label}
-                  </h2>
-                  <span className="text-[11px] font-medium text-on-surface-variant tabular-nums">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-body-sm font-semibold text-on-surface">{group.label}</h2>
+                  <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-surface-container px-1.5 py-0.5 text-[11px] font-medium leading-none text-on-surface-variant tabular-nums">
                     {group.items.length}
                   </span>
                   <span className="h-px flex-1 bg-outline-variant/70" aria-hidden="true" />
@@ -416,15 +424,15 @@ export const NotificationCentrePage: React.FC = () => {
                             }`}
                           >
                             <div className="flex items-start gap-0.5 sm:gap-2">
-                              <div className="min-w-0 flex-1 px-1.5 py-1 sm:px-3 sm:py-1.5">
+                              <div className="min-w-0 flex-1 px-1 py-1 sm:px-2.5 sm:py-1.5">
                                 <button
                                   type="button"
                                   onClick={() => handleOpen(notification)}
                                   disabled={busyId === notification.id}
-                                  className="flex w-full min-w-0 items-start gap-2.5 sm:gap-3 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface-container/50 disabled:opacity-70"
+                                  className="flex w-full min-w-0 items-start gap-3 rounded-lg px-2 py-2 sm:px-2.5 sm:py-2 text-left transition-colors hover:bg-surface-container/60 disabled:opacity-70"
                                 >
                                   <span
-                                    className={`mt-0.5 flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
+                                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${notificationToneClasses[meta.tone]}`}
                                   >
                                     <Icon className="h-4 w-4" aria-hidden="true" />
                                   </span>
@@ -457,7 +465,7 @@ export const NotificationCentrePage: React.FC = () => {
                                         )}
                                       </AnimatePresence>
                                     </span>
-                                    <span className="mt-0.5 block break-words text-body-xs sm:text-body-sm leading-snug text-on-surface-variant">
+                                    <span className="mt-0.5 block break-words text-body-sm leading-snug text-on-surface-variant">
                                       {notification.body}
                                     </span>
                                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -478,7 +486,7 @@ export const NotificationCentrePage: React.FC = () => {
                                   </span>
                                 </button>
                                 {paymentReported ? (
-                                  <div className="mt-1 flex flex-wrap items-center gap-2 pb-1 pl-[2.875rem] pr-1 sm:pl-[3.5rem]">
+                                  <div className="mt-1 flex flex-wrap items-center gap-2 pb-2 pl-[3.25rem] pr-2 sm:pl-[3.75rem]">
                                     <Button
                                       variant="primary"
                                       size="sm"
@@ -502,7 +510,7 @@ export const NotificationCentrePage: React.FC = () => {
                                 ) : (
                                   destination &&
                                   meta.actionLabel && (
-                                    <div className="mt-1 pb-1 pl-[2.875rem] pr-1 sm:pl-[3.5rem]">
+                                    <div className="mt-1 pb-2 pl-[3.25rem] pr-2 sm:pl-[3.75rem]">
                                       <Button
                                         variant={meta.tone === 'warning' ? 'primary' : 'tertiary'}
                                         size="sm"
@@ -516,7 +524,7 @@ export const NotificationCentrePage: React.FC = () => {
                                   )
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-0.5 pr-0.5 pt-1.5 sm:gap-1 sm:pr-1 sm:pt-2">
+                              <div className="flex shrink-0 items-center gap-0.5 pr-0.5 pt-2 sm:gap-1 sm:pr-1 sm:pt-2.5">
                                 <AnimatePresence initial={false}>
                                   {!notification.read && (
                                     <motion.button

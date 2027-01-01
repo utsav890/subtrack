@@ -262,7 +262,11 @@ export const NotificationBell: React.FC = () => {
                                 ? { duration: 0 }
                                 : { duration: 0.14, ease: 'easeOut', delay: Math.min(index * 0.025, 0.1) }
                             }
-                            className={`overflow-hidden ${notification.read ? 'bg-surface-container-lowest' : 'bg-accent-tint/35'}`}
+                            className={`group/row overflow-hidden border-l-2 ${
+                              notification.read
+                                ? 'border-l-transparent bg-surface-container-lowest'
+                                : 'border-l-accent bg-accent-tint/35'
+                            }`}
                           >
                             <div className="flex items-start">
                               <button
@@ -323,7 +327,7 @@ export const NotificationBell: React.FC = () => {
                                 onClick={(event) => handleDismiss(event, notification)}
                                 aria-label={`Dismiss ${notification.title}`}
                                 title="Dismiss"
-                                className="mr-1 mt-1.5 inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-danger"
+                                className="mr-1 mt-1.5 inline-flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-[opacity,background-color,color] duration-150 hover:bg-surface-container hover:text-danger sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover/row:opacity-100"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </button>
