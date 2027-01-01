@@ -10,12 +10,12 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { CategoryIcon } from '../../components/ui/CategoryIcon';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
 import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCircle2,
-  ChevronDown,
   Clock,
   ReceiptText,
   RotateCcw,
@@ -56,6 +56,14 @@ const FILTER_TABS: { value: FilterType; label: string }[] = [
   { value: 'expenses', label: 'Expenses' },
   { value: 'settlements', label: 'Settlements' },
   { value: 'payments', label: 'Payments' },
+];
+
+const DATE_OPTIONS: { value: DatePreset; label: string }[] = [
+  { value: 'all', label: 'All time' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: 'month', label: 'This month' },
+  { value: 'custom', label: 'Custom range' },
 ];
 
 function normalizeStatus(value: unknown): StatusKind {
@@ -556,100 +564,61 @@ export const TransactionHistoryPage: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-gutter-sm">
-            <div
-              className="flex-1 min-w-0 grid grid-cols-2 sm:grid-cols-4 gap-1 bg-surface-container-low rounded-lg p-1"
-              role="tablist"
-              aria-label="Transaction type"
-            >
-              {FILTER_TABS.map((tab) => {
-                const active = filter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    aria-pressed={active}
-                    onClick={() => setFilter(tab.value)}
-                    className={[
-                      'flex-1 min-h-11 sm:min-h-10 px-3 rounded-md text-label-md font-label whitespace-nowrap transition-colors duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                      active
-                        ? 'bg-accent text-on-accent font-semibold'
-                        : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
-                    ].join(' ')}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Transaction type">
+            {FILTER_TABS.map((tab) => {
+              const active = filter === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-pressed={active}
+                  onClick={() => setFilter(tab.value)}
+                  className={[
+                    'min-w-0 min-h-11 px-1 rounded-lg text-label-sm sm:text-label-md font-label whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
+                    active
+                      ? 'bg-accent text-on-accent font-semibold'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
+                  ].join(' ')}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm">
+          <div className={`grid gap-gutter-sm ${groups.length > 1 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
             {groups.length > 1 && (
-              <label className="relative block min-w-0">
-                <span className="visually-hidden">Filter by group</span>
-                <select
-                  value={selectedGroupId}
-                  onChange={(e) => setSelectedGroupId(e.target.value)}
-                  aria-label="Filter by group"
-                  className="w-full h-11 appearance-none rounded-lg border border-outline-variant bg-surface-container-low pl-3 pr-8 text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
-                >
-                  <option value="all">All groups</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant pointer-events-none"
-                  aria-hidden="true"
-                />
-              </label>
+              <SelectMenu
+                label="Filter by group"
+                value={selectedGroupId}
+                onChange={setSelectedGroupId}
+                options={[
+                  { value: 'all', label: 'All groups' },
+                  ...groups.map((group) => ({ value: group.id as string, label: group.name as string })),
+                ]}
+              />
             )}
 
-            <label className="relative block min-w-0">
-              <span className="visually-hidden">Filter by member</span>
-              <select
-                value={selectedMember}
-                onChange={(e) => setSelectedMember(e.target.value)}
-                aria-label="Filter by member"
-                className="w-full h-11 appearance-none rounded-lg border border-outline-variant bg-surface-container-low pl-3 pr-8 text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
-              >
-                <option value="all">All members</option>
-                {memberOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant pointer-events-none"
-                aria-hidden="true"
-              />
-            </label>
+            <SelectMenu
+              label="Filter by member"
+              value={selectedMember}
+              onChange={setSelectedMember}
+              options={[
+                { value: 'all', label: 'All members' },
+                ...memberOptions.map((name) => ({ value: name, label: name })),
+              ]}
+            />
 
-            <label className="relative block min-w-0 col-span-2 sm:col-span-1">
-              <span className="visually-hidden">Filter by date range</span>
-              <select
+            <div className={groups.length > 1 ? 'col-span-2 min-w-0 sm:col-span-1' : 'min-w-0'}>
+              <SelectMenu
+                label="Filter by date range"
                 value={datePreset}
-                onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                aria-label="Filter by date range"
-                className="w-full h-11 appearance-none rounded-lg border border-outline-variant bg-surface-container-low pl-3 pr-8 text-body-sm text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
-              >
-                <option value="all">All time</option>
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
-                <option value="month">This month</option>
-                <option value="custom">Custom range</option>
-              </select>
-              <ChevronDown
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant pointer-events-none"
-                aria-hidden="true"
+                onChange={(next) => setDatePreset(next as DatePreset)}
+                options={DATE_OPTIONS}
               />
-            </label>
+            </div>
           </div>
 
           {datePreset === 'custom' && (
@@ -698,7 +667,13 @@ export const TransactionHistoryPage: React.FC = () => {
       </Card>
 
       {filteredItems.length > 0 ? (
-        <div className="space-y-gutter-md">
+        <motion.div
+          key={`${filter}|${selectedGroupId}|${selectedMember}|${datePreset}|${fromDate}|${toDateValue}`}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-gutter-md"
+        >
           {groupedItems.map(([key, items]) => (
             <motion.section
               key={key}
@@ -730,26 +705,24 @@ export const TransactionHistoryPage: React.FC = () => {
                         >
                           {iconFor(item)}
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-gutter-sm min-w-0">
+                            <div className="flex items-start gap-gutter-sm min-w-0">
                               <p className="text-body-md font-medium text-on-surface leading-snug break-words min-w-0 flex-1">
                                 {item.title}
                               </p>
-                              <p className={`text-body-md font-title money tabular-nums shrink-0 ${amountClass(item)}`}>
-                                {amountFor(item)}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-gutter-sm min-w-0 mt-0.5">
-                              <p className="text-body-sm text-on-surface-variant truncate min-w-0 flex-1">
-                                {item.description}
-                                <span className="text-on-surface-variant/70"> · {item.groupName}</span>
-                              </p>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="hidden sm:inline text-label-sm font-label text-on-surface-variant/80 whitespace-nowrap">
-                                  {formatRelativeDate(item.date)}
-                                </span>
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                <p className={`text-body-md font-title money tabular-nums ${amountClass(item)}`}>
+                                  {amountFor(item)}
+                                </p>
                                 <StatusBadge status={item.status} reducedMotion={Boolean(prefersReducedMotion)} />
                               </div>
                             </div>
+                            <p className="text-body-sm text-on-surface-variant mt-0.5 break-words">
+                              {item.description}
+                              <span className="text-on-surface-variant/70"> · {item.groupName}</span>
+                              <span className="hidden sm:inline text-on-surface-variant/70">
+                                {' '}· {formatRelativeDate(item.date)}
+                              </span>
+                            </p>
                           </div>
                         </motion.button>
                       </motion.div>
@@ -771,7 +744,7 @@ export const TransactionHistoryPage: React.FC = () => {
               </Button>
             </div>
           )}
-        </div>
+        </motion.div>
       ) : (
         <Card>
           <CardContent className="py-gutter-lg">

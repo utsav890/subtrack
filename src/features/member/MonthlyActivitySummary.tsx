@@ -1,13 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useReducedMotion, type Variants } from 'framer-motion';
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  ListChecks,
-  ReceiptText,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiClient, type MonthlyActivitySummaryResponse } from '../../services/apiClient';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency } from '../../utils/format';
@@ -89,7 +82,7 @@ const containerVariants: Variants = {
 
 const cardVariants: Variants = {
   hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } },
+  show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
 };
 
 interface SummaryCardProps {
@@ -98,7 +91,6 @@ interface SummaryCardProps {
   ready: boolean;
   money?: boolean;
   reducedMotion: boolean;
-  icon: React.ReactNode;
   valueClass: string;
 }
 
@@ -108,7 +100,6 @@ const SummaryCard: React.FC<SummaryCardProps> = ({
   ready,
   money = true,
   reducedMotion,
-  icon,
   valueClass,
 }) => {
   const display = useCountUp(value, ready, reducedMotion);
@@ -121,10 +112,7 @@ const SummaryCard: React.FC<SummaryCardProps> = ({
       aria-label={`${label}: ${ready ? finalText : 'loading'}`}
       className="min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md"
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-label-sm font-label text-on-surface-variant leading-snug">{label}</p>
-        {icon}
-      </div>
+      <p className="text-label-sm font-label text-on-surface-variant leading-snug">{label}</p>
       <p
         aria-hidden="true"
         className={`mt-1.5 text-title-lg font-display money tabular-nums break-words ${valueClass} ${
@@ -177,42 +165,22 @@ export const MonthlyActivitySummary: React.FC = () => {
       label: 'Total expenses',
       value: summary?.totalExpenses ?? 0,
       valueClass: 'text-on-surface',
-      icon: (
-        <span className="w-8 h-8 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-          <ReceiptText className="h-4 w-4 text-on-accent-tint" aria-hidden="true" />
-        </span>
-      ),
     },
     {
       label: 'Money received',
       value: summary?.moneyReceived ?? 0,
       valueClass: 'text-success',
-      icon: (
-        <span className="w-8 h-8 rounded-lg bg-success-container flex items-center justify-center shrink-0">
-          <ArrowDownLeft className="h-4 w-4 text-success" aria-hidden="true" />
-        </span>
-      ),
     },
     {
       label: 'Money paid',
       value: summary?.moneyPaid ?? 0,
       valueClass: 'text-on-surface',
-      icon: (
-        <span className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center shrink-0">
-          <ArrowUpRight className="h-4 w-4 text-on-surface-variant" aria-hidden="true" />
-        </span>
-      ),
     },
     {
       label: 'Transactions',
       value: summary?.transactionCount ?? 0,
       money: false,
       valueClass: 'text-on-surface',
-      icon: (
-        <span className="w-8 h-8 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-          <ListChecks className="h-4 w-4 text-on-accent-tint" aria-hidden="true" />
-        </span>
-      ),
     },
   ];
 
