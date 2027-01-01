@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Calendar,
+  CheckCircle2,
   ChevronDown,
   Clock,
   Eye,
+  HandCoins,
   Key,
   Receipt,
   Search,
@@ -618,17 +620,17 @@ export const AdminUsersPage: React.FC = () => {
         open={detailsUser !== null}
         onClose={closeDetails}
         title="User Details"
-        description={detailsUser?.name}
+        description="Account and activity overview"
         variant="drawer"
         footer={
-          <Button variant="tertiary" size="sm" onClick={closeDetails}>
+          <Button variant="tertiary" size="sm" onClick={closeDetails} className="w-full sm:w-auto">
             Close
           </Button>
         }
       >
         {detailsUser && (
-          <div className="space-y-4">
-            <div className="flex items-start gap-3 min-w-0">
+          <div className="space-y-5">
+            <div className="flex items-center gap-3.5 min-w-0 rounded-xl border border-outline-variant/70 bg-surface-container-low p-4">
               <Avatar
                 name={detailsUser.name}
                 src={detailsUser.avatar || detailsUser.avatarUrl}
@@ -636,22 +638,22 @@ export const AdminUsersPage: React.FC = () => {
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="text-body-md font-medium text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
+                  <p className="text-title-md font-title text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
                     {detailsUser.name}
                   </p>
                   {detailsUser.id === user?.id && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-accent/40 text-label-xs font-label bg-accent-tint text-on-accent-tint">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint">
                       You
                     </span>
                   )}
                   {detailsUser.role === 'super_admin' && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-warning/30 text-label-xs font-label bg-warning-container text-on-warning-container">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label bg-warning-container text-on-warning-container">
                       <Shield className="h-3 w-3 mr-1" aria-hidden="true" />
                       Super Admin
                     </span>
                   )}
                 </div>
-                <p className="text-body-xs text-on-surface-variant break-all [overflow-wrap:anywhere] mt-0.5">
+                <p className="text-body-sm text-on-surface-variant break-all [overflow-wrap:anywhere] mt-0.5">
                   {detailsUser.email}
                 </p>
               </div>
@@ -676,119 +678,154 @@ export const AdminUsersPage: React.FC = () => {
               </div>
             ) : (
               <>
-                <dl className="divide-y divide-outline-variant/60 rounded-lg border border-outline-variant">
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <dt className="text-body-xs text-on-surface-variant">Account status</dt>
-                    <dd>
-                      <StatusPill status={details.user.status} />
-                    </dd>
+                <div className="overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest">
+                  <dl className="divide-y divide-outline-variant/60">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <dt className="text-body-sm text-on-surface-variant">Account status</dt>
+                      <dd>
+                        <StatusPill status={details.user.status} />
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <dt className="text-body-sm text-on-surface-variant">Role</dt>
+                      <dd className="text-body-sm font-medium text-on-surface">
+                        {details.user.role === 'super_admin'
+                          ? 'Super Admin'
+                          : details.user.role === 'admin'
+                            ? 'Admin'
+                            : 'Member'}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <dt className="inline-flex items-center gap-2 text-body-sm text-on-surface-variant">
+                        <Calendar className="h-4 w-4" aria-hidden="true" />
+                        Registered
+                      </dt>
+                      <dd className="text-body-sm text-on-surface tabular-nums">
+                        {formatShortDate(details.user.createdAt)}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-xl border border-outline-variant/70 bg-surface-container-low p-3.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                    <Clock className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-label-sm font-label text-on-surface-variant">Last activity</p>
+                    {details.activity.lastActivity ? (
+                      <>
+                        <p className="mt-0.5 text-body-sm text-on-surface break-words [overflow-wrap:anywhere]">
+                          {details.activity.lastActivity.action}
+                          {details.activity.lastActivity.target
+                            ? ` — ${details.activity.lastActivity.target}`
+                            : ''}
+                        </p>
+                        <p className="mt-0.5 text-body-xs text-on-surface-variant">
+                          {formatRelativeDate(details.activity.lastActivity.timestamp)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-body-sm text-on-surface-variant">No recorded activity</p>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <dt className="text-body-xs text-on-surface-variant">Role</dt>
-                    <dd className="text-body-xs text-on-surface">
-                      {details.user.role === 'super_admin'
-                        ? 'Super Admin'
-                        : details.user.role === 'admin'
-                          ? 'Admin'
-                          : 'Member'}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <dt className="inline-flex items-center gap-1.5 text-body-xs text-on-surface-variant">
-                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                      Registered
-                    </dt>
-                    <dd className="text-body-xs text-on-surface tabular-nums">
-                      {formatShortDate(details.user.createdAt)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <dt className="inline-flex items-center gap-1.5 text-body-xs text-on-surface-variant">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      Last activity
-                    </dt>
-                    <dd className="text-body-xs text-on-surface text-right min-w-0">
-                      {details.activity.lastActivity ? (
-                        <>
-                          <span className="block break-words [overflow-wrap:anywhere] capitalize">
-                            {details.activity.lastActivity.action}
-                            {details.activity.lastActivity.target
-                              ? ` — ${details.activity.lastActivity.target}`
-                              : ''}
-                          </span>
-                          <span className="block text-[11px] text-on-surface-variant">
-                            {formatRelativeDate(details.activity.lastActivity.timestamp)}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-on-surface-variant">No recorded activity</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
+                </div>
 
                 <section aria-label="Groups joined">
-                  <h3 className="inline-flex items-center gap-1.5 text-label-md font-label text-on-surface mb-1.5">
-                    <UsersIcon className="h-4 w-4 text-on-surface-variant" aria-hidden="true" />
-                    Groups joined
-                  </h3>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="inline-flex items-center gap-1.5 text-label-md font-label text-on-surface">
+                      <UsersIcon className="h-4 w-4 text-on-surface-variant" aria-hidden="true" />
+                      Groups joined
+                    </h3>
+                    <span className="text-body-xs text-on-surface-variant tabular-nums">
+                      {details.user.groupMembers.length}
+                    </span>
+                  </div>
                   {details.user.groupMembers.length > 0 ? (
-                    <ul className="space-y-1">
-                      {details.user.groupMembers.map((member) => (
-                        <li
-                          key={`${member.group.id}-${member.role}`}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-outline-variant px-2.5 py-1.5 min-w-0"
-                        >
-                          <span className="text-body-sm text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
-                            {member.group.name}
-                          </span>
-                          <span className="text-[11px] font-label text-on-surface-variant whitespace-nowrap">
-                            {String(member.role).toLowerCase() === 'admin' ? 'Group Admin' : 'Member'}
-                          </span>
-                        </li>
-                      ))}
+                    <ul className="divide-y divide-outline-variant/60 overflow-hidden rounded-xl border border-outline-variant/70 bg-surface-container-lowest">
+                      {details.user.groupMembers.map((member) => {
+                        const isGroupAdmin = String(member.role).toLowerCase() === 'admin';
+                        return (
+                          <li
+                            key={`${member.group.id}-${member.role}`}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 min-w-0"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-label-sm font-label text-on-accent-tint"
+                                aria-hidden="true"
+                              >
+                                {String(member.group.name || '?').trim().slice(0, 2).toUpperCase()}
+                              </span>
+                              <span className="text-body-sm font-medium text-on-surface truncate">
+                                {member.group.name}
+                              </span>
+                            </span>
+                            <span
+                              className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${
+                                isGroupAdmin
+                                  ? 'bg-accent-tint text-on-accent-tint'
+                                  : 'bg-surface-container-high text-on-surface-variant'
+                              }`}
+                            >
+                              {isGroupAdmin ? 'Group Admin' : 'Member'}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   ) : (
-                    <p className="text-body-xs text-on-surface-variant">No active groups</p>
+                    <p className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-3.5 py-3 text-body-sm text-on-surface-variant">
+                      No active groups
+                    </p>
                   )}
                 </section>
 
                 <section aria-label="Activity summary">
-                  <h3 className="text-label-md font-label text-on-surface mb-1.5">Activity</h3>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-                        Expenses created
-                      </p>
-                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                  <h3 className="mb-2 text-label-md font-label text-on-surface">Activity</h3>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                          <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <p className="text-body-xs text-on-surface-variant min-w-0">Expenses created</p>
+                      </div>
+                      <p className="mt-2 text-title-lg font-title text-on-surface tabular-nums">
                         {details.activity.expensesCreated}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                        <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
-                        Expenses paid
-                      </p>
-                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                    <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                          <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <p className="text-body-xs text-on-surface-variant min-w-0">Expenses paid</p>
+                      </div>
+                      <p className="mt-2 text-title-lg font-title text-on-surface tabular-nums">
                         {details.activity.expensesPaid}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                        Settlements
-                      </p>
-                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                    <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-warning-container text-on-warning-container">
+                          <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <p className="text-body-xs text-on-surface-variant min-w-0">Settlements</p>
+                      </div>
+                      <p className="mt-2 text-title-lg font-title text-on-surface tabular-nums">
                         {details.activity.settlementsTotal}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-outline-variant p-2.5 min-w-0">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
-                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                        Completed
-                      </p>
-                      <p className="text-body-md font-title text-on-surface tabular-nums mt-0.5">
+                    <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success-container text-on-success-container">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <p className="text-body-xs text-on-surface-variant min-w-0">Completed</p>
+                      </div>
+                      <p className="mt-2 text-title-lg font-title text-on-surface tabular-nums">
                         {details.activity.settlementsCompleted}
                       </p>
                     </div>
