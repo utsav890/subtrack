@@ -91,7 +91,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              aria-label="Toggle visibility"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
               title={showPassword ? 'Hide password' : 'Show password'}
               className="min-h-11 min-w-11 px-2.5 text-on-surface-variant hover:text-on-surface cursor-pointer focus-visible:outline-2 focus-visible:outline-primary sm:min-h-0 sm:min-w-0"

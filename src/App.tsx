@@ -162,6 +162,18 @@ const RouteRoleSync: React.FC = () => {
   return null;
 };
 
+// Start each new page at the top so the user never lands mid-scroll.
+const RouteScrollReset: React.FC = () => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    if (window.scrollX === 0 && window.scrollY === 0) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+
+  return null;
+};
+
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isInitializing } = useAuth();
   const location = useLocation();
@@ -315,6 +327,7 @@ const AppRoutes: React.FC = () => {
   return (
     <>
       <RouteRoleSync />
+      <RouteScrollReset />
       <Suspense
         fallback={
           showShellFallback ? (

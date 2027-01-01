@@ -19,6 +19,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-[100dvh] flex bg-surface text-on-surface">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Sidebar
         role={role}
         collapsed={sidebarCollapsed}
@@ -34,8 +37,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         />
 
         <main
+          id="main-content"
+          tabIndex={-1}
           className={[
-            'main-content flex-1 w-full max-w-5xl mx-auto px-gutter-md pt-gutter-md pb-[calc(5rem+env(safe-area-inset-bottom))] lg:px-gutter-xl lg:py-gutter-xl lg:pb-gutter-xl',
+            'main-content flex-1 w-full max-w-5xl mx-auto px-gutter-md pt-gutter-md outline-none lg:px-gutter-xl lg:py-gutter-xl lg:pb-gutter-xl',
+            role === 'member'
+              ? 'pb-[calc(5rem+env(safe-area-inset-bottom))]'
+              : 'pb-gutter-lg',
           ].join(' ')}
         >
           {error && (

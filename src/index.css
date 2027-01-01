@@ -192,6 +192,38 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Controls respond on the first tap and do not wait for a double-tap zoom. */
+button,
+a,
+label,
+summary,
+[role='button'],
+[role='option'],
+[role='switch'],
+[role='tab'] {
+  touch-action: manipulation;
+}
+
+/* Skip link: hidden until it takes keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-label-lg);
+  font-weight: 600;
+  transform: translateY(-200%);
+  transition: transform 150ms ease-out;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 ::selection {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
@@ -227,6 +259,10 @@ html {
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-headline);
     text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   .font-display { font-family: var(--font-display); }

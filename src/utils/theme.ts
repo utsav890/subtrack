@@ -20,6 +20,11 @@ export function resolveThemePreference(
   return 'light';
 }
 
+const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: '#F6F6F2',
+  dark: '#171923',
+};
+
 export function applyDocumentTheme(theme: ResolvedTheme): void {
   if (typeof document === 'undefined') return;
   if (theme === 'dark') {
@@ -27,4 +32,7 @@ export function applyDocumentTheme(theme: ResolvedTheme): void {
   } else {
     delete document.documentElement.dataset.theme;
   }
+  // Keep the browser status bar color in step with the page background.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
 }

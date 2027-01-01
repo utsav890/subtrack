@@ -119,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      <nav className="flex-1 px-gutter-sm py-gutter-md space-y-gutter-xs overflow-y-auto" aria-label="Primary">
+      <nav className="flex-1 px-gutter-sm py-gutter-md space-y-gutter-xs overflow-y-auto overscroll-contain" aria-label="Primary">
         {items.map((item) => (
           <NavLink
             key={item.to}
@@ -127,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             className={({ isActive }) =>
               [
-                'flex items-center gap-gutter-sm px-gutter-sm h-10 rounded-md text-label-lg font-label transition-colors duration-state-change',
+                'flex items-center gap-gutter-sm px-gutter-sm min-h-11 lg:h-10 lg:min-h-0 rounded-md text-label-lg font-label transition-colors duration-state-change',
                 collapsed ? 'justify-center' : '',
                 isActive
                   ? 'bg-accent text-on-accent'
@@ -187,7 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop & Tablet persistent sidebar */}
       <aside
         className={[
-          'hidden lg:flex shrink-0 transition-all duration-150 min-h-screen',
+          'hidden lg:flex shrink-0 transition-[width] duration-150 min-h-screen',
           collapsed ? 'w-16' : 'w-60',
         ].join(' ')}
       >

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
@@ -34,6 +34,8 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -66,7 +68,11 @@ export const Modal: React.FC<ModalProps> = ({
           animate="visible"
           exit="exit"
           variants={slideInRight}
-          className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true"
+          className="fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
         >
           <div
             className="fixed inset-0 bg-black/30 transition-opacity"
@@ -80,14 +86,14 @@ export const Modal: React.FC<ModalProps> = ({
           >
             <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
               <div>
-                <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
-                {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
+                <h2 id={titleId} className="text-base font-semibold text-on-surface font-display">{title}</h2>
+                {description && <p id={descriptionId} className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
               </div>
               <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
                 <X className="h-4 w-4 text-on-surface-variant" />
               </Button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">{children}</div>
             {footer && (
               <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2">
                 {footer}
@@ -113,6 +119,8 @@ export const Modal: React.FC<ModalProps> = ({
         className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
       >
         <div
           className="fixed inset-0 bg-black/30 transition-opacity"
@@ -130,16 +138,16 @@ export const Modal: React.FC<ModalProps> = ({
         >
           <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-outline-variant">
             <div>
-              <h2 className="text-base font-semibold text-on-surface font-display">{title}</h2>
-              {description && <p className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
+              <h2 id={titleId} className="text-base font-semibold text-on-surface font-display">{title}</h2>
+              {description && <p id={descriptionId} className="text-xs text-on-surface-variant mt-0.5">{description}</p>}
             </div>
             <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
               <X className="h-4 w-4 text-on-surface-variant" />
             </Button>
           </div>
-          <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4">{children}</div>
           {footer && (
-            <div className="px-5 py-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2 rounded-b-xl">
+            <div className="px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-outline-variant bg-surface-container-low/60 flex items-center justify-end gap-2 rounded-b-xl">
               {footer}
             </div>
           )}
