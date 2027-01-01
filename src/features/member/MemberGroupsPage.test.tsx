@@ -191,14 +191,20 @@ describe('MemberGroupsPage', () => {
     // Default: recent activity (Gareeb has the newest expense).
     expect(headingNames()).toEqual(['Gareeb', 'Trip Crew', 'Office Lunch']);
 
-    const sortSelect = screen.getByLabelText('Sort groups');
-    fireEvent.change(sortSelect, { target: { value: 'expenses' } });
-    expect(headingNames()).toEqual(['Trip Crew', 'Office Lunch', 'Gareeb']);
+    const sortButton = screen.getByRole('button', { name: /Sort groups/i });
+    expect(sortButton).toHaveTextContent('Sort: Recent activity');
 
-    fireEvent.change(sortSelect, { target: { value: 'members' } });
+    fireEvent.click(sortButton);
+    fireEvent.click(screen.getByRole('option', { name: 'Total expenses' }));
+    expect(headingNames()).toEqual(['Trip Crew', 'Office Lunch', 'Gareeb']);
+    expect(sortButton).toHaveTextContent('Sort: Total expenses');
+
+    fireEvent.click(sortButton);
+    fireEvent.click(screen.getByRole('option', { name: 'Member count' }));
     expect(headingNames()).toEqual(['Trip Crew', 'Gareeb', 'Office Lunch']);
 
-    fireEvent.change(sortSelect, { target: { value: 'recent' } });
+    fireEvent.click(sortButton);
+    fireEvent.click(screen.getByRole('option', { name: 'Recent activity' }));
     expect(headingNames()).toEqual(['Gareeb', 'Trip Crew', 'Office Lunch']);
   });
 

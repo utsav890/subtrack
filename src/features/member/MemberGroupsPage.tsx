@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion, type Variants } from 'framer-motion';
-import { ChevronDown, ChevronRight, Clock, Plus, Search, SearchX, UsersRound, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Clock, Plus, Search, SearchX, UsersRound, X } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
@@ -38,6 +39,30 @@ interface GroupSummary {
 }
 
 type SortKey = 'recent' | 'expenses' | 'members';
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'recent', label: 'Recent activity' },
+  { value: 'expenses', label: 'Total expenses' },
+  { value: 'members', label: 'Member count' },
+];
+
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 639px)');
+    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, []);
+
+  return isMobile;
+}
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -167,6 +192,9 @@ export const MemberGroupsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('recent');
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortButtonRef = useRef<HTMLButtonElement>(null);
+  const isMobileViewport = useIsMobileViewport();
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -235,6 +263,61 @@ export const MemberGroupsPage: React.FC = () => {
 
   const isSearching = search.trim().length > 0;
 
+  const activeSortLabel =
+    SORT_OPTIONS.find((option) => option.value === sort)?.label ?? 'Recent activity';
+
+  useEffect(() => {
+    if (!sortOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-sort-menu]')) return;
+      if (sortButtonRef.current?.contains(event.target as Node)) return;
+      setSortOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSortOpen(false);
+        sortButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [sortOpen]);
+
+  const handleSortSelect = (value: SortKey) => {
+    setSort(value);
+    setSortOpen(false);
+  };
+
+  const sortOptionButtons = SORT_OPTIONS.map((option) => {
+    const active = option.value === sort;
+    return (
+      <button
+        key={option.value}
+        type="button"
+        role="option"
+        aria-selected={active}
+        onClick={() => handleSortSelect(option.value)}
+        className={`flex w-full min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 ${
+          active
+            ? 'bg-surface-container font-medium text-on-surface'
+            : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
+        }`}
+      >
+        <span className="truncate">{option.label}</span>
+        {active ? (
+          <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        ) : (
+          <span className="h-4 w-4 shrink-0" aria-hidden="true" />
+        )}
+      </button>
+    );
+  });
+
   if (loading) {
     return (
       <div className="max-w-4xl mx-auto">
@@ -288,20 +371,43 @@ export const MemberGroupsPage: React.FC = () => {
               )}
             </div>
             <div className="relative shrink-0">
-              <select
-                aria-label="Sort groups"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                className="w-full sm:w-44 min-h-11 sm:min-h-0 sm:h-9 appearance-none rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
+              <button
+                ref={sortButtonRef}
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={sortOpen}
+                aria-label={`Sort groups: ${activeSortLabel}`}
+                onClick={() => setSortOpen((open) => !open)}
+                className="w-full sm:w-44 min-h-11 sm:min-h-0 sm:h-9 inline-flex items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-2.5 text-left text-sm text-on-surface outline-none transition-[border-color,box-shadow] duration-200 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 cursor-pointer"
               >
-                <option value="recent">Sort: Recent activity</option>
-                <option value="expenses">Sort: Total expenses</option>
-                <option value="members">Sort: Member count</option>
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-on-surface-variant"
-                aria-hidden="true"
-              />
+                <span className="truncate">Sort: {activeSortLabel}</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-on-surface-variant transition-transform duration-200 ${
+                    sortOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {!isMobileViewport && (
+                <AnimatePresence>
+                  {sortOpen && (
+                    <motion.div
+                      key="sort-menu"
+                      data-sort-menu
+                      role="listbox"
+                      aria-label="Sort options"
+                      initial={reducedMotion ? false : { opacity: 0, y: -4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+                      transition={{ duration: 0.16, ease }}
+                      className="absolute right-0 top-full z-30 mt-1.5 w-56 origin-top-right rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-popover"
+                    >
+                      <div className="space-y-0.5">{sortOptionButtons}</div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              )}
             </div>
           </div>
 
@@ -504,6 +610,48 @@ export const MemberGroupsPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* Mobile sort sheet: in-app bottom sheet instead of the phone's native picker */}
+      {isMobileViewport &&
+        createPortal(
+          <AnimatePresence>
+            {sortOpen && (
+              <motion.div
+                key="sort-sheet"
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: 0.18, ease }}
+                className="fixed inset-0 z-50 flex items-end"
+              >
+                <div
+                  className="absolute inset-0 bg-black/30"
+                  onClick={() => setSortOpen(false)}
+                  aria-hidden="true"
+                />
+                <motion.div
+                  data-sort-menu
+                  role="listbox"
+                  aria-label="Sort options"
+                  initial={reducedMotion ? false : { y: 32 }}
+                  animate={{ y: 0 }}
+                  exit={reducedMotion ? undefined : { y: 32 }}
+                  transition={{ duration: 0.26, ease }}
+                  className="relative z-10 w-full rounded-t-2xl border-t border-outline-variant bg-surface-container-lowest text-on-surface shadow-popover pb-[max(1rem,env(safe-area-inset-bottom))]"
+                >
+                  <div className="flex justify-center pt-2.5 pb-1">
+                    <span className="h-1 w-9 rounded-full bg-outline-variant" aria-hidden="true" />
+                  </div>
+                  <p className="px-5 pt-1 pb-2 text-label-sm font-label uppercase tracking-wide text-on-surface-variant">
+                    Sort groups by
+                  </p>
+                  <div className="px-2 space-y-0.5">{sortOptionButtons}</div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
 
       {/* Create Group Dialog (existing workflow and validation preserved) */}
       <Modal
