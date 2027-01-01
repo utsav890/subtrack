@@ -577,14 +577,24 @@ export const NotificationCentrePage: React.FC = () => {
         description="Unread notifications stay. Expenses, payments and settlements are not changed."
         size="sm"
         footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirmClearOpen(false)} disabled={clearing}>
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+            <Button
+              variant="tertiary"
+              onClick={() => setConfirmClearOpen(false)}
+              disabled={clearing}
+              className="w-full sm:w-auto"
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleClearRead} loading={clearing}>
+            <Button
+              variant="destructive"
+              onClick={handleClearRead}
+              loading={clearing}
+              className="w-full sm:w-auto"
+            >
               Clear read
             </Button>
-          </>
+          </div>
         }
       >
         <p className="text-body-sm text-on-surface-variant">
@@ -606,20 +616,35 @@ export const NotificationCentrePage: React.FC = () => {
         }
         size="sm"
         footer={
-          <>
-            <Button variant="ghost" onClick={() => setPaymentDecision(null)} disabled={paymentBusy}>
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+            <Button
+              variant="tertiary"
+              onClick={() => setPaymentDecision(null)}
+              disabled={paymentBusy}
+              className="w-full sm:w-auto"
+            >
               Cancel
             </Button>
             {paymentDecision?.decision === 'confirm' ? (
-              <Button variant="primary" onClick={handlePaymentDecision} loading={paymentBusy}>
+              <Button
+                variant="primary"
+                onClick={handlePaymentDecision}
+                loading={paymentBusy}
+                className="w-full sm:w-auto"
+              >
                 Confirm payment
               </Button>
             ) : (
-              <Button variant="destructive" onClick={handlePaymentDecision} loading={paymentBusy}>
+              <Button
+                variant="destructive"
+                onClick={handlePaymentDecision}
+                loading={paymentBusy}
+                className="w-full sm:w-auto"
+              >
                 Reject payment
               </Button>
             )}
-          </>
+          </div>
         }
       >
         {paymentDecision && (
