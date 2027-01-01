@@ -210,10 +210,12 @@ describe('AdminUsersPage', () => {
       'View details for Utsav Sachan',
     ]);
 
-    fireEvent.change(screen.getByLabelText('Sort users'), { target: { value: 'oldest' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort users: Newest joined' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Oldest joined' }));
     expect(order()[0]).toBe('View details for Utsav Sachan');
 
-    fireEvent.change(screen.getByLabelText('Sort users'), { target: { value: 'name' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort users: Oldest joined' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Alphabetical' }));
     expect(order()[0]).toBe('View details for Alexandria Catherine Longname-With-Many-Parts');
 
     fireEvent.click(screen.getByRole('button', { name: /Suspended users/ }));

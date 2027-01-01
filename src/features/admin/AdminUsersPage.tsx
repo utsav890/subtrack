@@ -27,6 +27,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { PageWrap, listItemVariants, StaggerGroup } from '../../components/ui/Motion';
 import { formatRelativeDate, formatShortDate } from '../../utils/format';
 
@@ -322,14 +323,7 @@ export const AdminUsersPage: React.FC = () => {
 
       <PageHeading
         title="User Management"
-        subtitle={`Manage all ${users.length} users`}
-        actions={
-          <div className="flex items-center gap-gutter-sm">
-            <span className="text-body-sm text-on-surface-variant tabular-nums">
-              {counts.active} active • {counts.suspended} suspended
-            </span>
-          </div>
-        }
+        subtitle={`Manage all ${users.length} users. ${counts.active} active, ${counts.suspended} suspended.`}
       />
 
       {/* Search, filters and sorting */}
@@ -344,28 +338,27 @@ export const AdminUsersPage: React.FC = () => {
               <input
                 type="text"
                 aria-label="Search users"
-                placeholder="Search by name or email..."
+                placeholder="Search by name or email…"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full h-11 sm:h-10 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
-            <select
-              aria-label="Sort users"
+            <SelectMenu
+              label="Sort users"
+              sheetTitle="Sort users"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="h-11 sm:h-10 min-w-0 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 sm:px-gutter-md text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  Sort: {option.label}
-                </option>
-              ))}
-            </select>
+              options={SORT_OPTIONS}
+              onChange={(value) => setSortBy(value as SortKey)}
+              className="sm:w-48"
+            />
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto hide-scrollbar -mx-3 px-3 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
             role="group"
             aria-label="Filter users"
           >
@@ -378,7 +371,7 @@ export const AdminUsersPage: React.FC = () => {
                   aria-pressed={active}
                   whileTap={reducedMotion ? undefined : { scale: 0.98 }}
                   onClick={() => setFilter(item.key)}
-                  className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-full text-label-md sm:text-label-sm font-label border transition-colors cursor-pointer ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-full text-label-md sm:text-label-sm font-label border transition-colors cursor-pointer ${
                     active
                       ? 'bg-accent text-on-accent border-transparent'
                       : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface hover:bg-surface-container-low'
@@ -405,7 +398,7 @@ export const AdminUsersPage: React.FC = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
                   transition={reducedMotion ? { duration: 0 } : { duration: 0.14, ease: 'easeOut' }}
-                  className="inline-flex items-center gap-1 min-h-11 sm:min-h-9 px-2 rounded-full text-label-md sm:text-label-sm font-label text-on-surface-variant underline decoration-outline hover:text-on-surface cursor-pointer"
+                  className="inline-flex shrink-0 items-center gap-1 min-h-11 sm:min-h-9 px-2 rounded-full text-label-md sm:text-label-sm font-label text-on-surface-variant underline decoration-outline hover:text-on-surface cursor-pointer"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                   Clear filters
@@ -508,8 +501,9 @@ export const AdminUsersPage: React.FC = () => {
                                 onClick={() => handleSuspend(u)}
                                 aria-label={`Suspend ${u.name}`}
                                 title={`Suspend ${u.name}`}
+                                className="max-sm:w-11 max-sm:px-0"
                               >
-                                Suspend
+                                <span className="hidden sm:inline">Suspend</span>
                               </Button>
                             ) : (
                               <Button
@@ -521,8 +515,9 @@ export const AdminUsersPage: React.FC = () => {
                                 onClick={() => handleActivate(u)}
                                 aria-label={`Activate ${u.name}`}
                                 title={`Activate ${u.name}`}
+                                className="max-sm:w-11 max-sm:px-0"
                               >
-                                Activate
+                                <span className="hidden sm:inline">Activate</span>
                               </Button>
                             )}
                             <Button
@@ -536,8 +531,9 @@ export const AdminUsersPage: React.FC = () => {
                               disabled={resetLoading}
                               aria-label={`Reset password for ${u.name}`}
                               title={`Reset password for ${u.name}`}
+                              className="max-sm:w-11 max-sm:px-0"
                             >
-                              Reset password
+                              <span className="hidden sm:inline">Reset password</span>
                             </Button>
                           </>
                         )}
