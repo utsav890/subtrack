@@ -39,14 +39,16 @@ interface GroupSummary {
 
 type SortKey = 'recent' | 'expenses' | 'members';
 
+const ease = [0.22, 1, 0.36, 1] as const;
+
 const containerVariants: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } },
+  visible: { transition: { staggerChildren: 0.055, delayChildren: 0.03 } },
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } },
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.32, ease } },
 };
 
 function lastActivityTime(summary: GroupSummary): number {
@@ -272,14 +274,14 @@ export const MemberGroupsPage: React.FC = () => {
                 placeholder="Search groups"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full min-h-11 sm:min-h-0 sm:h-9 pl-9 pr-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full min-h-11 sm:min-h-0 sm:h-9 pl-9 pr-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant/70 outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
                   aria-label="Clear search text"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded-md text-on-surface-variant hover:text-on-surface"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded-md text-on-surface-variant transition-colors hover:text-on-surface"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -290,7 +292,7 @@ export const MemberGroupsPage: React.FC = () => {
                 aria-label="Sort groups"
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortKey)}
-                className="w-full sm:w-44 min-h-11 sm:min-h-0 sm:h-9 appearance-none rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
+                className="w-full sm:w-44 min-h-11 sm:min-h-0 sm:h-9 appearance-none rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-8 text-sm text-on-surface outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
               >
                 <option value="recent">Sort: Recent activity</option>
                 <option value="expenses">Sort: Total expenses</option>
@@ -328,8 +330,8 @@ export const MemberGroupsPage: React.FC = () => {
                       key={group.id}
                       layout={!reducedMotion}
                       variants={cardVariants}
-                      exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97 }}
-                      transition={{ duration: 0.15 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
+                      transition={reducedMotion ? undefined : { layout: { duration: 0.28, ease } }}
                       className="h-full min-w-0"
                     >
                       <HoverCard className="h-full">
@@ -338,7 +340,7 @@ export const MemberGroupsPage: React.FC = () => {
                           aria-label={`Open ${group.name} group details`}
                           className="block h-full min-w-0"
                         >
-                          <Card className="h-full min-w-0">
+                          <Card interactive className="h-full min-w-0">
                             <CardContent className="p-gutter-md sm:p-gutter-lg h-full flex flex-col gap-gutter-sm min-w-0">
                               {/* Group name and balance status */}
                               <div className="flex items-start justify-between gap-2 min-w-0">
@@ -346,9 +348,11 @@ export const MemberGroupsPage: React.FC = () => {
                                   <h3 className="text-title-md font-title text-on-surface truncate">
                                     {group.name}
                                   </h3>
-                                  <p className="text-body-sm text-on-surface-variant mt-0.5 truncate">
-                                    {group.description || 'No description'}
-                                  </p>
+                                  {group.description && (
+                                    <p className="text-body-sm text-on-surface-variant mt-0.5 truncate">
+                                      {group.description}
+                                    </p>
+                                  )}
                                 </div>
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-label shrink-0 ${balance.badgeClass}`}
@@ -361,7 +365,7 @@ export const MemberGroupsPage: React.FC = () => {
                               <div className="flex items-center justify-between gap-3 min-w-0">
                                 <div className="flex items-center gap-2 min-w-0">
                                   {shownAvatars.length > 0 && (
-                                    <div className="flex -space-x-2 shrink-0">
+                                    <div className="flex -space-x-1.5 shrink-0">
                                       {shownAvatars.map((member, index) => (
                                         <Avatar
                                           key={member.id ?? `${member.name}-${index}`}
@@ -385,10 +389,10 @@ export const MemberGroupsPage: React.FC = () => {
                                     {memberCount} {pluralize(memberCount, 'member')}
                                   </span>
                                 </div>
-                                <span className="inline-flex items-center gap-0.5 text-label-sm font-label text-on-surface-variant shrink-0">
-                                  Details
-                                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                                </span>
+                                <ChevronRight
+                                  className="h-4 w-4 text-on-surface-variant shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                                  aria-hidden="true"
+                                />
                               </div>
 
                               {/* Totals and authoritative balance */}

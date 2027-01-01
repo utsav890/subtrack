@@ -197,13 +197,17 @@ html {
   color: var(--color-on-accent);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
+/* Keep the global focus outline in the base layer so component utilities
+   (for example outline-none plus a custom ring) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 
-html[data-theme='dark'] :focus-visible {
-  outline-color: var(--color-accent);
+  html[data-theme='dark'] :focus-visible {
+    outline-color: var(--color-accent);
+  }
 }
 
 @layer base {
