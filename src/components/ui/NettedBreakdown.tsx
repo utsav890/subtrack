@@ -47,10 +47,14 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
   const derivedNet = Math.round((forwardTotal - offsetTotal) * 100) / 100;
   const expectedNet = netAmount === undefined ? derivedNet : Number(netAmount);
   const reconciles = Math.abs(derivedNet - expectedNet) < 0.005;
-  const hasOffset = (grossOffsetAmount ?? 0) > 0 || offsetTotal > 0 || forwardTotal > 0;
+  const forwardAmount = grossForwardAmount ?? forwardTotal;
+  const offsetAmount = grossOffsetAmount ?? offsetTotal;
+  const hasForward = forwardAmount > 0.005;
+  const hasOffset = offsetAmount > 0.005;
+  const hasSummary = hasForward || hasOffset;
 
   return (
-    <div className="mt-2">
+    <div className="mt-3">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
@@ -80,36 +84,51 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
           transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           className="overflow-hidden"
         >
-        <div className="mt-2 rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-3 text-body-sm">
+        <div className="mt-2 space-y-2.5 text-body-sm">
           {/* Reconciliation summary */}
-          <div className="space-y-1.5 rounded-md bg-surface-container-lowest p-2.5 text-body-xs">
-            {hasOffset && (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-on-surface-variant">
-                  <span>
-                    {fromMemberName || 'Payer'} owed:{' '}
-                    <strong className="text-on-surface tabular-nums">
-                      {formatCurrency(grossForwardAmount ?? forwardTotal)}
+          <div className="space-y-2 rounded-lg border border-outline-variant/70 bg-surface-container-low p-3 text-body-xs">
+            {hasSummary && (
+              <div className="space-y-1.5">
+                {hasForward && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-on-surface-variant">
+                      {fromMemberName || 'Payer'} owed
+                    </span>
+                    <strong className="shrink-0 text-on-surface tabular-nums">
+                      {formatCurrency(forwardAmount)}
                     </strong>
-                  </span>
-                  <span>
-                    Offset ({toMemberName || 'Receiver'} owed):{' '}
-                    <strong className="text-success tabular-nums">
-                      -{formatCurrency(grossOffsetAmount ?? offsetTotal)}
+                  </div>
+                )}
+                {hasOffset && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-on-surface-variant">
+                      Offset ({toMemberName || 'Receiver'} owed)
+                    </span>
+                    <strong className="shrink-0 text-success tabular-nums">
+                      -{formatCurrency(offsetAmount)}
                     </strong>
-                  </span>
-                </div>
-              </>
+                  </div>
+                )}
+              </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-1.5 text-on-surface">
-              <span>
-                Consolidated amount ({fromMemberName || 'Debtor'} → {toMemberName || 'Creditor'}):
+            <div
+              className={`flex items-start justify-between gap-3 text-on-surface ${
+                hasSummary ? 'border-t border-outline-variant/70 pt-2' : ''
+              }`}
+            >
+              <span className="min-w-0">
+                Consolidated amount
+                <span className="block text-on-surface-variant">
+                  {fromMemberName || 'Debtor'} → {toMemberName || 'Creditor'}
+                </span>
               </span>
-              <strong className="tabular-nums">{formatCurrency(expectedNet)}</strong>
+              <strong className="shrink-0 text-body-sm tabular-nums">
+                {formatCurrency(expectedNet)}
+              </strong>
             </div>
-            <div className="flex items-center gap-1.5 text-on-surface-variant">
+            <div className="flex items-start gap-1.5 text-on-surface-variant">
               <CheckCircle2
-                className={`h-3.5 w-3.5 shrink-0 ${reconciles ? 'text-success' : 'text-danger'}`}
+                className={`mt-px h-3.5 w-3.5 shrink-0 ${reconciles ? 'text-success' : 'text-danger'}`}
                 aria-hidden="true"
               />
               <span>
@@ -121,11 +140,11 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
           </div>
 
           {/* Obligation rows */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {breakdown.map((item) => (
               <div
                 key={item.settlementId}
-                className="rounded-md border border-outline-variant/60 bg-surface-container-lowest p-2.5"
+                className="rounded-lg border border-outline-variant/70 bg-surface-container-lowest p-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

@@ -38,6 +38,7 @@ interface DashboardData {
     memberCount: number;
     totalExpenses: number;
     myBalance: number;
+    currentMemberId?: string;
     recentExpenses: any[];
   }>;
   recentExpenses: any[];
@@ -370,7 +371,15 @@ export const MemberDashboardPage: React.FC = () => {
                 </div>
               </CardHeader>
               <CardContent className="space-y-gutter-sm">
-                {data.pendingSettlements.slice(0, 3).map((settlement) => (
+                {data.pendingSettlements.slice(0, 3).map((settlement) => {
+                  const myMemberId = data.groups.find(
+                    (entry) => entry.group?.id === settlement.groupId,
+                  )?.currentMemberId;
+                  const isIOwe = Boolean(myMemberId && settlement.fromMemberId === myMemberId);
+                  const isOwedToMe = Boolean(myMemberId && settlement.toMemberId === myMemberId);
+                  const fromName = settlement.fromMemberName || 'Someone';
+                  const toName = settlement.toMemberName || 'someone';
+                  return (
                   <div
                     key={settlement.id}
                     className="p-gutter-sm bg-surface-container-lowest rounded-lg border border-outline-variant"
@@ -384,9 +393,7 @@ export const MemberDashboardPage: React.FC = () => {
                           <p className="text-body-md font-medium text-on-surface">
                             {settlement.fromMemberName && settlement.toMemberName ? (
                               <>
-                                {settlement.fromMemberName === user?.name ? 'You' : settlement.fromMemberName}{' '}
-                                {settlement.fromMemberName === user?.name ? 'owe' : 'owes'}{' '}
-                                {settlement.toMemberName === user?.name ? 'you' : settlement.toMemberName}
+                                {isIOwe ? `You owe ${toName}` : isOwedToMe ? `${fromName} owes you` : `${fromName} owes ${toName}`}
                                 {' — '}
                                 <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
                               </>
@@ -401,7 +408,7 @@ export const MemberDashboardPage: React.FC = () => {
                         </div>
                       </div>
                       <Button size="sm" variant="secondary" className="shrink-0" onClick={() => navigate('/member/settlements')}>
-                        Settle
+                        {isIOwe ? 'Settle' : 'View'}
                       </Button>
                     </div>
                     <NettedBreakdown
@@ -412,7 +419,8 @@ export const MemberDashboardPage: React.FC = () => {
                       toMemberName={settlement.toMemberName}
                     />
                   </div>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           </motion.div>
