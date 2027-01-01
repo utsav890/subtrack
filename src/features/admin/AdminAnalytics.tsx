@@ -444,9 +444,9 @@ export const AdminAnalytics: React.FC<{
 
         {loading ? (
           <div className="space-y-3" aria-busy="true" aria-label="Loading analytics">
-            <div className="h-4 w-48 rounded bg-surface-container-high animate-pulse" />
-            <div className="h-40 w-full rounded-lg bg-surface-container-high animate-pulse" />
-            <div className="h-4 w-32 rounded bg-surface-container-high animate-pulse" />
+            <span className="skeleton-bone block h-4 w-48 rounded-md" aria-hidden="true" />
+            <span className="skeleton-bone block h-40 w-full rounded-lg" aria-hidden="true" />
+            <span className="skeleton-bone block h-4 w-32 rounded-md" aria-hidden="true" />
           </div>
         ) : !hasMonthly ? (
           <p className="text-body-sm text-on-surface-variant">{unavailableMessage}</p>
@@ -464,17 +464,6 @@ export const AdminAnalytics: React.FC<{
             transition={reduced ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
             className="space-y-gutter-md"
           >
-            <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1.5 text-label-sm font-label">
-              <span className="inline-flex flex-wrap items-center gap-1.5 text-on-surface-variant">
-                <span className="w-2.5 h-2.5 rounded-sm bg-accent" aria-hidden="true" />
-                Expense volume
-              </span>
-              <span className="inline-flex flex-wrap items-center gap-1.5 text-on-surface-variant">
-                <span className="w-2.5 h-2.5 rounded-sm bg-on-surface-variant/50" aria-hidden="true" />
-                Confirmed payments
-              </span>
-            </div>
-
             <div className="flex gap-2">
               {/* Y-axis value scale */}
               <div

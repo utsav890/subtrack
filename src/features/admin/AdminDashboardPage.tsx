@@ -66,32 +66,44 @@ interface HealthState {
 
 type Tone = 'accent' | 'neutral' | 'warning' | 'success' | 'danger';
 
-const TONE_STYLES: Record<Tone, { box: string; badge: string }> = {
-  accent: { box: 'bg-accent-tint text-on-accent-tint', badge: 'bg-accent-tint text-on-accent-tint' },
-  neutral: { box: 'bg-surface-container-high text-on-surface-variant', badge: 'bg-surface-container-high text-on-surface-variant' },
-  warning: { box: 'bg-warning-container text-on-warning-container', badge: 'bg-warning-container text-on-warning-container' },
-  success: { box: 'bg-success-container text-on-success-container', badge: 'bg-success-container text-on-success-container' },
-  danger: { box: 'bg-danger-container text-on-danger-container', badge: 'bg-danger-container text-on-danger-container' },
+const statusPill: Record<Tone, string> = {
+  accent: 'bg-accent-tint text-on-accent-tint',
+  neutral: 'bg-surface-container-high text-on-surface-variant',
+  warning: 'bg-warning-container text-on-warning-container',
+  success: 'bg-success-container text-on-success-container',
+  danger: 'bg-danger-container text-on-danger-container',
 };
 
-const gridVariants = {
+const ease = [0.22, 1, 0.36, 1] as const;
+
+const pageVariants: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
+  visible: { transition: { staggerChildren: 0.06, delayChildren: 0.02 } },
+};
+
+const sectionVariants: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease } },
+};
+
+const gridVariants: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.035, delayChildren: 0.05 } },
 };
 
 const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 16, scale: 0.98 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 260, damping: 22 } },
+  hidden: { opacity: 0, y: 12 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.38, ease } },
 };
 
-const listVariants = {
+const listVariants: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.05, delayChildren: 0.02 } },
+  visible: { transition: { staggerChildren: 0.045, delayChildren: 0.02 } },
 };
 
 const listItemVariants: Variants = {
-  hidden: { opacity: 0, x: -8 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.2, ease: 'easeOut' } },
+  hidden: { opacity: 0, y: 6 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.28, ease } },
 };
 
 function toNumber(value: unknown, fallback = 0): number {
@@ -146,6 +158,10 @@ const MetricValue: React.FC<{ value: number; currency?: boolean; className?: str
     : Math.round(display).toLocaleString('en-IN');
   return <span className={className}>{text}</span>;
 };
+
+const Bone: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`skeleton-bone block rounded-md ${className}`} aria-hidden="true" />
+);
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, isSuperAdmin } = useAuth();
@@ -308,8 +324,6 @@ export const AdminDashboardPage: React.FC = () => {
       currency?: boolean;
       note?: string;
       icon: LucideIcon;
-      tone: Tone;
-      prominent?: boolean;
       to?: string;
     }>
   >(
@@ -319,37 +333,28 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Expense Volume',
         value: stats.totalAmount,
         currency: true,
-        note: undefined,
         icon: TrendingUp,
-        tone: 'accent',
-        prominent: true,
         to: '/admin/expenses',
       },
       {
         key: 'total-users',
         label: 'Total Users',
         value: stats.totalUsers,
-        note: undefined,
         icon: Users,
-        tone: 'neutral',
         to: '/admin/users',
       },
       {
         key: 'active-groups',
         label: 'Active Groups',
         value: stats.activeGroups,
-        note: undefined,
         icon: FolderOpen,
-        tone: 'neutral',
         to: '/admin/groups',
       },
       {
         key: 'total-expenses',
         label: 'Total Expenses',
         value: stats.totalExpenses,
-        note: undefined,
         icon: CreditCard,
-        tone: 'neutral',
         to: '/admin/expenses',
       },
       {
@@ -357,9 +362,7 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Outstanding Balances',
         value: stats.totalOutstanding,
         currency: true,
-        note: undefined,
         icon: AlertCircle,
-        tone: 'warning',
         to: '/admin/settlements',
       },
       {
@@ -369,34 +372,27 @@ export const AdminDashboardPage: React.FC = () => {
         currency: true,
         note: 'Confirmed payments only',
         icon: Wallet,
-        tone: 'accent',
         to: '/admin/settlements',
       },
       {
         key: 'pending-settlements',
         label: 'Pending Settlements',
         value: stats.pendingSettlements,
-        note: undefined,
         icon: Clock,
-        tone: 'warning',
         to: '/admin/settlements',
       },
       {
         key: 'completed-settlements',
         label: 'Completed Settlements',
         value: stats.completedSettlements,
-        note: undefined,
         icon: CheckCircle,
-        tone: 'success',
         to: '/admin/settlements',
       },
       {
         key: 'active-subscriptions',
         label: 'Active Subscriptions',
         value: stats.activeSubscriptions,
-        note: undefined,
         icon: CreditCard,
-        tone: 'accent',
         to: '/admin/subscriptions',
       },
     ],
@@ -539,184 +535,200 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <div className="space-y-gutter-lg min-w-0">
-        <header className="flex flex-col gap-gutter-sm pb-gutter-md border-b border-outline-variant">
-          <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-surface-variant">Admin Dashboard</p>
-          <h1 className="font-display text-headline-lg text-on-surface leading-tight">Platform overview</h1>
-          <p className="text-body-sm font-body text-on-surface-variant">
-            Welcome, {user?.name || 'Admin'}. All activity at a glance.
-          </p>
+      <motion.div
+        variants={pageVariants}
+        initial={reducedMotion ? false : 'hidden'}
+        animate="visible"
+        className="space-y-gutter-lg min-w-0"
+      >
+        <motion.header
+          variants={sectionVariants}
+          className="flex flex-col gap-gutter-sm pb-gutter-md border-b border-outline-variant sm:flex-row sm:items-end sm:justify-between"
+        >
+          <div className="min-w-0">
+            <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-surface-variant">
+              Admin Dashboard
+            </p>
+            <h1 className="font-display text-headline-lg text-on-surface leading-tight mt-1">
+              Platform overview
+            </h1>
+            <p className="text-body-sm font-body text-on-surface-variant mt-1">
+              Welcome, {user?.name || 'Admin'}. All activity at a glance.
+            </p>
+          </div>
           {isSuperAdmin && (
             <Button
               variant="secondary"
               size="sm"
               leftIcon={<Wallet className="h-4 w-4" />}
               onClick={handleViewAsMember}
-              className="self-start"
+              className="self-start sm:self-auto shrink-0"
             >
               View as Member
             </Button>
           )}
-        </header>
+        </motion.header>
 
         {!isSuperAdmin && (
-          <StateBanner
-            variant="warning"
-            title="Limited access"
-            description="You are viewing the admin dashboard with limited permissions."
-          />
+          <motion.div variants={sectionVariants}>
+            <StateBanner
+              variant="warning"
+              title="Limited access"
+              description="You are viewing the admin dashboard with limited permissions."
+            />
+          </motion.div>
         )}
 
         {/* KPI grid: two columns on mobile, three on larger screens */}
-        <section aria-label="Key metrics" aria-busy={loading}>
-          <div className="mb-2">
+        <motion.section
+          variants={sectionVariants}
+          aria-label="Key metrics"
+          aria-busy={loading}
+          className="min-w-0"
+        >
+          <div className="mb-3">
             <h2 className="text-title-md font-title text-on-surface">Lifetime Totals</h2>
           </div>
           <motion.div
             variants={gridVariants}
             initial={reducedMotion ? false : 'hidden'}
             animate="visible"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-gutter-sm sm:gap-gutter-md auto-rows-fr"
+            className="grid grid-cols-2 sm:grid-cols-3 gap-3 auto-rows-fr"
           >
             {metrics.map((metric) => {
               const Icon = metric.icon;
-              const tone = TONE_STYLES[metric.tone];
               return (
-                <motion.div
-                  key={metric.key}
-                  variants={cardVariants}
-                  whileHover={reducedMotion ? undefined : { scale: 1.02 }}
-                  className={`h-full min-w-0 ${metric.prominent ? 'col-span-2 sm:col-span-1' : ''}`}
-                >
+                <motion.div key={metric.key} variants={cardVariants} className="h-full min-w-0">
                   <Link to={metric.to ?? '#'} className="block h-full group">
-                    <Card className={`h-full min-w-0 transition-all hover:shadow-md hover:border-accent/60 ${metric.prominent ? 'bg-accent-tint/40 ring-1 ring-accent' : ''}`}>
-                        <CardContent className="p-gutter-md h-full flex flex-col justify-between gap-2 min-w-0">
+                    <motion.div
+                      whileHover={reducedMotion ? undefined : { y: -2 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+                      transition={{ duration: 0.18, ease }}
+                      className="h-full min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md flex flex-col justify-between gap-3 transition-colors duration-200 group-hover:border-accent/50"
+                    >
                       <div className="flex items-start justify-between gap-2">
-                        <p
-                          className={`text-label-sm font-label text-on-surface-variant leading-snug min-w-0 ${
-                            metric.prominent ? 'text-body-sm' : ''
-                          }`}
-                        >
+                        <p className="text-label-sm font-label text-on-surface-variant leading-snug min-w-0">
                           {metric.label}
                         </p>
-                        <span
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone.box}`}
-                        >
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
+                        <Icon
+                          className="h-4 w-4 text-on-surface-variant/70 shrink-0 transition-colors duration-200 group-hover:text-accent"
+                          aria-hidden="true"
+                        />
                       </div>
                       <div className="min-w-0">
                         {loading ? (
-                          <span
-                            className="block h-7 w-24 max-w-full rounded bg-surface-container-high animate-pulse"
-                            aria-hidden="true"
-                          />
+                          <Bone className="h-7 w-24 max-w-full" />
                         ) : (
                           <>
                             <p
-                              className={`font-display text-on-surface money tabular-nums leading-tight truncate ${
-                                metric.prominent ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'
-                              }`}
+                              className="font-display text-xl sm:text-2xl text-on-surface money tabular-nums leading-tight truncate"
                               title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
                             >
                               <MetricValue value={metric.value} currency={metric.currency} />
                             </p>
                             {metric.note && (
-                              <p className="text-body-xs text-on-surface-variant mt-0.5 leading-snug">{metric.note}</p>
+                              <p className="text-body-xs text-on-surface-variant mt-0.5 leading-snug">
+                                {metric.note}
+                              </p>
                             )}
                           </>
                         )}
                       </div>
-                    </CardContent>
-                  </Card>
+                    </motion.div>
                   </Link>
                 </motion.div>
               );
             })}
           </motion.div>
-        </section>
+        </motion.section>
 
         {/* Admin Attention Centre */}
-        <Card>
-          <CardHeader className="flex items-center justify-between gap-gutter-sm">
-            <h2 className="text-title-md font-title text-on-surface">Admin Attention Centre</h2>
-            {attentionItems.length > 0 && (
-              <span className="inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full bg-warning-container text-warning text-label-sm font-label tabular-nums">
-                {attentionItems.length}
-              </span>
-            )}
-          </CardHeader>
-          <CardContent className="p-gutter-md" aria-busy={loading}>
-            {loading ? (
-              <ul className="space-y-2" aria-label="Loading attention items">
-                {[0, 1, 2].map((row) => (
-                  <li
-                    key={row}
-                    className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11"
-                  >
-                    <span className="w-8 h-8 rounded-lg bg-surface-container-high animate-pulse" aria-hidden="true" />
-                    <span className="flex-1 min-w-0 space-y-1.5">
-                      <span className="block h-3.5 w-32 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
-                      <span className="block h-3 w-48 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
-                    </span>
-                    <span className="h-6 w-8 rounded-full bg-surface-container-high animate-pulse" aria-hidden="true" />
-                  </li>
-                ))}
-              </ul>
-            ) : attentionItems.length === 0 ? (
-              <div className="flex items-center gap-2.5 text-body-sm text-on-surface-variant">
-                <CheckCircle className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
-                <span>No items need attention right now.</span>
-              </div>
-            ) : (
-              <motion.ul
-                variants={listVariants}
-                initial={reducedMotion ? false : 'hidden'}
-                animate="visible"
-                className="space-y-2"
-              >
-                {attentionItems.map((item) => {
-                  const Icon = item.icon;
-                  const tone = TONE_STYLES[item.tone];
-                  return (
-                    <motion.li key={item.key} variants={listItemVariants}>
-                      <Link
-                        to={item.to}
-                        className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11 hover:border-accent hover:bg-surface-container-low transition-colors"
-                      >
-                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tone.box}`}>
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-body-sm font-medium text-on-surface truncate">
-                            {item.title}
-                          </span>
-                          <span className="block text-body-xs text-on-surface-variant truncate">
-                            {item.description}
-                          </span>
-                        </span>
-                        <span
-                          className={`inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full text-label-sm font-label tabular-nums shrink-0 ${tone.badge}`}
+        <motion.div variants={sectionVariants}>
+          <Card>
+            <CardHeader className="flex items-center justify-between gap-gutter-sm">
+              <h2 className="text-title-md font-title text-on-surface">Admin Attention Centre</h2>
+              {attentionItems.length > 0 && (
+                <span className="inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums">
+                  {attentionItems.length}
+                </span>
+              )}
+            </CardHeader>
+            <CardContent className="p-gutter-sm sm:p-gutter-md" aria-busy={loading}>
+              {loading ? (
+                <ul className="space-y-1" aria-label="Loading attention items">
+                  {[0, 1, 2].map((row) => (
+                    <li key={row} className="flex items-center gap-3 px-3 py-2.5 min-h-11">
+                      <Bone className="w-8 h-8 rounded-lg" />
+                      <span className="flex-1 min-w-0 space-y-1.5">
+                        <Bone className="h-3.5 w-32 max-w-full" />
+                        <Bone className="h-3 w-48 max-w-full" />
+                      </span>
+                      <Bone className="h-6 w-8 rounded-full" />
+                    </li>
+                  ))}
+                </ul>
+              ) : attentionItems.length === 0 ? (
+                <div className="flex items-center gap-2.5 px-3 py-2 text-body-sm text-on-surface-variant">
+                  <CheckCircle className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
+                  <span>No items need attention right now.</span>
+                </div>
+              ) : (
+                <motion.ul
+                  variants={listVariants}
+                  initial={reducedMotion ? false : 'hidden'}
+                  animate="visible"
+                  className="divide-y divide-outline-variant/60"
+                >
+                  {attentionItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <motion.li key={item.key} variants={listItemVariants}>
+                        <Link
+                          to={item.to}
+                          className="group flex items-center gap-3 px-3 py-2.5 min-h-11 rounded-lg transition-colors hover:bg-surface-container-low"
                         >
-                          {item.count.toLocaleString('en-IN')}
-                        </span>
-                        <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                      </Link>
-                    </motion.li>
-                  );
-                })}
-              </motion.ul>
-            )}
-          </CardContent>
-        </Card>
+                          <span className="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 transition-colors group-hover:text-on-surface">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-body-sm font-medium text-on-surface truncate">
+                              {item.title}
+                            </span>
+                            <span className="block text-body-xs text-on-surface-variant truncate">
+                              {item.description}
+                            </span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full text-label-sm font-label tabular-nums shrink-0 ${statusPill[item.tone]}`}
+                          >
+                            {item.count.toLocaleString('en-IN')}
+                          </span>
+                          <ChevronRight
+                            className="h-4 w-4 text-on-surface-variant shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </motion.li>
+                    );
+                  })}
+                </motion.ul>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
 
         {/* Platform Analytics */}
-        <AdminAnalytics points={analytics} dailyPoints={analyticsDaily} loading={loading} />
+        <motion.div variants={sectionVariants}>
+          <AdminAnalytics points={analytics} dailyPoints={analyticsDaily} loading={loading} />
+        </motion.div>
 
         {/* Recent Activity + Quick Actions / System Status */}
-        <div className="grid grid-cols-1 gap-gutter-md lg:grid-cols-5 min-w-0">
+        <motion.div
+          variants={sectionVariants}
+          className="grid grid-cols-1 gap-gutter-md lg:grid-cols-5 min-w-0"
+        >
           <div className="lg:col-span-3 min-w-0">
-            <Card>
+            <Card className="h-full">
               <CardHeader className="flex items-center justify-between gap-gutter-sm">
                 <h2 className="text-title-md font-title text-on-surface">Recent Activity</h2>
                 <Link
@@ -730,13 +742,13 @@ export const AdminDashboardPage: React.FC = () => {
               </CardHeader>
               <CardContent className="p-gutter-sm sm:p-gutter-md" aria-busy={loading}>
                 {loading ? (
-                  <div className="space-y-2" aria-label="Loading recent activity">
+                  <div className="space-y-1" aria-label="Loading recent activity">
                     {[0, 1, 2, 3].map((row) => (
                       <div key={row} className="flex items-center gap-3 px-2.5 py-2.5">
-                        <span className="w-9 h-9 rounded-lg bg-surface-container-high animate-pulse" aria-hidden="true" />
+                        <Bone className="w-9 h-9 rounded-lg" />
                         <span className="flex-1 min-w-0 space-y-1.5">
-                          <span className="block h-3.5 w-36 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
-                          <span className="block h-3 w-48 max-w-full rounded bg-surface-container-high animate-pulse" aria-hidden="true" />
+                          <Bone className="h-3.5 w-36 max-w-full" />
+                          <Bone className="h-3 w-48 max-w-full" />
                         </span>
                       </div>
                     ))}
@@ -746,7 +758,7 @@ export const AdminDashboardPage: React.FC = () => {
                     variants={listVariants}
                     initial={reducedMotion ? false : 'hidden'}
                     animate="visible"
-                    className="space-y-1"
+                    className="space-y-0.5"
                   >
                     {recentActivity.map((item) => {
                       const isSettlement = item.type === 'settlement';
@@ -765,15 +777,10 @@ export const AdminDashboardPage: React.FC = () => {
                             ? 'Partial'
                             : 'Pending';
                       const statusTone: Tone = !isSettlement
-                        ? 'accent'
+                        ? 'neutral'
                         : completed
                           ? 'success'
                           : 'warning';
-                      const iconBox = !isSettlement
-                        ? 'bg-accent-tint text-on-accent-tint'
-                        : completed
-                          ? 'bg-success-container/60 text-success'
-                          : 'bg-warning-container/60 text-warning';
                       const subParts = [
                         isSettlement
                           ? item.title
@@ -787,18 +794,16 @@ export const AdminDashboardPage: React.FC = () => {
                         <motion.li key={item.key} variants={listItemVariants}>
                           <Link
                             to={isSettlement ? '/admin/settlements' : '/admin/expenses'}
-                            className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 min-h-11 hover:bg-surface-container-low transition-colors"
+                            className="group flex items-center justify-between gap-3 rounded-lg px-2.5 py-2.5 min-h-11 transition-colors hover:bg-surface-container-low"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${iconBox}`}
-                              >
+                              <span className="w-9 h-9 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
                                 {!isSettlement ? (
                                   <CreditCard className="h-4 w-4" aria-hidden="true" />
                                 ) : completed ? (
-                                  <CheckCircle className="h-4 w-4" aria-hidden="true" />
+                                  <CheckCircle className="h-4 w-4 text-success" aria-hidden="true" />
                                 ) : (
-                                  <Clock className="h-4 w-4" aria-hidden="true" />
+                                  <Clock className="h-4 w-4 text-warning" aria-hidden="true" />
                                 )}
                               </span>
                               <span className="min-w-0">
@@ -811,19 +816,11 @@ export const AdminDashboardPage: React.FC = () => {
                               </span>
                             </span>
                             <span className="text-right shrink-0">
-                              <span
-                                className={`block text-body-sm font-title money tabular-nums ${
-                                  !isSettlement
-                                    ? 'text-on-surface'
-                                    : completed
-                                      ? 'text-success'
-                                      : 'text-warning'
-                                }`}
-                              >
+                              <span className="block text-body-sm font-title money tabular-nums text-on-surface">
                                 {formatCurrency(item.amount)}
                               </span>
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label ${TONE_STYLES[statusTone].badge}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label ${statusPill[statusTone]}`}
                               >
                                 {statusLabel}
                               </span>
@@ -844,26 +841,28 @@ export const AdminDashboardPage: React.FC = () => {
             </Card>
           </div>
 
-          <div className="lg:col-span-2 space-y-gutter-lg min-w-0">
+          <div className="lg:col-span-2 space-y-gutter-md min-w-0">
             {/* Quick Actions */}
             <Card>
               <CardHeader>
                 <h2 className="text-title-md font-title text-on-surface">Quick Actions</h2>
               </CardHeader>
               <CardContent className="p-gutter-sm sm:p-gutter-md">
-                <div className="grid grid-cols-1 gap-2">
+                <motion.div
+                  variants={listVariants}
+                  initial={reducedMotion ? false : 'hidden'}
+                  animate="visible"
+                  className="grid grid-cols-1 divide-y divide-outline-variant/60"
+                >
                   {quickActions.map((action) => {
                     const Icon = action.icon;
                     return (
-                      <motion.div
-                        key={action.key}
-                        whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-                      >
+                      <motion.div key={action.key} variants={listItemVariants}>
                         <Link
                           to={action.to}
-                          className="flex items-center gap-3 rounded-xl border border-outline-variant px-3 py-2.5 min-h-11 hover:border-accent hover:bg-surface-container-lowest transition-colors"
+                          className="group flex items-center gap-3 rounded-lg px-2.5 py-2.5 min-h-11 transition-colors hover:bg-surface-container-low"
                         >
-                          <span className="w-9 h-9 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+                          <span className="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 transition-colors group-hover:text-on-surface">
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
@@ -874,12 +873,15 @@ export const AdminDashboardPage: React.FC = () => {
                               {action.description}
                             </span>
                           </span>
-                          <ChevronRight className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                          <ChevronRight
+                            className="h-4 w-4 text-on-surface-variant shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
                         </Link>
                       </motion.div>
                     );
                   })}
-                </div>
+                </motion.div>
               </CardContent>
             </Card>
 
@@ -888,77 +890,81 @@ export const AdminDashboardPage: React.FC = () => {
               <CardHeader>
                 <h2 className="text-title-md font-title text-on-surface">System Status</h2>
               </CardHeader>
-              <CardContent className="p-gutter-md space-y-2">
+              <CardContent className="p-gutter-sm sm:p-gutter-md">
                 <details open className="group">
-                  <summary className="cursor-pointer list-none text-label-sm font-label text-on-surface-variant select-none mb-2">
+                  <summary className="cursor-pointer list-none text-label-sm font-label text-on-surface-variant select-none px-2.5 mb-1">
                     System details
                   </summary>
-                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
-                  <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-surface-variant">Platform</p>
-                    <p className="text-body-sm font-medium text-on-surface truncate">
-                      SubTrack v{APP_VERSION}
-                    </p>
-                    {APP_BUILD_DATE && (
-                      <p className="text-body-xs text-on-surface-variant">Build {APP_BUILD_DATE}</p>
-                    )}
-                  </div>
-                </div>
+                  <div className="divide-y divide-outline-variant/60">
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-label-sm font-label text-on-surface-variant">Platform</p>
+                        <p className="text-body-sm font-medium text-on-surface truncate">
+                          SubTrack v{APP_VERSION}
+                        </p>
+                        {APP_BUILD_DATE && (
+                          <p className="text-body-xs text-on-surface-variant">Build {APP_BUILD_DATE}</p>
+                        )}
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
-                  <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-surface-variant">Backend</p>
-                    <p className="text-body-sm font-medium text-on-surface">
-                      <motion.span
-                        key={health.status}
-                        initial={reducedMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.2 }}
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-label-sm font-label ${healthBadge.className}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot}`} />
-                        {healthBadge.label}
-                      </motion.span>
-                    </p>
-                    <p className="text-body-xs text-on-surface-variant mt-0.5">
-                      Last checked {formatCheckedTime(health.checkedAt)}
-                    </p>
-                  </div>
-                  <Server className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                </div>
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-label-sm font-label text-on-surface-variant">Backend</p>
+                        <p className="text-body-sm font-medium text-on-surface">
+                          <motion.span
+                            key={health.status}
+                            initial={reducedMotion ? false : { opacity: 0, y: 2 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease }}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-label-sm font-label ${healthBadge.className}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot}`} />
+                            {healthBadge.label}
+                          </motion.span>
+                        </p>
+                        <p className="text-body-xs text-on-surface-variant mt-0.5">
+                          Last checked {formatCheckedTime(health.checkedAt)}
+                        </p>
+                      </div>
+                      <Server className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                    </div>
 
-                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
-                  <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-surface-variant">Database</p>
-                    <p className="text-body-sm font-medium text-on-surface">{databaseLabel}</p>
-                  </div>
-                  <Database className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                </div>
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-label-sm font-label text-on-surface-variant">Database</p>
+                        <p className="text-body-sm font-medium text-on-surface">{databaseLabel}</p>
+                      </div>
+                      <Database className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                    </div>
 
-                <div className="flex items-center justify-between gap-3 p-2.5 bg-surface-container-lowest rounded-lg">
-                  <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-surface-variant">Current Mode</p>
-                    <p className="text-body-sm font-medium text-on-surface">
-                      {role.charAt(0).toUpperCase() + role.slice(1)}
-                    </p>
+                    <div className="flex items-center justify-between gap-3 px-2.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-label-sm font-label text-on-surface-variant">Current Mode</p>
+                        <p className="text-body-sm font-medium text-on-surface">
+                          {role.charAt(0).toUpperCase() + role.slice(1)}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                </div>
                 </details>
               </CardContent>
             </Card>
           </div>
-        </div>
+        </motion.div>
 
         {isViewingAsMember && (
-          <StateBanner
-            variant="info"
-            title="Viewing as member"
-            description="You are viewing the app as a member. Switch back to admin mode when ready."
-            actionLabel="Return to Admin"
-            onAction={handleReturnToAdmin}
-          />
+          <motion.div variants={sectionVariants}>
+            <StateBanner
+              variant="info"
+              title="Viewing as member"
+              description="You are viewing the app as a member. Switch back to admin mode when ready."
+              actionLabel="Return to Admin"
+              onAction={handleReturnToAdmin}
+            />
+          </motion.div>
         )}
-      </div>
+      </motion.div>
     </ErrorBoundary>
   );
 };
