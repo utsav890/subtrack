@@ -448,44 +448,6 @@ export const AdminDashboardPage: React.FC = () => {
     [stats],
   );
 
-  const quickActions = [
-    {
-      key: 'users',
-      to: '/admin/users',
-      title: 'Manage Users',
-      description: 'View, suspend, activate',
-      icon: Users,
-    },
-    {
-      key: 'groups',
-      to: '/admin/groups',
-      title: 'Manage Groups',
-      description: 'View all groups',
-      icon: FolderOpen,
-    },
-    {
-      key: 'expenses',
-      to: '/admin/expenses',
-      title: 'All Expenses',
-      description: 'Monitor all expenses',
-      icon: CreditCard,
-    },
-    {
-      key: 'settlements',
-      to: '/admin/settlements',
-      title: 'Settlements',
-      description: 'Review payments and balances',
-      icon: Wallet,
-    },
-    {
-      key: 'feedback',
-      to: '/admin/feedback',
-      title: 'Feedback',
-      description: 'Read and reply to feedback',
-      icon: MessageSquare,
-    },
-  ];
-
   const healthBadge = {
     checking: {
       label: 'Checking…',
@@ -722,7 +684,7 @@ export const AdminDashboardPage: React.FC = () => {
           <AdminAnalytics points={analytics} dailyPoints={analyticsDaily} loading={loading} />
         </motion.div>
 
-        {/* Recent Activity + Quick Actions / System Status */}
+        {/* Recent Activity + System Status */}
         <motion.div
           variants={sectionVariants}
           className="grid grid-cols-1 gap-gutter-md lg:grid-cols-5 min-w-0"
@@ -842,49 +804,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
 
           <div className="lg:col-span-2 space-y-gutter-md min-w-0">
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <h2 className="text-title-md font-title text-on-surface">Quick Actions</h2>
-              </CardHeader>
-              <CardContent className="p-gutter-sm sm:p-gutter-md">
-                <motion.div
-                  variants={listVariants}
-                  initial={reducedMotion ? false : 'hidden'}
-                  animate="visible"
-                  className="grid grid-cols-1 divide-y divide-outline-variant/60"
-                >
-                  {quickActions.map((action) => {
-                    const Icon = action.icon;
-                    return (
-                      <motion.div key={action.key} variants={listItemVariants}>
-                        <Link
-                          to={action.to}
-                          className="group flex items-center gap-3 rounded-lg px-2.5 py-2.5 min-h-11 transition-colors hover:bg-surface-container-low"
-                        >
-                          <span className="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 transition-colors group-hover:text-on-surface">
-                            <Icon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-body-sm font-medium text-on-surface truncate">
-                              {action.title}
-                            </span>
-                            <span className="block text-body-xs text-on-surface-variant truncate">
-                              {action.description}
-                            </span>
-                          </span>
-                          <ChevronRight
-                            className="h-4 w-4 text-on-surface-variant shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      </motion.div>
-                    );
-                  })}
-                </motion.div>
-              </CardContent>
-            </Card>
-
             {/* System Status */}
             <Card variant="outlined">
               <CardHeader>

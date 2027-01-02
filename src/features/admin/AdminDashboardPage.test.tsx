@@ -252,10 +252,8 @@ describe('AdminDashboardPage', () => {
     const viewAsMemberButtons = screen.getAllByRole('button', { name: /View as Member/ });
     expect(viewAsMemberButtons).toHaveLength(1);
 
-    // Quick actions keep their destinations.
-    expect(screen.getByRole('link', { name: /Manage Users/ })).toHaveAttribute('href', '/admin/users');
-    expect(screen.getByRole('link', { name: /Manage Groups/ })).toHaveAttribute('href', '/admin/groups');
-    expect(screen.getByRole('link', { name: /All Expenses/ })).toHaveAttribute('href', '/admin/expenses');
+    // Quick actions are removed from the dashboard.
+    expect(screen.queryByRole('heading', { name: 'Quick Actions' })).not.toBeInTheDocument();
 
     // System status uses the real health check result and shows the current mode.
     expect(await screen.findByText('Operational')).toBeInTheDocument();
