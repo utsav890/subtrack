@@ -6,6 +6,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { PageWrap, StaggerGroup, listItemVariants } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -266,38 +267,34 @@ export const AdminSettlementsPage: React.FC = () => {
 
       {/* Stats summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Settlement Volume</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {formatCurrency(totalAmount)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Total Settlements</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {filteredSettlements.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Pending</p>
-            <p className="text-2xl font-display text-warning money tabular-nums mt-1">
-              {pendingCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Completed</p>
-            <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {completedCount}
-            </p>
-          </CardContent>
-        </Card>
+        <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="mint" />
+          <p className="relative text-label-sm font-label text-on-mint/75">Settlement Volume</p>
+          <p className="relative text-2xl font-display text-on-mint money tabular-nums mt-1">
+            {formatCurrency(totalAmount)}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="sky" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="sky" />
+          <p className="relative text-label-sm font-label text-on-sky/75">Total Settlements</p>
+          <p className="relative text-2xl font-display text-on-sky money tabular-nums mt-1">
+            {filteredSettlements.length}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="peach" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="peach" />
+          <p className="relative text-label-sm font-label text-on-peach/75">Pending</p>
+          <p className="relative text-2xl font-display text-on-peach money tabular-nums mt-1">
+            {pendingCount}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="lavender" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="lavender" />
+          <p className="relative text-label-sm font-label text-on-lavender/75">Completed</p>
+          <p className="relative text-2xl font-display text-on-lavender money tabular-nums mt-1">
+            {completedCount}
+          </p>
+        </PastelPanel>
       </div>
 
       {/* Netted Open Balances */}

@@ -5,6 +5,7 @@ import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -215,42 +216,38 @@ export const AdminSubscriptionsPage: React.FC = () => {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Total Subscriptions</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {subscriptions.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Active</p>
-            <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {activeCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Inactive</p>
-            <p className="text-2xl font-display text-warning money tabular-nums mt-1">
-              {expiredCount}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-md sm:p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Monthly Volume</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {formatCurrency(
-                subscriptions
-                  .filter((s) => s.isActive)
-                  .reduce((sum, s) => sum + Number(s.amount), 0)
-              )}
-            </p>
-          </CardContent>
-        </Card>
+        <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="mint" />
+          <p className="relative text-label-sm font-label text-on-mint/85">Total Subscriptions</p>
+          <p className="relative text-2xl font-display text-on-mint money tabular-nums mt-1">
+            {subscriptions.length}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="sky" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="sky" />
+          <p className="relative text-label-sm font-label text-on-sky/85">Active</p>
+          <p className="relative text-2xl font-display text-on-sky money tabular-nums mt-1">
+            {activeCount}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="peach" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="peach" />
+          <p className="relative text-label-sm font-label text-on-peach/85">Inactive</p>
+          <p className="relative text-2xl font-display text-on-peach money tabular-nums mt-1">
+            {expiredCount}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="lavender" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg text-center">
+          <PastelDecoration tone="lavender" />
+          <p className="relative text-label-sm font-label text-on-lavender/85">Monthly Volume</p>
+          <p className="relative text-2xl font-display text-on-lavender money tabular-nums mt-1">
+            {formatCurrency(
+              subscriptions
+                .filter((s) => s.isActive)
+                .reduce((sum, s) => sum + Number(s.amount), 0)
+            )}
+          </p>
+        </PastelPanel>
       </div>
 
       {/* Subscriptions List */}
@@ -285,8 +282,8 @@ export const AdminSubscriptionsPage: React.FC = () => {
                     className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors"
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                        <Wallet className="h-5 w-5 text-on-accent-tint" />
+                      <div className="w-10 h-10 rounded-xl bg-lavender text-on-lavender flex items-center justify-center shrink-0">
+                        <Wallet className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-body-md font-medium text-on-surface truncate">{sub.name}</p>

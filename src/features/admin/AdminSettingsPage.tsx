@@ -256,7 +256,9 @@ export const AdminSettingsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Globe className="h-5 w-5 text-on-surface-variant" />
+            <span className="w-8 h-8 rounded-lg bg-mint text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+              <Globe className="h-4 w-4" />
+            </span>
             <span className="text-title-md font-title text-on-surface">General</span>
           </div>
         </CardHeader>
@@ -311,7 +313,9 @@ export const AdminSettingsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Shield className="h-5 w-5 text-on-surface-variant" />
+            <span className="w-8 h-8 rounded-lg bg-sky text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
+              <Shield className="h-4 w-4" />
+            </span>
             <span className="text-title-md font-title text-on-surface">User Management</span>
           </div>
         </CardHeader>
@@ -372,7 +376,9 @@ export const AdminSettingsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Bell className="h-5 w-5 text-on-surface-variant" />
+            <span className="w-8 h-8 rounded-lg bg-lavender text-on-lavender flex items-center justify-center shrink-0" aria-hidden="true">
+              <Bell className="h-4 w-4" />
+            </span>
             <span className="text-title-md font-title text-on-surface">Notifications</span>
           </div>
         </CardHeader>
@@ -407,8 +413,10 @@ export const AdminSettingsPage: React.FC = () => {
       <Card variant="outlined">
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Database className="h-5 w-5 text-warning" />
-            <span className="text-title-md font-title text-warning">Maintenance</span>
+            <span className="w-8 h-8 rounded-lg bg-peach text-on-peach flex items-center justify-center shrink-0" aria-hidden="true">
+              <Database className="h-4 w-4" />
+            </span>
+            <span className="text-title-md font-title text-on-surface">Maintenance</span>
           </div>
         </CardHeader>
         <CardContent className="space-y-gutter-md">
@@ -466,7 +474,9 @@ export const AdminSettingsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-gutter-sm">
-            <Info className="h-5 w-5 text-on-surface-variant" />
+            <span className="w-8 h-8 rounded-lg bg-cream text-on-cream flex items-center justify-center shrink-0" aria-hidden="true">
+              <Info className="h-4 w-4" />
+            </span>
             <span className="text-title-md font-title text-on-surface">About</span>
           </div>
         </CardHeader>

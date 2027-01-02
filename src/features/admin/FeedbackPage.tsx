@@ -5,6 +5,7 @@ import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -52,7 +53,7 @@ const typeConfig: Record<FeedbackType, { label: string; icon: React.ReactNode }>
 
 const statusConfig: Record<FeedbackStatus, { label: string; color: string; bg: string }> = {
   open: { label: 'Open', color: 'text-on-surface-variant', bg: 'bg-surface-container-high' },
-  'in-progress': { label: 'In Progress', color: 'text-on-accent-tint', bg: 'bg-accent-tint' },
+  'in-progress': { label: 'In Progress', color: 'text-on-sky', bg: 'bg-sky' },
   resolved: { label: 'Resolved', color: 'text-on-success-container', bg: 'bg-success-container' },
   declined: { label: 'Declined', color: 'text-on-danger-container', bg: 'bg-danger-container' },
 };
@@ -269,38 +270,34 @@ export const AdminFeedbackPage: React.FC = () => {
 
       {/* Stats summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Total Feedback</p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {filteredFeedback.length}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Open</p>
-            <p className="text-2xl font-display text-warning money tabular-nums mt-1">
-              {statusCounts.open}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">In Progress</p>
-            <p className="text-2xl font-display text-primary money tabular-nums mt-1">
-              {statusCounts['in-progress']}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-sm font-label text-on-surface-variant">Resolved</p>
-            <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {statusCounts.resolved}
-            </p>
-          </CardContent>
-        </Card>
+        <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-lg text-center">
+          <PastelDecoration tone="mint" />
+          <p className="relative text-label-sm font-label text-on-mint/85">Total Feedback</p>
+          <p className="relative text-2xl font-display text-on-mint money tabular-nums mt-1">
+            {filteredFeedback.length}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="peach" className="relative overflow-hidden p-gutter-lg text-center">
+          <PastelDecoration tone="peach" />
+          <p className="relative text-label-sm font-label text-on-peach/85">Open</p>
+          <p className="relative text-2xl font-display text-on-peach money tabular-nums mt-1">
+            {statusCounts.open}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="sky" className="relative overflow-hidden p-gutter-lg text-center">
+          <PastelDecoration tone="sky" />
+          <p className="relative text-label-sm font-label text-on-sky/85">In Progress</p>
+          <p className="relative text-2xl font-display text-on-sky money tabular-nums mt-1">
+            {statusCounts['in-progress']}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="lavender" className="relative overflow-hidden p-gutter-lg text-center">
+          <PastelDecoration tone="lavender" />
+          <p className="relative text-label-sm font-label text-on-lavender/85">Resolved</p>
+          <p className="relative text-2xl font-display text-on-lavender money tabular-nums mt-1">
+            {statusCounts.resolved}
+          </p>
+        </PastelPanel>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg">
@@ -340,7 +337,7 @@ export const AdminFeedbackPage: React.FC = () => {
                           }
                         }}
                         className={`p-gutter-md border-b border-outline-variant/50 last:border-0 hover:bg-surface-container-lowest transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${
-                          selectedFeedback?.id === item.id ? 'bg-accent-tint/20 border-accent/30' : ''
+                          selectedFeedback?.id === item.id ? 'bg-mint/30 border-mint-strong/30' : ''
                         }`}
                       >
                         <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between sm:gap-gutter-md">

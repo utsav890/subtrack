@@ -15,6 +15,7 @@ import {
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -456,9 +457,9 @@ export const AdminExpensesPage: React.FC = () => {
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-gutter-md">
           {[
-            { key: 'count', label: 'Total expenses', value: summary.count.toLocaleString('en-IN') },
-            { key: 'amount', label: 'Total amount', value: formatCurrency(summary.total) },
-            { key: 'average', label: 'Average expense', value: formatCurrency(summary.average) },
+            { key: 'count', label: 'Total expenses', value: summary.count.toLocaleString('en-IN'), tone: 'peach', labelClass: 'text-on-peach/75', valueClass: 'text-on-peach' },
+            { key: 'amount', label: 'Total amount', value: formatCurrency(summary.total), tone: 'mint', labelClass: 'text-on-mint/75', valueClass: 'text-on-mint' },
+            { key: 'average', label: 'Average expense', value: formatCurrency(summary.average), tone: 'sky', labelClass: 'text-on-sky/75', valueClass: 'text-on-sky' },
           ].map((item) => (
             <motion.div
               key={`${item.key}-${item.value}`}
@@ -467,19 +468,21 @@ export const AdminExpensesPage: React.FC = () => {
               transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
               className="min-w-0"
             >
-              <Card className="h-full">
-                <CardContent className="px-2 py-2.5 sm:px-gutter-md sm:py-3 min-w-0">
-                  <p className="text-[11px] sm:text-label-sm font-label text-on-surface-variant leading-snug">
-                    {item.label}
-                  </p>
-                  <p
-                    className="text-[12px] sm:text-body-lg font-title text-on-surface money tabular-nums leading-tight whitespace-nowrap"
-                    title={item.value}
-                  >
-                    {item.value}
-                  </p>
-                </CardContent>
-              </Card>
+              <PastelPanel
+                tone={item.tone as 'peach' | 'mint' | 'sky'}
+                className="relative overflow-hidden h-full px-2 py-2.5 sm:px-gutter-md sm:py-3 min-w-0"
+              >
+                <PastelDecoration tone={item.tone as 'peach' | 'mint' | 'sky'} />
+                <p className={`relative text-[11px] sm:text-label-sm font-label leading-snug ${item.labelClass}`}>
+                  {item.label}
+                </p>
+                <p
+                  className={`relative text-[12px] sm:text-body-lg font-title money tabular-nums leading-tight whitespace-nowrap ${item.valueClass}`}
+                  title={item.value}
+                >
+                  {item.value}
+                </p>
+              </PastelPanel>
             </motion.div>
           ))}
         </div>
@@ -632,10 +635,10 @@ export const AdminExpensesPage: React.FC = () => {
                       transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
                     >
                       <div className="flex items-start gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 hover:bg-surface-container-low/60 transition-colors min-w-0">
-                        <div className="w-9 h-9 rounded-lg bg-accent-tint flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-9 h-9 rounded-xl bg-peach text-on-peach flex items-center justify-center shrink-0 mt-0.5">
                           <CategoryIcon
                             category={expense.category}
-                            className="h-4 w-4 text-on-accent-tint"
+                            className="h-4 w-4"
                             aria-hidden="true"
                           />
                         </div>
@@ -756,10 +759,10 @@ export const AdminExpensesPage: React.FC = () => {
                 <div key={row.category} className="min-w-0">
                   <div className="flex items-center justify-between gap-3 mb-1">
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-accent-tint flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-lg bg-peach text-on-peach flex items-center justify-center shrink-0">
                         <CategoryIcon
                           category={row.category}
-                          className="h-3.5 w-3.5 text-on-accent-tint"
+                          className="h-3.5 w-3.5"
                           aria-hidden="true"
                         />
                       </span>
@@ -782,7 +785,9 @@ export const AdminExpensesPage: React.FC = () => {
                     aria-valuetext={`${formatCurrency(row.amount)}, ${formatPercent(row.percentage)}`}
                   >
                     <motion.div
-                      className="h-full rounded-full bg-accent"
+                      className={`h-full rounded-full ${
+                        index % 3 === 0 ? 'bg-peach-strong' : index % 3 === 1 ? 'bg-sky-strong' : 'bg-sage-strong'
+                      }`}
                       initial={reducedMotion ? false : { width: 0 }}
                       animate={{ width: `${Math.max(0, Math.min(100, row.percentage))}%` }}
                       transition={

@@ -22,6 +22,7 @@ import { useToast } from '../../context/ToastContext';
 import { apiClient } from '../../services/apiClient';
 import { APP_BUILD_DATE, APP_VERSION } from '../../lib/appVersion';
 import { Button } from '../../components/ui/Button';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { Card, CardContent, CardHeader } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -65,6 +66,15 @@ interface HealthState {
 }
 
 type Tone = 'accent' | 'neutral' | 'warning' | 'success' | 'danger';
+type MetricTone = 'mint' | 'peach' | 'sky' | 'lavender';
+
+const METRIC_TONES: MetricTone[] = ['peach', 'mint', 'sky', 'lavender'];
+const METRIC_TONE_TEXT: Record<MetricTone, { label: string; value: string; note: string; icon: string }> = {
+  mint: { label: 'text-on-mint/75', value: 'text-on-mint', note: 'text-on-mint/75', icon: 'bg-white/45 text-on-mint' },
+  peach: { label: 'text-on-peach/75', value: 'text-on-peach', note: 'text-on-peach/75', icon: 'bg-white/45 text-on-peach' },
+  sky: { label: 'text-on-sky/75', value: 'text-on-sky', note: 'text-on-sky/75', icon: 'bg-white/45 text-on-sky' },
+  lavender: { label: 'text-on-lavender/75', value: 'text-on-lavender', note: 'text-on-lavender/75', icon: 'bg-white/45 text-on-lavender' },
+};
 
 const statusPill: Record<Tone, string> = {
   accent: 'bg-accent-tint text-on-accent-tint',
@@ -503,32 +513,34 @@ export const AdminDashboardPage: React.FC = () => {
         animate="visible"
         className="space-y-gutter-lg min-w-0"
       >
-        <motion.header
-          variants={sectionVariants}
-          className="flex flex-col gap-gutter-sm pb-gutter-md border-b border-outline-variant sm:flex-row sm:items-end sm:justify-between"
-        >
-          <div className="min-w-0">
-            <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-surface-variant">
-              Admin Dashboard
-            </p>
-            <h1 className="font-display text-headline-lg text-on-surface leading-tight mt-1">
-              Platform overview
-            </h1>
-            <p className="text-body-sm font-body text-on-surface-variant mt-1">
-              Welcome, {user?.name || 'Admin'}. All activity at a glance.
-            </p>
-          </div>
-          {isSuperAdmin && (
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Wallet className="h-4 w-4" />}
-              onClick={handleViewAsMember}
-              className="self-start sm:self-auto shrink-0"
-            >
-              View as Member
-            </Button>
-          )}
+        <motion.header variants={sectionVariants} className="min-w-0">
+          <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg">
+            <PastelDecoration tone="mint" />
+            <div className="relative flex flex-col gap-gutter-sm sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-mint/75">
+                  Admin Dashboard
+                </p>
+                <h1 className="font-display text-headline-lg text-on-mint leading-tight mt-1">
+                  Platform overview
+                </h1>
+                <p className="text-body-sm font-body text-on-mint/80 mt-1">
+                  Welcome, {user?.name || 'Admin'}. All activity at a glance.
+                </p>
+              </div>
+              {isSuperAdmin && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Wallet className="h-4 w-4" />}
+                  onClick={handleViewAsMember}
+                  className="self-start sm:self-auto shrink-0"
+                >
+                  View as Member
+                </Button>
+              )}
+            </div>
+          </PastelPanel>
         </motion.header>
 
         {!isSuperAdmin && (
@@ -557,8 +569,10 @@ export const AdminDashboardPage: React.FC = () => {
             animate="visible"
             className="grid grid-cols-2 sm:grid-cols-3 gap-3 auto-rows-fr"
           >
-            {metrics.map((metric) => {
+            {metrics.map((metric, index) => {
               const Icon = metric.icon;
+              const tone = METRIC_TONES[index % METRIC_TONES.length];
+              const colors = METRIC_TONE_TEXT[tone];
               return (
                 <motion.div key={metric.key} variants={cardVariants} className="h-full min-w-0">
                   <Link to={metric.to ?? '#'} className="block h-full group">
@@ -566,36 +580,38 @@ export const AdminDashboardPage: React.FC = () => {
                       whileHover={reducedMotion ? undefined : { y: -2 }}
                       whileTap={reducedMotion ? undefined : { scale: 0.99 }}
                       transition={{ duration: 0.18, ease }}
-                      className="h-full min-w-0 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-md flex flex-col justify-between gap-3 transition-colors duration-200 group-hover:border-accent/50"
+                      className="h-full min-w-0"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-label-sm font-label text-on-surface-variant leading-snug min-w-0">
-                          {metric.label}
-                        </p>
-                        <Icon
-                          className="h-4 w-4 text-on-surface-variant/70 shrink-0 transition-colors duration-200 group-hover:text-accent"
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        {loading ? (
-                          <Bone className="h-7 w-24 max-w-full" />
-                        ) : (
-                          <>
-                            <p
-                              className="font-display text-xl sm:text-2xl text-on-surface money tabular-nums leading-tight truncate"
-                              title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
-                            >
-                              <MetricValue value={metric.value} currency={metric.currency} />
-                            </p>
-                            {metric.note && (
-                              <p className="text-body-xs text-on-surface-variant mt-0.5 leading-snug">
-                                {metric.note}
+                      <PastelPanel tone={tone} className="relative overflow-hidden h-full p-gutter-md flex flex-col justify-between gap-3">
+                        <PastelDecoration tone={tone} />
+                        <div className="relative flex items-start justify-between gap-2">
+                          <p className={`text-label-sm font-label leading-snug min-w-0 ${colors.label}`}>
+                            {metric.label}
+                          </p>
+                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${colors.icon}`} aria-hidden="true">
+                            <Icon className="h-4 w-4" />
+                          </span>
+                        </div>
+                        <div className="relative min-w-0">
+                          {loading ? (
+                            <Bone className="h-7 w-24 max-w-full" />
+                          ) : (
+                            <>
+                              <p
+                                className={`font-display text-xl sm:text-2xl money tabular-nums leading-tight truncate ${colors.value}`}
+                                title={metric.currency ? formatCurrency(metric.value) : String(metric.value)}
+                              >
+                                <MetricValue value={metric.value} currency={metric.currency} />
                               </p>
-                            )}
-                          </>
-                        )}
-                      </div>
+                              {metric.note && (
+                                <p className={`text-body-xs mt-0.5 leading-snug ${colors.note}`}>
+                                  {metric.note}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </PastelPanel>
                     </motion.div>
                   </Link>
                 </motion.div>
@@ -759,13 +775,21 @@ export const AdminDashboardPage: React.FC = () => {
                             className="group flex items-center justify-between gap-3 rounded-lg px-2.5 py-2.5 min-h-11 transition-colors hover:bg-surface-container-low"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <span className="w-9 h-9 rounded-lg bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+                              <span
+                                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                  !isSettlement
+                                    ? 'bg-sky text-on-sky'
+                                    : completed
+                                      ? 'bg-mint text-on-mint'
+                                      : 'bg-peach text-on-peach'
+                                }`}
+                              >
                                 {!isSettlement ? (
                                   <CreditCard className="h-4 w-4" aria-hidden="true" />
                                 ) : completed ? (
-                                  <CheckCircle className="h-4 w-4 text-success" aria-hidden="true" />
+                                  <CheckCircle className="h-4 w-4" aria-hidden="true" />
                                 ) : (
-                                  <Clock className="h-4 w-4 text-warning" aria-hidden="true" />
+                                  <Clock className="h-4 w-4" aria-hidden="true" />
                                 )}
                               </span>
                               <span className="min-w-0">

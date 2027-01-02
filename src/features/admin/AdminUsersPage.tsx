@@ -24,6 +24,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardContent } from '../../components/ui/Card';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
@@ -346,7 +347,7 @@ export const AdminUsersPage: React.FC = () => {
                 enterKeyHint="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-11 sm:h-10 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
+                className="w-full h-11 sm:h-10 pl-10 pr-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </div>
             <SelectMenu
@@ -375,14 +376,14 @@ export const AdminUsersPage: React.FC = () => {
                   onClick={() => setFilter(item.key)}
                   className={`inline-flex shrink-0 items-center gap-1.5 min-h-11 sm:min-h-9 px-3 rounded-full text-label-md sm:text-label-sm font-label border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-accent text-on-accent border-transparent'
+                      ? 'bg-mint text-on-mint border-transparent'
                       : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:text-on-surface hover:bg-surface-container-low'
                   }`}
                 >
                   <span>{item.label}</span>
                   <span
                     className={`inline-flex items-center justify-center min-w-4 px-1 rounded-full text-[10px] tabular-nums ${
-                      active ? 'bg-on-accent/15 text-on-accent' : 'bg-surface-container-high text-on-surface-variant'
+                      active ? 'bg-white/45 text-on-mint' : 'bg-surface-container-high text-on-surface-variant'
                     }`}
                   >
                     {counts[item.key]}
@@ -446,7 +447,7 @@ export const AdminUsersPage: React.FC = () => {
                               {u.name}
                             </p>
                             {u.id === user?.id && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full border border-accent/40 text-label-xs font-label bg-accent-tint text-on-accent-tint whitespace-nowrap">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-label-xs font-label bg-mint text-on-mint whitespace-nowrap">
                                 You
                               </span>
                             )}
@@ -630,7 +631,9 @@ export const AdminUsersPage: React.FC = () => {
       >
         {detailsUser && (
           <div className="space-y-5">
-            <div className="flex items-center gap-3.5 min-w-0 rounded-xl border border-outline-variant/70 bg-surface-container-low p-4">
+            <PastelPanel tone="mint" className="relative overflow-hidden p-4">
+              <PastelDecoration tone="mint" />
+              <div className="relative flex items-center gap-3.5 min-w-0">
               <Avatar
                 name={detailsUser.name}
                 src={detailsUser.avatar || detailsUser.avatarUrl}
@@ -638,11 +641,11 @@ export const AdminUsersPage: React.FC = () => {
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="text-title-md font-title text-on-surface break-words [overflow-wrap:anywhere] min-w-0">
+                  <p className="text-title-md font-title text-on-mint break-words [overflow-wrap:anywhere] min-w-0">
                     {detailsUser.name}
                   </p>
                   {detailsUser.id === user?.id && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label bg-accent-tint text-on-accent-tint">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-label-sm font-label bg-white/50 text-on-mint">
                       You
                     </span>
                   )}
@@ -653,11 +656,12 @@ export const AdminUsersPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <p className="text-body-sm text-on-surface-variant break-all [overflow-wrap:anywhere] mt-0.5">
+                <p className="text-body-sm text-on-mint/80 break-all [overflow-wrap:anywhere] mt-0.5">
                   {detailsUser.email}
                 </p>
               </div>
-            </div>
+              </div>
+            </PastelPanel>
 
             {detailsError ? (
               <StateBanner
@@ -709,7 +713,7 @@ export const AdminUsersPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-start gap-3 rounded-xl border border-outline-variant/70 bg-surface-container-low p-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky text-on-sky">
                     <Clock className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -753,7 +757,7 @@ export const AdminUsersPage: React.FC = () => {
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-label-sm font-label text-on-accent-tint"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky text-label-sm font-label text-on-sky"
                                 aria-hidden="true"
                               >
                                 {String(member.group.name || '?').trim().slice(0, 2).toUpperCase()}
@@ -765,7 +769,7 @@ export const AdminUsersPage: React.FC = () => {
                             <span
                               className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${
                                 isGroupAdmin
-                                  ? 'bg-accent-tint text-on-accent-tint'
+                                  ? 'bg-sky text-on-sky'
                                   : 'bg-surface-container-high text-on-surface-variant'
                               }`}
                             >
@@ -787,7 +791,7 @@ export const AdminUsersPage: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-peach text-on-peach">
                           <Receipt className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                         <p className="text-body-xs text-on-surface-variant min-w-0">Expenses created</p>
@@ -798,7 +802,7 @@ export const AdminUsersPage: React.FC = () => {
                     </div>
                     <div className="rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-3 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-on-accent-tint">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mint text-on-mint">
                           <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                         <p className="text-body-xs text-on-surface-variant min-w-0">Expenses paid</p>

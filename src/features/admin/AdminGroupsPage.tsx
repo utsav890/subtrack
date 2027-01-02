@@ -190,7 +190,7 @@ export const AdminGroupsPage: React.FC = () => {
               placeholder="Search groups..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-11 sm:h-9 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
+              className="w-full h-11 sm:h-9 pl-10 pr-gutter-md rounded-xl border border-outline-variant bg-surface-container-lowest text-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </CardContent>
@@ -208,8 +208,8 @@ export const AdminGroupsPage: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-gutter-md">
                     <div className="flex items-start gap-gutter-md min-w-0 flex-1">
-                      <div className="w-12 h-12 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                        <FolderOpen className="h-6 w-6 text-on-accent-tint" />
+                      <div className="w-12 h-12 rounded-xl bg-mint text-on-mint flex items-center justify-center shrink-0">
+                        <FolderOpen className="h-6 w-6" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-body-md font-medium text-on-surface break-words">{group.name}</p>

@@ -387,7 +387,9 @@ export const AdminAnalytics: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="min-w-0">
             <div className="flex items-center gap-gutter-sm">
-              <BarChart3 className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+              <span className="w-9 h-9 rounded-xl bg-sky text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
+                <BarChart3 className="h-4 w-4" />
+              </span>
               <h2 className="text-title-md font-title text-on-surface">Platform Analytics</h2>
             </div>
 
@@ -414,7 +416,7 @@ export const AdminAnalytics: React.FC<{
                     className={[
                       'min-h-11 sm:min-h-8 px-2.5 rounded-md text-label-sm font-label transition-colors',
                       active
-                        ? 'bg-accent text-on-accent font-semibold'
+                        ? 'bg-mint text-on-mint font-semibold'
                         : 'text-on-surface-variant hover:text-on-surface',
                     ].join(' ')}
                   >
@@ -520,7 +522,7 @@ export const AdminAnalytics: React.FC<{
                         className={[
                           'flex-1 min-w-[18px] h-full flex flex-col items-center gap-1.5 rounded-lg px-0.5 pt-1 pb-0.5 transition-colors',
                           isSelected
-                            ? 'bg-accent-tint/60 ring-1 ring-accent'
+                            ? 'bg-sky/35 ring-1 ring-sky-strong/50'
                             : 'hover:bg-surface-container-low',
                         ].join(' ')}
                       >
@@ -532,7 +534,7 @@ export const AdminAnalytics: React.FC<{
                           ) : (
                             <>
                               <motion.div
-                                className={`w-2.5 sm:w-3.5 rounded-t ${hasExpense ? 'bg-accent' : 'bg-accent/40'}`}
+                                className={`w-2.5 sm:w-3.5 rounded-t ${hasExpense ? 'bg-sky-strong' : 'bg-sky-strong/35'}`}
                                 initial={reduced ? false : { height: 0 }}
                                 animate={{ height: hasExpense ? expenseHeight : '2px' }}
                                 transition={
@@ -543,7 +545,7 @@ export const AdminAnalytics: React.FC<{
                                 title={`${point.labelLong} expense volume: ${formatCurrency(point.expenseVolume)}`}
                               />
                               <motion.div
-                                className={`w-2.5 sm:w-3.5 rounded-t ${hasPayment ? 'bg-on-surface-variant/60' : 'bg-on-surface-variant/25'}`}
+                                className={`w-2.5 sm:w-3.5 rounded-t ${hasPayment ? 'bg-lavender-strong' : 'bg-lavender-strong/30'}`}
                                 initial={reduced ? false : { height: 0 }}
                                 animate={{ height: hasPayment ? paymentHeight : '2px' }}
                                 transition={
@@ -575,17 +577,17 @@ export const AdminAnalytics: React.FC<{
             <div className="flex flex-col gap-1">
               <p className="text-[11px] text-on-surface-variant flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-3 h-2 rounded-sm bg-accent" aria-hidden="true" /> Expense volume
+                  <span className="w-3 h-2 rounded-sm bg-sky-strong" aria-hidden="true" /> Expense volume
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-3 h-2 rounded-sm bg-on-surface-variant/60" aria-hidden="true" /> Confirmed payments
+                  <span className="w-3 h-2 rounded-sm bg-lavender-strong" aria-hidden="true" /> Confirmed payments
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2.5 h-1 rounded-sm border border-dashed border-outline-variant" aria-hidden="true" /> No
                   historical data
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-3 h-0.5 bg-accent/40 rounded" aria-hidden="true" /> Zero activity
+                  <span className="w-3 h-0.5 bg-sky-strong/35 rounded" aria-hidden="true" /> Zero activity
                 </span>
               </p>
               {visible.some((point) => !point.hasData) && (
@@ -603,7 +605,7 @@ export const AdminAnalytics: React.FC<{
                 initial={reduced ? false : { opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={reduced ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-                className="rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-sm sm:p-gutter-md"
+                className="rounded-2xl border border-sky-strong/15 bg-sky/25 p-gutter-sm sm:p-gutter-md"
                 aria-live="polite"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -754,7 +756,7 @@ export const AdminAnalytics: React.FC<{
                     title: point.labelLong,
                     currency: true,
                   }))}
-                  barClass="bg-accent"
+                  barClass="bg-sky-strong"
                   change={previousTotals ? computeChange(totals.expenseVolume, previousTotals.expenseVolume) : null}
                   changeSuffix={comparisonSuffix}
                   reduced={reduced}
@@ -768,7 +770,7 @@ export const AdminAnalytics: React.FC<{
                     title: point.labelLong,
                     currency: true,
                   }))}
-                  barClass="bg-on-surface-variant/60"
+                  barClass="bg-lavender-strong"
                   change={
                     previousTotals
                       ? computeChange(totals.settlementVolume, previousTotals.settlementVolume)
@@ -785,7 +787,7 @@ export const AdminAnalytics: React.FC<{
                     hasData: point.hasData,
                     title: point.labelLong,
                   }))}
-                  barClass="bg-on-surface-variant/50"
+                  barClass="bg-lavender-strong/70"
                   change={
                     previousTotals
                       ? computeChange(totals.transactionCount, previousTotals.transactionCount)
@@ -802,7 +804,7 @@ export const AdminAnalytics: React.FC<{
                     hasData: point.hasData,
                     title: point.labelLong,
                   }))}
-                  barClass="bg-accent"
+                  barClass="bg-peach-strong"
                   change={previousTotals ? computeChange(totals.newUsers, previousTotals.newUsers) : null}
                   changeSuffix={comparisonSuffix}
                   reduced={reduced}
@@ -815,7 +817,7 @@ export const AdminAnalytics: React.FC<{
                     hasData: point.hasData,
                     title: point.labelLong,
                   }))}
-                  barClass="bg-success/70"
+                  barClass="bg-sage-strong"
                   change={previousTotals ? computeChange(totals.newGroups, previousTotals.newGroups) : null}
                   changeSuffix={comparisonSuffix}
                   reduced={reduced}
