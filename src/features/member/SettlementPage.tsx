@@ -713,11 +713,11 @@ export const SettlementPage: React.FC = () => {
       {completedSettlements.length > 0 && (
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <span className="text-title-md font-title text-on-surface">
                 Completed Settlements
               </span>
-              <span className="text-body-sm text-success font-medium">
+              <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-0.5 text-label-sm font-label text-on-success-container shrink-0">
                 {completedSettlements.length} completed
               </span>
             </div>
@@ -733,16 +733,21 @@ export const SettlementPage: React.FC = () => {
                   <motion.div
                     key={settlement.id}
                     variants={listItemVariants}
-                    className="flex flex-col items-start gap-gutter-xs p-gutter-sm sm:flex-row sm:items-center sm:justify-between"
+                    className="flex items-center justify-between gap-gutter-md rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/50 px-gutter-md py-gutter-sm"
                   >
-                    <div className="flex items-center gap-gutter-md min-w-0">
-                      <div className="h-2 w-2 rounded-full bg-success shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-body-md text-on-surface">
+                    <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                      <span
+                        className="h-9 w-9 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-body-md font-medium text-on-surface truncate">
                           {isIOwe ? 'You paid' : 'You received from'}{' '}
                           {otherParty?.name || 'a group member'}
                         </p>
-                        <p className="text-body-sm text-on-surface-variant truncate">
+                        <p className="text-body-xs text-on-surface-variant truncate">
                           {settlement.expense?.title || 'Expense'} ·{' '}
                           {formatRelativeDate(
                             settlement.completedAt || settlement.createdAt,
@@ -750,9 +755,14 @@ export const SettlementPage: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <p className="text-body-md font-medium text-success money tabular-nums">
-                      {formatCurrency(Number(settlement.amount))}
-                    </p>
+                    <div className="text-right shrink-0">
+                      <p className="text-body-md font-semibold text-success money tabular-nums">
+                        {formatCurrency(Number(settlement.amount))}
+                      </p>
+                      <p className="text-label-xs font-label text-on-success-container/80">
+                        Settled
+                      </p>
+                    </div>
                   </motion.div>
                 );
               })}

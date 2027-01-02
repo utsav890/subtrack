@@ -14,7 +14,7 @@ import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatDisplayText, formatRelativeDate, pluralize } from '../../utils/format';
-import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
+import { Plus, Users, Receipt, CreditCard, Settings, Trash2, CheckCircle2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
 
@@ -600,30 +600,41 @@ export const MemberGroupDetailPage: React.FC = () => {
           {completedSettlements.length > 0 && (
             <Card>
               <CardHeader>
-                <span className="text-label-lg font-label text-on-surface-variant">Completed</span>
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <span className="text-title-md font-title text-on-surface">Completed Settlements</span>
+                  <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-0.5 text-label-sm font-label text-on-success-container shrink-0">
+                    {completedSettlements.length} completed
+                  </span>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-gutter-sm">
                   {completedSettlements.slice(0, 10).map((settlement: any) => (
                     <div
                       key={settlement.id}
-                      className="flex items-center justify-between p-gutter-sm rounded-lg"
+                      className="flex items-center justify-between gap-gutter-md rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/50 px-gutter-md py-gutter-sm"
                     >
-                      <div className="flex items-center gap-gutter-sm min-w-0">
-                        <div className="w-2 h-2 rounded-full bg-success shrink-0" />
-                        <div>
-                          <p className="text-body-md text-on-surface">
+                      <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                        <span
+                          className="h-9 w-9 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0"
+                          aria-hidden="true"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-body-md font-medium text-on-surface truncate">
                             {formatDisplayText(settlement.fromMemberName || 'Someone')} paid {formatDisplayText(settlement.toMemberName || 'someone')}
                           </p>
-                          <p className="text-body-sm text-on-surface-variant break-words">
-                            {formatDisplayText(settlement.expenseTitle || 'Expense')} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
+                          <p className="text-body-xs text-on-surface-variant truncate">
+                            {formatDisplayText(settlement.expenseTitle || 'Expense')} · {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
                           </p>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 ml-gutter-md">
-                        <p className="text-body-md font-medium text-on-surface money tabular-nums text-success">
+                      <div className="text-right shrink-0">
+                        <p className="text-body-md font-semibold text-success money tabular-nums">
                           {formatCurrency(settlement.amount)}
                         </p>
+                        <p className="text-label-xs font-label text-on-success-container/80">Settled</p>
                       </div>
                     </div>
                   ))}
@@ -641,30 +652,41 @@ export const MemberGroupDetailPage: React.FC = () => {
           <span className="text-title-md font-title text-on-surface">Settlements</span>
           <Card>
             <CardHeader>
-              <span className="text-label-lg font-label text-on-surface-variant">Completed</span>
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span className="text-title-md font-title text-on-surface">Completed Settlements</span>
+                <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-0.5 text-label-sm font-label text-on-success-container shrink-0">
+                  {completedSettlements.length} completed
+                </span>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-gutter-sm">
                 {completedSettlements.slice(0, 10).map((settlement: any) => (
                   <div
                     key={settlement.id}
-                    className="flex items-center justify-between p-gutter-sm rounded-lg"
+                    className="flex items-center justify-between gap-gutter-md rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/50 px-gutter-md py-gutter-sm"
                   >
-                    <div className="flex items-center gap-gutter-sm min-w-0">
-                      <div className="w-2 h-2 rounded-full bg-success shrink-0" />
-                      <div>
-                        <p className="text-body-md text-on-surface">
+                    <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
+                      <span
+                        className="h-9 w-9 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-body-md font-medium text-on-surface truncate">
                           {formatDisplayText(settlement.fromMemberName || 'Someone')} paid {formatDisplayText(settlement.toMemberName || 'someone')}
                         </p>
-                        <p className="text-body-sm text-on-surface-variant break-words">
-                          {formatDisplayText(settlement.expenseTitle || 'Expense')} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
+                        <p className="text-body-xs text-on-surface-variant truncate">
+                          {formatDisplayText(settlement.expenseTitle || 'Expense')} · {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-gutter-md">
-                      <p className="text-body-md font-medium text-on-surface money tabular-nums text-success">
+                    <div className="text-right shrink-0">
+                      <p className="text-body-md font-semibold text-success money tabular-nums">
                         {formatCurrency(settlement.amount)}
                       </p>
+                      <p className="text-label-xs font-label text-on-success-container/80">Settled</p>
                     </div>
                   </div>
                 ))}

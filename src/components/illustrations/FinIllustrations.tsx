@@ -235,12 +235,12 @@ export const FinIllustration: React.FC<IllustrationProps> = ({
       initial={false}
       animate={
         shouldAnimate
-          ? { y: [0, -4, 0], rotate: [0, -1.5, 0] }
-          : { y: 0, rotate: 0 }
+          ? { y: [0, -5, 0], rotate: [0, -2, 1.5, 0], scale: [1, 1.025, 1] }
+          : { y: 0, rotate: 0, scale: 1 }
       }
       transition={
         shouldAnimate
-          ? { duration: 5.5, repeat: Infinity, ease: 'easeInOut' }
+          ? { duration: 4.6, repeat: Infinity, ease: 'easeInOut' }
           : { duration: 0 }
       }
     >

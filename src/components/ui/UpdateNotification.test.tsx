@@ -253,18 +253,19 @@ describe('UpdateNotification', () => {
     });
   });
 
-  it('uses responsive, safe-area aware layout classes for mobile and desktop', async () => {
+  it('uses responsive, centered layout classes for mobile and desktop', async () => {
     installServiceWorkerMock();
     render(<UpdateNotification />);
 
     const card = await screen.findByRole('status');
-    expect(card.className).toContain('fixed');
-    expect(card.className).toContain('left-3');
-    expect(card.className).toContain('right-3');
-    expect(card.className).toContain('max-w-[calc(100vw-1.5rem)]');
-    expect(card.className).toContain('env(safe-area-inset-bottom)');
-    expect(card.className).toContain('sm:right-6');
-    expect(card.className).toContain('sm:w-[420px]');
+    const overlay = card.parentElement;
+    expect(overlay?.className).toContain('fixed');
+    expect(overlay?.className).toContain('inset-0');
+    expect(overlay?.className).toContain('items-center');
+    expect(overlay?.className).toContain('justify-center');
+    expect(card.className).toContain('w-full');
+    expect(card.className).toContain('max-w-[380px]');
+    expect(card.className).toContain('sm:max-w-[404px]');
     expect(screen.getByRole('button', { name: 'Update now' }).className).toContain('min-h-11');
     expect(screen.getByRole('button', { name: 'Later' }).className).toContain('min-h-11');
   });

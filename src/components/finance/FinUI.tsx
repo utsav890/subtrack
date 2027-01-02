@@ -45,14 +45,14 @@ export const PastelDecoration: React.FC<{ tone?: IllustrationTone }> = ({ tone =
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <motion.span
-        className={`absolute -right-8 -top-10 h-28 w-28 sm:h-36 sm:w-36 rounded-full ${dot} opacity-[0.07]`}
-        animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1], x: [0, 5, 0], y: [0, -4, 0] }}
-        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        className={`absolute -right-8 -top-10 h-28 w-28 sm:h-36 sm:w-36 rounded-full ${dot} opacity-[0.11]`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.12, 1], x: [0, 8, 0], y: [0, -6, 0] }}
+        transition={{ duration: 7.5, repeat: Infinity, ease: 'easeInOut' }}
       />
       <motion.span
-        className={`absolute -bottom-12 -left-8 h-24 w-24 sm:h-32 sm:w-32 rounded-full ${dot} opacity-[0.06]`}
-        animate={prefersReducedMotion ? undefined : { scale: [1, 1.06, 1], x: [0, -4, 0], y: [0, 4, 0] }}
-        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+        className={`absolute -bottom-12 -left-8 h-24 w-24 sm:h-32 sm:w-32 rounded-full ${dot} opacity-[0.09]`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.1, 1], x: [0, -6, 0], y: [0, 6, 0] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
       />
       <motion.span
         className={`absolute right-12 top-6 h-2 w-2 rounded-full ${dot} opacity-25`}
@@ -137,6 +137,16 @@ export const Sparkline: React.FC<{
         animate={{ pathLength: 1, opacity: 1 }}
         transition={{ duration: prefersReducedMotion ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
       />
+      {!prefersReducedMotion && (
+        <motion.circle
+          cx={last.x}
+          cy={last.y}
+          r="4.5"
+          fill="currentColor"
+          animate={{ r: [3.2, 6.4, 3.2], opacity: [0.42, 0.08, 0.42] }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      )}
       <circle cx={last.x} cy={last.y} r="2.8" fill="currentColor" />
     </svg>
   );
