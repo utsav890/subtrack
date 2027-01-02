@@ -84,13 +84,19 @@ export const MonthlyWrappedPage: React.FC = () => {
   // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') {
+      const onInteractiveElement =
+        e.target instanceof Element &&
+        Boolean(e.target.closest('button, a, input, textarea, select, [contenteditable="true"]'));
+      if (e.key === 'ArrowRight' && !onInteractiveElement) {
         e.preventDefault();
         goNext();
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && !onInteractiveElement) {
         e.preventDefault();
         goPrev();
-      } else if (e.key === ' ') {
+      } else if (
+        e.key === ' ' &&
+        !onInteractiveElement
+      ) {
         e.preventDefault();
         setPaused((p) => !p);
       } else if (e.key === 'Escape') {
@@ -153,13 +159,13 @@ export const MonthlyWrappedPage: React.FC = () => {
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`min-h-screen bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col justify-between transition-colors duration-500 select-none`}
+      className={`min-h-screen min-h-dvh h-dvh bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col transition-colors duration-500 select-none overflow-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#C6F352] motion-reduce:transition-none`}
     >
       {/* Top Progress + Controls */}
-      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 space-y-3">
+      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 space-y-3 shrink-0">
         <div
           className="grid grid-cols-5 gap-1.5"
-          role="tablist"
+          role="group"
           aria-label="Wrapped story progress"
         >
           {Array.from({ length: SCENE_COUNT }).map((_, idx) => {
@@ -169,8 +175,7 @@ export const MonthlyWrappedPage: React.FC = () => {
               <button
                 key={idx}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-current={active ? 'step' : undefined}
                 aria-label={`Scene ${idx + 1} of ${SCENE_COUNT}`}
                 onClick={() => {
                   setDirection(idx >= sceneIndex ? 1 : -1);
@@ -244,7 +249,7 @@ export const MonthlyWrappedPage: React.FC = () => {
       </header>
 
       {/* Main Story Stage */}
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-8 overflow-hidden">
+      <main className="flex-1 min-h-0 flex items-center justify-center px-4 sm:px-6 py-4 sm:py-8 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div className="w-full max-w-3xl">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.section
@@ -394,7 +399,11 @@ export const MonthlyWrappedPage: React.FC = () => {
                     transition={instant ? { duration: 0 } : { delay: 0.18, duration: 0.35 }}
                     className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm p-4 sm:p-6 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.45)]"
                   >
-                    <MoneyFlowSvg flows={data.flows} skipAnimation={skipAnimations} />
+                    <MoneyFlowSvg
+                      flows={data.flows}
+                      skipAnimation={skipAnimations}
+                      onFilterInteraction={() => setPaused(true)}
+                    />
                   </motion.div>
                 </div>
               )}
@@ -476,7 +485,7 @@ export const MonthlyWrappedPage: React.FC = () => {
       </main>
 
       {/* Bottom Prev / Next Navigation */}
-      <footer className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-6 flex items-center justify-between">
+      <footer className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={goPrev}

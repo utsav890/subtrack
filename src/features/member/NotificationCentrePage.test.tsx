@@ -54,7 +54,17 @@ function setup(notifications: MemberNotification[]) {
     settlementCompleted: false,
   } as any);
   const rejectSpy = vi.spyOn(apiClient, 'rejectPayment').mockResolvedValue({ payment: {} } as any);
-  return { listSpy, deleteSpy, markReadSpy, markAllSpy, confirmSpy, rejectSpy };
+  const dashboardSpy = vi.spyOn(apiClient, 'getDashboardData').mockResolvedValue({
+    groups: [{ group: { id: 'group-1' }, currentMemberId: 'member-a' }],
+    pendingSettlements: notifications
+      .filter((item) => item.eventType === 'payment_submitted' && item.relatedId)
+      .map((item) => ({
+        groupId: 'group-1',
+        awaitingPayments: [{ id: item.relatedId, settlementId: 'settlement-1' }],
+        breakdown: [{ settlementId: 'settlement-1', toMemberId: 'member-a' }],
+      })),
+  } as any);
+  return { listSpy, deleteSpy, markReadSpy, markAllSpy, confirmSpy, rejectSpy, dashboardSpy };
 }
 
 function renderPage() {
@@ -136,6 +146,68 @@ describe('NotificationCentrePage', () => {
     const callsBefore = listSpy.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(listSpy.mock.calls.length).toBe(callsBefore + 1));
+  });
+
+  it('shows pending payment confirmations separately from unread notifications', async () => {
+    const { dashboardSpy, confirmSpy } = setup([
+      makeNotification({
+        id: 'pending-payment',
+        title: 'Payment submitted',
+        type: 'settlement',
+        eventType: 'payment_submitted',
+        relatedId: 'payment-1',
+        read: true,
+      }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('1 payment confirmation pending')).toBeInTheDocument();
+    expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
+
+    dashboardSpy.mockResolvedValue({ groups: [], pendingSettlements: [] } as any);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm payment' }));
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledWith('payment-1'));
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
+  });
+
+  it('keeps actionable confirmations visible if their notification was dismissed', async () => {
+    const { dashboardSpy } = setup([]);
+    dashboardSpy.mockResolvedValue({
+      groups: [{ group: { id: 'group-1' }, currentMemberId: 'member-a' }],
+      pendingSettlements: [
+        {
+          groupId: 'group-1',
+          awaitingPayments: [{ id: 'payment-2', settlementId: 'settlement-2' }],
+          breakdown: [{ settlementId: 'settlement-2', toMemberId: 'member-a' }],
+        },
+      ],
+    } as any);
+    renderPage();
+
+    expect(await screen.findByText('1 payment confirmation pending')).toBeInTheDocument();
+    expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
+  });
+
+  it('rechecks pending confirmation status on refresh', async () => {
+    const { dashboardSpy } = setup([
+      makeNotification({
+        id: 'pending-payment',
+        title: 'Payment submitted',
+        type: 'settlement',
+        eventType: 'payment_submitted',
+        relatedId: 'payment-3',
+        read: true,
+      }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('1 payment confirmation pending')).toBeInTheDocument();
+    dashboardSpy.mockResolvedValue({ groups: [], pendingSettlements: [] } as any);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
   });
 
   it('deletes one notification with Undo and sends the delete only after the undo window', async () => {

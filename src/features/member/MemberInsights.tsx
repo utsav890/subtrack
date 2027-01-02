@@ -38,9 +38,9 @@ export function insightsMonthLabel(monthKey: string): string {
 function insightsMonthShort(monthKey: string): string {
   const [year, month] = String(monthKey).split('-').map(Number);
   if (!year || !month || month < 1 || month > 12) return monthKey;
-  return new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, 1)),
-  );
+  return new Intl.DateTimeFormat('en-IN', { month: 'short', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(year, month - 1, 1)))
+    .replace(/^Sept$/, 'Sep');
 }
 
 function categoryLabel(category: string): string {
@@ -311,16 +311,16 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
               <>
                 <div>
                   <p className="text-label-sm font-label text-on-surface-variant mb-2">This month by week</p>
-                  <div className="flex items-end gap-2 h-24">
+                  <div className="flex items-end justify-center gap-2 h-24">
                     {weekly.map((row, index) => {
                       const height =
                         row.amountPaise > 0 ? Math.max(6, Math.round((row.amountPaise / weekMax) * 100)) : 0;
                       return (
-                        <div key={row.week} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                        <div key={row.week} className="w-12 sm:w-14 flex-none flex flex-col items-center gap-1 min-w-0">
                           <span className="text-[10px] leading-none text-on-surface-variant money tabular-nums truncate max-w-full">
                             {row.amountPaise > 0 ? formatCurrency(row.amount) : '—'}
                           </span>
-                          <div className="w-full flex items-end h-16">
+                          <div className="w-9 sm:w-11 flex items-end h-16">
                             <motion.div
                               initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
                               animate={{ height: `${height}%` }}

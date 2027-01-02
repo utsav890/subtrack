@@ -199,6 +199,7 @@ describe('MemberDashboardPage', () => {
     // Trends show average daily spending and the 6 month history labels.
     expect(screen.getByText('Avg ₹46.67/day')).toBeInTheDocument();
     expect(screen.getByText('Aug')).toBeInTheDocument();
+    expect(screen.getByText('Sep')).toBeInTheDocument();
     expect(screen.getByText('Dec')).toBeInTheDocument();
     expect(screen.getByTitle('August 2026: ₹0')).toHaveStyle({ height: '0%' });
 
@@ -212,6 +213,44 @@ describe('MemberDashboardPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('You have used 40% of your monthly budget.')).toBeInTheDocument();
     expect(within(insights).queryByText(/prediction/i)).not.toBeInTheDocument();
+  });
+
+  it('distinguishes confirmed net balances from a pending confirmation', async () => {
+    const pendingSettlement = {
+      ...makeDashboard().pendingSettlements[0],
+      toMemberName: 'Nitin Sharma',
+      amount: 108.67,
+      pendingAmount: 108.67,
+      grossForwardAmount: 108.67,
+      grossOffsetAmount: 0,
+      breakdown: [
+        {
+          ...makeDashboard().pendingSettlements[0].breakdown[0],
+          originalAmount: 108.67,
+          remainingAmount: 108.67,
+          pendingAmount: 108.67,
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getDashboardData').mockResolvedValue(
+      makeDashboard({
+        totalOwed: 346.99,
+        totalOwe: 0,
+        netBalance: 346.99,
+        pendingSettlements: [pendingSettlement],
+      }) as any,
+    );
+    renderPage();
+
+    expect(await screen.findByText('Net group balance')).toBeInTheDocument();
+    expect(screen.getAllByText('₹346.99').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('₹0').length).toBeGreaterThan(0);
+    expect(screen.getByText('You owe Nitin Sharma')).toBeInTheDocument();
+    expect(screen.getByText('₹108.67')).toBeInTheDocument();
+    expect(screen.getByText('Awaiting confirmation')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Pending confirmations are listed separately below/),
+    ).toBeInTheDocument();
   });
 
   it('does not claim a previous-month comparison when history is missing', async () => {

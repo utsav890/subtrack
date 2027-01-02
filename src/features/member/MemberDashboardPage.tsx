@@ -281,6 +281,7 @@ export const MemberDashboardPage: React.FC = () => {
                 <p className="mt-1 text-body-sm text-on-mint/85">{netLabel(netBalance)}</p>
                 <p className="mt-0.5 text-body-xs text-on-mint/75">
                   This is what groups owe you minus what you owe. It is not cash in a wallet.
+                  Pending confirmations are listed separately below and are not included until confirmed.
                 </p>
               </div>
               <FinIllustration

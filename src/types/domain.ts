@@ -172,6 +172,7 @@ export interface SettlementMember {
 
 export interface SettlementPayment {
   id: string;
+  settlementId?: string;
   amount: number;
   method: PaymentMethod | string;
   status: 'reported' | 'awaiting_confirmation' | 'confirmed' | 'rejected' | string;

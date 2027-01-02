@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Menu, Moon, Sun } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { Button } from '../ui/Button';
 import { Avatar } from '../ui/Avatar';
 import { getSystemPrefersDark, resolveThemePreference } from '../../utils/theme';
 import { NotificationBell } from './NotificationBell';
@@ -21,6 +21,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 }) => {
   const { user, updateThemePreference } = useAuth();
   const { showToast } = useToast();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [savingTheme, setSavingTheme] = useState(false);
 
   const resolvedTheme = resolveThemePreference(user?.themePreference, getSystemPrefersDark());
@@ -72,28 +73,40 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div className="flex items-center gap-gutter-sm shrink-0">
         {user && <NotificationBell />}
         {user && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11 relative"
+          <button
+            type="button"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed"
             onClick={handleToggleTheme}
             aria-label={`Switch to ${nextTheme} theme`}
             aria-pressed={resolvedTheme === 'dark'}
             title={`Switch to ${nextTheme} theme`}
+            disabled={savingTheme}
           >
             {savingTheme ? (
               <span className="relative flex h-5 w-5 items-center justify-center">
-                <svg className="animate-spin h-4 w-4 text-on-surface-variant" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg className={`${prefersReducedMotion ? '' : 'animate-spin'} h-4 w-4 text-on-surface-variant`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
               </span>
-            ) : resolvedTheme === 'dark' ? (
-              <Sun className="h-5 w-5" aria-hidden="true" />
             ) : (
-              <Moon className="h-5 w-5" aria-hidden="true" />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={resolvedTheme}
+                  initial={prefersReducedMotion ? false : { opacity: 0, rotate: -12, scale: 0.9 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, rotate: 12, scale: 0.9 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
+                >
+                  {resolvedTheme === 'dark' ? (
+                    <Sun className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-5 w-5" aria-hidden="true" />
+                  )}
+                </motion.span>
+              </AnimatePresence>
             )}
-          </Button>
+          </button>
         )}
         {user && (
           <Link

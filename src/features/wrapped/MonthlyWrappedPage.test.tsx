@@ -70,6 +70,33 @@ describe('MonthlyWrappedPage', () => {
       upcomingSubscriptions: [],
       personalSummary: null,
     });
+    vi.spyOn(apiClient, 'getSpendingAnalytics').mockResolvedValue({
+      month: '2026-12',
+      periodStart: '2026-12-01T00:00:00.000Z',
+      periodEnd: '2027-01-01T00:00:00.000Z',
+      hasGroups: true,
+      hasActivity: true,
+      hasEarlierHistory: true,
+      daysInMonth: 31,
+      days: [],
+      totalPaise: 120000,
+      total: 1200,
+      expenseCount: 1,
+      categories: [
+        { category: 'food', amountPaise: 120000, amount: 1200, percentage: 100, count: 1 },
+      ],
+      expenses: [
+        {
+          id: 'e1',
+          title: 'Zepto Groceries',
+          amountPaise: 120000,
+          amount: 1200,
+          category: 'food',
+          date: '2026-12-20T10:00:00.000Z',
+          groupName: 'Weekend Crew',
+        },
+      ],
+    });
     vi.spyOn(apiClient, 'listPersonalExpenses').mockResolvedValue({
       expenses: [{ id: 'pe1', title: 'Metro', amount: 300, category: 'travel' }],
     } as any);

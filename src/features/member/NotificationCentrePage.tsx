@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Bell, Check, CheckCheck, RefreshCw, Trash2, X } from 'lucide-react';
@@ -58,8 +58,42 @@ export const NotificationCentrePage: React.FC = () => {
   } | null>(null);
   const [paymentReason, setPaymentReason] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [pendingPaymentIds, setPendingPaymentIds] = useState<Set<string> | null>(null);
 
   const readCount = useMemo(() => notifications.filter((item) => item.read).length, [notifications]);
+  const refreshPendingPaymentIds = useCallback(async () => {
+    try {
+      const dashboard = await apiClient.getDashboardData();
+      const currentMemberByGroup = new Map(
+        dashboard.groups.map((group) => [group.group.id, group.currentMemberId]),
+      );
+      const paymentIds = new Set(
+        dashboard.pendingSettlements.flatMap((settlement) => {
+          const currentMemberId = currentMemberByGroup.get(settlement.groupId);
+          if (!currentMemberId) return [];
+          return (settlement.awaitingPayments ?? [])
+            .filter((payment) =>
+              settlement.breakdown?.some(
+                (obligation) =>
+                  obligation.settlementId === payment.settlementId &&
+                  obligation.toMemberId === currentMemberId,
+              ),
+            )
+            .map((payment) => payment.id);
+        }),
+      );
+      setPendingPaymentIds(paymentIds);
+    } catch {
+      setPendingPaymentIds(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPendingPaymentIds();
+  }, [refreshPendingPaymentIds]);
+
+  const pendingNotificationCount = notifications.filter(isPaymentReportedNotification).length;
+  const pendingConfirmationCount = pendingPaymentIds?.size ?? pendingNotificationCount;
 
   const counts = useMemo(() => {
     const map: Record<'all' | NotificationType, number> = {
@@ -179,6 +213,7 @@ export const NotificationCentrePage: React.FC = () => {
         }
       }
       await refresh({ silent: true });
+      await refreshPendingPaymentIds();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -216,18 +251,31 @@ export const NotificationCentrePage: React.FC = () => {
       <PageHeading
         title="Notifications"
         subtitle={
-          unreadCount > 0
-            ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
-            : notifications.length > 0
-              ? 'All caught up'
-              : 'Group activity, expenses, payments and reminders appear here.'
+          [
+            unreadCount > 0
+              ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+              : null,
+            pendingConfirmationCount > 0
+              ? `${pendingConfirmationCount} payment confirmation${pendingConfirmationCount === 1 ? '' : 's'} pending`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ') ||
+          (notifications.length > 0
+            ? pendingPaymentIds === null
+              ? 'Unable to verify pending confirmations'
+              : 'All caught up'
+            : 'Group activity, expenses, payments and reminders appear here.')
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => refresh()}
+              onClick={() => {
+                void refresh();
+                void refreshPendingPaymentIds();
+              }}
               loading={loading}
               leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
             >

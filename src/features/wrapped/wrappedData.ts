@@ -8,6 +8,34 @@ export interface WrappedCategorySlice {
   color: string;
 }
 
+export function normalizeWrappedCategoryPercentages(
+  slices: WrappedCategorySlice[],
+): WrappedCategorySlice[] {
+  const amounts = slices.map((slice) =>
+    Number.isFinite(slice.amount) ? Math.max(0, slice.amount) : 0,
+  );
+  const total = amounts.reduce((sum, amount) => sum + amount, 0);
+  if (total === 0) {
+    return slices.map((slice) => ({ ...slice, percentage: 0 }));
+  }
+
+  const exactPercentages = amounts.map((amount) => (amount / total) * 100);
+  const percentages = exactPercentages.map(Math.floor);
+  const remainder = 100 - percentages.reduce((sum, percentage) => sum + percentage, 0);
+  const order = exactPercentages
+    .map((percentage, index) => ({ index, fraction: percentage - percentages[index] }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+
+  for (let index = 0; index < remainder; index += 1) {
+    percentages[order[index].index] += 1;
+  }
+
+  return slices.map((slice, index) => ({
+    ...slice,
+    percentage: percentages[index],
+  }));
+}
+
 export interface WrappedMoneyFlow {
   id: string;
   fromName: string;
@@ -61,37 +89,31 @@ export async function loadMonthlyWrappedData(userName: string): Promise<WrappedS
 
   const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-  const [dashboard, personalRes] = await Promise.all([
-    apiClient.getDashboardData().catch(() => null),
-    apiClient.listPersonalExpenses(monthKey).catch(() => ({ expenses: [] })),
+  const [dashboard, spendingAnalytics, personalRes] = await Promise.all([
+    apiClient.getDashboardData(),
+    apiClient.getSpendingAnalytics(monthKey),
+    apiClient.listPersonalExpenses(monthKey),
   ]);
 
-  const topGroup = (dashboard?.groups ?? [])
-    .slice()
-    .sort((a: { totalExpenses: number }, b: { totalExpenses: number }) => b.totalExpenses - a.totalExpenses)[0];
+  const categoryTotals = new Map<string, number>();
+  const sharedSpent = spendingAnalytics.totalPaise / 100;
+  let personalSpent = 0;
+  let expenseCount = spendingAnalytics.expenseCount;
 
+  const topGroup = dashboard.groups
+    .slice()
+    .sort((a, b) => b.totalExpenses - a.totalExpenses)[0];
+  const topGroupName = topGroup?.group?.name || 'Personal & Shared';
   const groupSettlementData = topGroup?.group?.id
     ? await apiClient.listGroupSettlementsWithNetted(topGroup.group.id).catch(() => null)
     : null;
 
-  const categoryTotals = new Map<string, number>();
-  let sharedSpent = 0;
-  let personalSpent = 0;
-  let expenseCount = 0;
-
-  const recentExpenses = dashboard?.recentExpenses ?? [];
-  for (const exp of recentExpenses) {
-    const amt = Number(exp.amount || 0);
-    if (!Number.isFinite(amt) || amt <= 0) continue;
-    sharedSpent += amt;
-    expenseCount += 1;
-    const key = normalizeCategoryKey(exp.category);
-    categoryTotals.set(key, (categoryTotals.get(key) ?? 0) + amt);
+  for (const category of spendingAnalytics.categories) {
+    const key = normalizeCategoryKey(category.category);
+    categoryTotals.set(key, (categoryTotals.get(key) ?? 0) + category.amountPaise / 100);
   }
 
-  const personalExpenses = Array.isArray((personalRes as any)?.expenses)
-    ? (personalRes as any).expenses
-    : [];
+  const personalExpenses = personalRes.expenses;
   for (const pe of personalExpenses) {
     const amt = Number(pe.amount ?? (pe.amountPaise ? Number(pe.amountPaise) / 100 : 0));
     if (!Number.isFinite(amt) || amt <= 0) continue;
@@ -103,22 +125,23 @@ export async function loadMonthlyWrappedData(userName: string): Promise<WrappedS
 
   const totalSpent = Math.round((sharedSpent + personalSpent) * 100) / 100;
 
-  const categories: WrappedCategorySlice[] = Array.from(categoryTotals.entries())
-    .map(([key, amount]) => {
-      const meta = CATEGORY_META[key] || CATEGORY_META.other;
-      return {
-        category: key,
-        label: meta.label,
-        amount: Math.round(amount * 100) / 100,
-        percentage: totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0,
-        color: meta.color,
-      };
-    })
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, 5);
+  const categories = normalizeWrappedCategoryPercentages(
+    Array.from(categoryTotals.entries())
+      .map(([key, amount]) => {
+        const meta = CATEGORY_META[key] || CATEGORY_META.other;
+        return {
+          category: key,
+          label: meta.label,
+          amount: Math.round(amount * 100) / 100,
+          percentage: 0,
+          color: meta.color,
+        };
+      })
+      .sort((a, b) => b.amount - a.amount),
+  );
 
   const flows: WrappedMoneyFlow[] = [];
-  const pendingSettlements = dashboard?.pendingSettlements ?? [];
+  const pendingSettlements = dashboard.pendingSettlements ?? [];
   for (const s of pendingSettlements.slice(0, 4)) {
     const amt = Number(s.amount || 0);
     if (amt <= 0) continue;
@@ -159,7 +182,7 @@ export async function loadMonthlyWrappedData(userName: string): Promise<WrappedS
     sharedSpent,
     personalSpent,
     expenseCount,
-    topGroupName: topGroup?.group?.name || 'Personal & Shared',
+    topGroupName,
     topCategoryLabel: categories[0]?.label || 'No expenses yet',
     settledCount,
     outstandingTotal,

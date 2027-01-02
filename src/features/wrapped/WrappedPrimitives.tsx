@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useSpring, useTransform, useReducedMotion } from 'framer-motion';
 import { formatCurrency } from '../../utils/format';
-import type { WrappedCategorySlice, WrappedMoneyFlow } from './wrappedData';
+import {
+  normalizeWrappedCategoryPercentages,
+  type WrappedCategorySlice,
+  type WrappedMoneyFlow,
+} from './wrappedData';
 
 /**
  * Spring-animated INR currency / integer counter using Framer Motion useSpring + useTransform.
@@ -42,6 +46,35 @@ export const WrappedCounter: React.FC<{
   return <motion.span className={`tabular-nums ${className}`}>{formatted}</motion.span>;
 };
 
+export interface WrappedDonutSegment extends WrappedCategorySlice {
+  dashLength: number;
+  offset: number;
+}
+
+export function buildWrappedDonutSegments(
+  slices: WrappedCategorySlice[],
+  radius = 64,
+): WrappedDonutSegment[] {
+  const normalizedSlices = normalizeWrappedCategoryPercentages(slices);
+  const circumference = 2 * Math.PI * radius;
+  const total = normalizedSlices.reduce(
+    (sum, slice) => sum + (Number.isFinite(slice.amount) ? Math.max(0, slice.amount) : 0),
+    0,
+  );
+  const nonZeroCount = normalizedSlices.filter((slice) => slice.amount > 0).length;
+  const gap = nonZeroCount > 1 ? 2 : 0;
+  const availableLength = Math.max(0, circumference - gap * nonZeroCount);
+  let offset = 0;
+
+  return normalizedSlices.map((slice) => {
+    const amount = Number.isFinite(slice.amount) ? Math.max(0, slice.amount) : 0;
+    const dashLength = total > 0 ? (amount / total) * availableLength : 0;
+    const segment = { ...slice, dashLength, offset: -offset };
+    if (dashLength > 0) offset += dashLength + gap;
+    return segment;
+  });
+}
+
 /**
  * Animated SVG Donut Chart with interactive hover/focus states, ambient glow, and accessible labels.
  */
@@ -66,20 +99,7 @@ export const AnimatedDonutChart: React.FC<{
 
   const radius = 64;
   const circumference = 2 * Math.PI * radius;
-
-  const segments = slices.reduce<
-    Array<WrappedCategorySlice & { dashLength: number; offset: number }>
-  >((acc, slice) => {
-    const prevUsed = acc.reduce((sum, item) => sum + item.dashLength, 0);
-    const ratio = totalSpent > 0 ? slice.amount / totalSpent : 0;
-    const dashLength = ratio * circumference;
-    acc.push({
-      ...slice,
-      dashLength,
-      offset: -prevUsed,
-    });
-    return acc;
-  }, []);
+  const segments = buildWrappedDonutSegments(slices, radius);
 
   const activeSlice = hoveredIndex !== null ? segments[hoveredIndex] : null;
 
@@ -101,7 +121,7 @@ export const AnimatedDonutChart: React.FC<{
       <svg
         viewBox="0 0 180 180"
         className="relative w-52 h-52 sm:w-60 sm:h-60 -rotate-90 drop-shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
-        role="img"
+        role="group"
         aria-label={`Monthly spending breakdown donut chart totaling ${formatCurrency(totalSpent)}`}
       >
         {/* Outer hairline guide */}
@@ -137,22 +157,42 @@ export const AnimatedDonutChart: React.FC<{
               strokeLinecap="butt"
               strokeDasharray={`${seg.dashLength} ${circumference}`}
               strokeDashoffset={seg.offset}
-              initial={instant ? false : { opacity: 0, pathLength: 0 }}
+              initial={
+                instant
+                  ? false
+                  : { opacity: 0, strokeDashoffset: seg.offset + seg.dashLength }
+              }
               animate={{
                 opacity: isDimmed ? 0.35 : 1,
-                pathLength: 1,
+                strokeDashoffset: seg.offset,
               }}
               transition={
                 instant
                   ? { duration: 0 }
                   : {
-                      pathLength: { duration: 0.75, delay: idx * 0.09, ease: [0.22, 1, 0.36, 1] },
+                      strokeDashoffset: {
+                        duration: 0.6,
+                        delay: idx * 0.09,
+                        ease: [0.2, 0.8, 0.2, 1],
+                      },
                       opacity: { duration: 0.2 },
                     }
               }
+              role="button"
+              tabIndex={0}
+              aria-pressed={isHovered}
+              aria-label={`${seg.label}: ${seg.percentage}%`}
               onMouseEnter={() => setHoveredIndex(idx)}
               onMouseLeave={() => setHoveredIndex(null)}
               onClick={() => setHoveredIndex(isHovered ? null : idx)}
+              onFocus={() => setHoveredIndex(idx)}
+              onBlur={() => setHoveredIndex(null)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setHoveredIndex(isHovered ? null : idx);
+                }
+              }}
               className="cursor-pointer transition-[stroke-width] duration-150"
             >
               <title>{`${seg.label}: ${formatCurrency(seg.amount)} (${seg.percentage}%)`}</title>
@@ -263,7 +303,8 @@ export const StaggeredBarChart: React.FC<{
 export const MoneyFlowSvg: React.FC<{
   flows: WrappedMoneyFlow[];
   skipAnimation?: boolean;
-}> = ({ flows, skipAnimation = false }) => {
+  onFilterInteraction?: () => void;
+}> = ({ flows, skipAnimation = false, onFilterInteraction }) => {
   const prefersReduced = useReducedMotion();
   const instant = Boolean(prefersReduced || skipAnimation);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -319,7 +360,10 @@ export const MoneyFlowSvg: React.FC<{
       <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
         <button
           type="button"
-          onClick={() => setFilter('all')}
+          onClick={() => {
+            onFilterInteraction?.();
+            setFilter('all');
+          }}
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 border transition-colors cursor-pointer ${
             filter === 'all'
               ? 'border-white/40 bg-white/15 text-white font-semibold'
@@ -330,7 +374,10 @@ export const MoneyFlowSvg: React.FC<{
         </button>
         <button
           type="button"
-          onClick={() => setFilter('paid')}
+          onClick={() => {
+            onFilterInteraction?.();
+            setFilter('paid');
+          }}
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 border transition-colors cursor-pointer ${
             filter === 'paid'
               ? 'border-[#C6F352]/70 bg-[#C6F352]/15 text-[#C6F352] font-semibold'
@@ -342,7 +389,10 @@ export const MoneyFlowSvg: React.FC<{
         </button>
         <button
           type="button"
-          onClick={() => setFilter('outstanding')}
+          onClick={() => {
+            onFilterInteraction?.();
+            setFilter('outstanding');
+          }}
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 border transition-colors cursor-pointer ${
             filter === 'outstanding'
               ? 'border-[#FBBF24]/70 bg-[#FBBF24]/15 text-[#FBBF24] font-semibold'

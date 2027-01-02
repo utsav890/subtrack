@@ -14,6 +14,7 @@ import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
 import { recordTransaction } from '../services/ledger';
 import { getAdminDailyAnalytics, getAdminMonthlyAnalytics } from '../services/dashboardAnalytics';
+import { sumValidGroupExpenseAmounts } from '../utils/groupExpenses';
 
 const feedbackUpdateSchema = z.object({
   params: z.object({
@@ -390,6 +391,7 @@ router.get('/groups', async (req: Request, res: Response) => {
           owner: { select: { id: true, name: true, email: true } },
           _count: { select: { members: { where: { status: 'ACTIVE' } }, expenses: { where: { deletedAt: null, reversedAt: null } } } },
           expenses: {
+            where: { deletedAt: null, reversedAt: null },
             select: { amount: true },
             orderBy: { createdAt: 'desc' },
           },
@@ -398,7 +400,13 @@ router.get('/groups', async (req: Request, res: Response) => {
       prisma.group.count({ where }),
     ]);
 
-    res.json({ groups, total });
+    res.json({
+      groups: groups.map((group) => ({
+        ...group,
+        totalAmount: sumValidGroupExpenseAmounts(group.expenses),
+      })),
+      total,
+    });
   } catch (error) {
     console.error('Groups list error:', error);
     res.status(500).json({ error: 'Failed to load groups' });
