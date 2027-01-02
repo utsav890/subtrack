@@ -78,11 +78,16 @@ export const NettedBreakdown: React.FC<NettedBreakdownProps> = ({
       {expanded && (
         <motion.div
           key="breakdown"
-          initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: 'auto' }}
-          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          initial={prefersReducedMotion ? false : { opacity: 0, scaleY: 0.96 }}
+          animate={{ opacity: 1, scaleY: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scaleY: 0.96 }}
+          transition={
+            prefersReducedMotion
+              ? { duration: 0 }
+              : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+          }
           className="overflow-hidden"
+          style={{ transformOrigin: 'top' }}
         >
         <div className="mt-2 space-y-2.5 text-body-sm">
           {/* Reconciliation summary */}

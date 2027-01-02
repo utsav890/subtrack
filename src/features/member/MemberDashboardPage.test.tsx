@@ -195,6 +195,10 @@ describe('MemberDashboardPage', () => {
     expect(screen.getAllByText(/Food & Drinks/).length).toBeGreaterThan(0);
     expect(screen.getByText('60.7%')).toBeInTheDocument();
     expect(screen.getByText(/10.7%/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Category shares use your group-expense share plus personal expenses/),
+    ).toBeInTheDocument();
+    expect(screen.getByTitle('Week 1: ₹300').parentElement).toHaveClass('w-7', 'sm:w-8');
 
     // Trends show average daily spending and the 6 month history labels.
     expect(screen.getByText('Avg ₹46.67/day')).toBeInTheDocument();
@@ -249,6 +253,7 @@ describe('MemberDashboardPage', () => {
     expect(screen.getByText('₹108.67')).toBeInTheDocument();
     expect(screen.getByText('Awaiting confirmation')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Awaiting' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /View breakdown \(1 obligation\)/i })).toBeEnabled();
     expect(
       screen.getByText(/Pending confirmations are listed separately below/),
     ).toBeInTheDocument();
@@ -394,6 +399,30 @@ describe('MemberDashboardPage', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(
       '/member/settlements?group=group-1&settle=net%3Agroup-1%3Amem-a%3Amem-b',
     );
+  });
+
+  it('keeps relative expense timestamps intact in the wrapped metadata row', async () => {
+    vi.spyOn(apiClient, 'getDashboardData').mockResolvedValue(
+      makeDashboard({
+        recentExpenses: [
+          {
+            id: 'recent-1',
+            title: '31 Night',
+            date: new Date(Date.now() - 86400000).toISOString(),
+            paidByName: 'Member A',
+            groupName: 'Weekend Crew',
+            amount: 108.67,
+            category: 'food',
+          },
+        ],
+      }) as any,
+    );
+    renderPage();
+
+    await screen.findByText('31 Night');
+    const relativeDate = screen.getByText('1d ago');
+    expect(relativeDate).toHaveClass('whitespace-nowrap', 'tabular-nums');
+    expect(relativeDate.closest('a')).toHaveAttribute('href', '/member/expenses/recent-1');
   });
 
   it('shows upcoming renewals with due label and status, and an empty state when none exist', async () => {

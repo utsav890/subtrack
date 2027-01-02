@@ -253,6 +253,10 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                   highest spending category at{' '}
                   <span className="font-medium tabular-nums">{topCategories[0].percentage}%</span>.
                 </p>
+                <p className="text-body-xs text-on-surface-variant">
+                  Category shares use your group-expense share plus personal expenses, not full group totals
+                  or amounts you paid for others.
+                </p>
                 <div className="space-y-gutter-sm">
                   {topCategories.map((row, index) => (
                     <div key={row.category} className="space-y-1">
@@ -320,7 +324,7 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                           <span className="text-[10px] leading-none text-on-surface-variant money tabular-nums truncate max-w-full">
                             {row.amountPaise > 0 ? formatCurrency(row.amount) : '—'}
                           </span>
-                          <div className="w-9 sm:w-11 flex items-end h-16">
+                          <div className="mx-auto w-7 sm:w-8 flex items-end h-16">
                             <motion.div
                               initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
                               animate={{ height: `${height}%` }}

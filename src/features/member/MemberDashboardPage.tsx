@@ -25,7 +25,7 @@ import {
   Sparkles,
   UsersRound,
 } from 'lucide-react';
-import { motion, type Variants } from 'framer-motion';
+import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import {
   AnimatedCurrency,
   memberListItemVariants,
@@ -132,6 +132,7 @@ function settlementStatus(settlement: any): { label: string; tone: 'warning' | '
 }
 
 export const MemberDashboardPage: React.FC = () => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const { user, isSuperAdmin } = useAuth();
   const { role, setRole } = useAppState();
   const navigate = useNavigate();
@@ -217,7 +218,7 @@ export const MemberDashboardPage: React.FC = () => {
     <>
       <StaggerGroup respectReducedMotion className="space-y-gutter-lg sm:space-y-gutter-xl">
         {/* Header */}
-        <motion.div variants={sectionVariants}>
+        <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
           <PageHeading
             title="Dashboard"
             subtitle={user ? `Welcome back, ${formatDisplayText(user.name.split(' ')[0])}!` : 'Track your shared expenses'}
@@ -246,7 +247,7 @@ export const MemberDashboardPage: React.FC = () => {
 
         {/* Admin preview banner: compact, only in admin preview mode */}
         {isViewingAsMember && (
-          <motion.div variants={sectionVariants}>
+          <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
             <StateBanner
               compact
               variant="info"
@@ -259,7 +260,7 @@ export const MemberDashboardPage: React.FC = () => {
         )}
 
         {/* Financial hero card */}
-        <motion.div variants={sectionVariants}>
+        <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
           <PastelPanel tone="mint" className="p-gutter-lg shadow-card">
             <PastelDecoration tone="mint" />
             <div className="relative flex items-start justify-between gap-gutter-md">
@@ -317,7 +318,7 @@ export const MemberDashboardPage: React.FC = () => {
 
         {/* Smart Financial Insights */}
         {insights && (
-          <motion.div variants={sectionVariants}>
+          <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
             <MemberInsights
               insights={insights}
               totalOwed={totalOwed}
@@ -330,7 +331,7 @@ export const MemberDashboardPage: React.FC = () => {
         )}
 
         {/* Personal spending and upcoming renewals */}
-        <motion.div variants={sectionVariants}>
+        <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
             <PastelPanel tone="peach" className="h-full flex flex-col shadow-card">
               <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
@@ -540,7 +541,7 @@ export const MemberDashboardPage: React.FC = () => {
 
         {/* Pending Settlements */}
         {(data?.groups?.length ?? 0) > 0 && (
-          <motion.div variants={sectionVariants}>
+          <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
             <Card>
               <CardHeader className="py-gutter-md">
                 <div className="flex items-center justify-between gap-gutter-sm">
@@ -659,7 +660,10 @@ export const MemberDashboardPage: React.FC = () => {
         )}
 
         {/* Your Groups */}
-        <motion.div variants={sectionVariants} className="space-y-gutter-md">
+        <motion.div
+          variants={prefersReducedMotion ? undefined : sectionVariants}
+          className="space-y-gutter-md"
+        >
           <div className="flex items-center justify-between">
             <span className="text-title-md font-title text-on-surface">Your Groups</span>
             <Link to="/member/groups" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline">
@@ -824,7 +828,7 @@ export const MemberDashboardPage: React.FC = () => {
 
         {/* Recent Expenses Across All Groups */}
         {data?.recentExpenses && data.recentExpenses.length > 0 && (
-          <motion.div variants={sectionVariants}>
+          <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
             <Card>
               <CardHeader className="py-gutter-md">
                 <div className="flex items-center justify-between gap-gutter-sm">
@@ -840,9 +844,17 @@ export const MemberDashboardPage: React.FC = () => {
                     key={expense.id}
                     to={`/member/expenses/${expense.id}`}
                     title={expense.title}
-                    meta={`${expense.paidByName ? `Paid by ${formatDisplayText(expense.paidByName)}` : 'Payer unknown'} • ${
-                      formatDisplayText(expense.groupName || 'Unknown group')
-                    } • ${formatRelativeDate(expense.date)}`}
+                    meta={
+                      <>
+                        {expense.paidByName
+                          ? `Paid by ${formatDisplayText(expense.paidByName)}`
+                          : 'Payer unknown'}{' '}
+                        • {formatDisplayText(expense.groupName || 'Unknown group')} •{' '}
+                        <span className="whitespace-nowrap tabular-nums">
+                          {formatRelativeDate(expense.date)}
+                        </span>
+                      </>
+                    }
                     category={expense.category}
                     amount={Number(expense.amount || 0)}
                     tone="expense"

@@ -184,7 +184,7 @@ export type TransactionTone = 'expense' | 'incoming' | 'settlement' | 'neutral';
  */
 export const TransactionRow: React.FC<{
   title: string;
-  meta?: string;
+  meta?: React.ReactNode;
   amount: number;
   amountText?: string;
   tone?: TransactionTone;
@@ -258,7 +258,11 @@ export const TransactionRow: React.FC<{
             </span>
           )}
         </span>
-        {meta && <span className="block line-clamp-2 whitespace-normal break-words text-body-xs text-on-surface-variant">{meta}</span>}
+        {meta && (
+          <span className="block line-clamp-2 whitespace-normal break-words text-body-xs leading-4 text-on-surface-variant">
+            {meta}
+          </span>
+        )}
       </span>
       <span className={`text-body-md font-medium money tabular-nums shrink-0 ${config.amountClass}`}>{formatted}</span>
       {trailing}
