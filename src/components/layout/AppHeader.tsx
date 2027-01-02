@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Avatar } from '../ui/Avatar';
 import { getSystemPrefersDark, resolveThemePreference } from '../../utils/theme';
+import { formatDisplayText } from '../../utils/format';
 import { NotificationBell } from './NotificationBell';
 
 interface AppHeaderProps {
@@ -117,7 +118,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             <Avatar name={user.name} src={user.avatar} size="md" />
             <span className="hidden sm:inline text-label-lg font-label text-on-surface pr-1.5">
-              {user.name}
+              {formatDisplayText(user.name)}
             </span>
           </Link>
         )}

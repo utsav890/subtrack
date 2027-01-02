@@ -1,4 +1,5 @@
 import { apiClient } from '../../services/apiClient';
+import { formatDisplayText } from '../../utils/format';
 
 export interface WrappedCategorySlice {
   category: string;
@@ -59,7 +60,7 @@ export interface WrappedSummaryData {
 }
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
-  food: { label: 'Food & Dining', color: '#C6F352' },
+  food: { label: 'Food & Drinks', color: '#C6F352' },
   subscriptions: { label: 'Subscriptions', color: '#58D68D' },
   travel: { label: 'Travel & Rides', color: '#38BDF8' },
   utilities: { label: 'Utilities', color: '#FBBF24' },
@@ -103,7 +104,7 @@ export async function loadMonthlyWrappedData(userName: string): Promise<WrappedS
   const topGroup = dashboard.groups
     .slice()
     .sort((a, b) => b.totalExpenses - a.totalExpenses)[0];
-  const topGroupName = topGroup?.group?.name || 'Personal & Shared';
+  const topGroupName = formatDisplayText(topGroup?.group?.name || 'Personal & Shared');
   const groupSettlementData = topGroup?.group?.id
     ? await apiClient.listGroupSettlementsWithNetted(topGroup.group.id).catch(() => null)
     : null;

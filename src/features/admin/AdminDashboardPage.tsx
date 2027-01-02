@@ -372,6 +372,7 @@ export const AdminDashboardPage: React.FC = () => {
         label: 'Outstanding Balances',
         value: stats.totalOutstanding,
         currency: true,
+        note: 'Net payables after group offsets',
         icon: AlertCircle,
         to: '/admin/settlements',
       },
@@ -386,8 +387,9 @@ export const AdminDashboardPage: React.FC = () => {
       },
       {
         key: 'pending-settlements',
-        label: 'Pending Settlements',
+        label: 'Netted Open Balances',
         value: stats.pendingSettlements,
+        note: 'One per member pair and group',
         icon: Clock,
         to: '/admin/settlements',
       },

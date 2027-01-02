@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Bell, Check, CheckCheck, RefreshCw, Trash2, X } from 'lucide-react';
@@ -18,6 +18,7 @@ import {
   getNotificationMeta,
   groupNotificationDay,
   isPaymentReportedNotification,
+  notificationDisplayBody,
   notificationStatusClasses,
   notificationToneClasses,
   safeActionUrl,
@@ -37,6 +38,7 @@ export const NotificationCentrePage: React.FC = () => {
   const {
     notifications,
     unreadCount,
+    pendingPaymentIds,
     loading,
     error,
     refresh,
@@ -58,42 +60,8 @@ export const NotificationCentrePage: React.FC = () => {
   } | null>(null);
   const [paymentReason, setPaymentReason] = useState('');
   const [paymentBusy, setPaymentBusy] = useState(false);
-  const [pendingPaymentIds, setPendingPaymentIds] = useState<Set<string> | null>(null);
-
   const readCount = useMemo(() => notifications.filter((item) => item.read).length, [notifications]);
-  const refreshPendingPaymentIds = useCallback(async () => {
-    try {
-      const dashboard = await apiClient.getDashboardData();
-      const currentMemberByGroup = new Map(
-        dashboard.groups.map((group) => [group.group.id, group.currentMemberId]),
-      );
-      const paymentIds = new Set(
-        dashboard.pendingSettlements.flatMap((settlement) => {
-          const currentMemberId = currentMemberByGroup.get(settlement.groupId);
-          if (!currentMemberId) return [];
-          return (settlement.awaitingPayments ?? [])
-            .filter((payment) =>
-              settlement.breakdown?.some(
-                (obligation) =>
-                  obligation.settlementId === payment.settlementId &&
-                  obligation.toMemberId === currentMemberId,
-              ),
-            )
-            .map((payment) => payment.id);
-        }),
-      );
-      setPendingPaymentIds(paymentIds);
-    } catch {
-      setPendingPaymentIds(null);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refreshPendingPaymentIds();
-  }, [refreshPendingPaymentIds]);
-
-  const pendingNotificationCount = notifications.filter(isPaymentReportedNotification).length;
-  const pendingConfirmationCount = pendingPaymentIds?.size ?? pendingNotificationCount;
+  const pendingConfirmationCount = pendingPaymentIds?.size ?? 0;
 
   const counts = useMemo(() => {
     const map: Record<'all' | NotificationType, number> = {
@@ -213,7 +181,6 @@ export const NotificationCentrePage: React.FC = () => {
         }
       }
       await refresh({ silent: true });
-      await refreshPendingPaymentIds();
     } catch (err) {
       showToast({
         variant: 'error',
@@ -274,7 +241,6 @@ export const NotificationCentrePage: React.FC = () => {
               size="sm"
               onClick={() => {
                 void refresh();
-                void refreshPendingPaymentIds();
               }}
               loading={loading}
               leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
@@ -447,10 +413,13 @@ export const NotificationCentrePage: React.FC = () => {
                   <ul className="divide-y divide-outline-variant/60">
                     <AnimatePresence initial={false}>
                       {group.items.map((notification) => {
-                        const meta = getNotificationMeta(notification);
+                        const paymentIsPending = isPaymentReportedNotification(notification)
+                          ? pendingPaymentIds?.has(notification.relatedId || '') ?? null
+                          : false;
+                        const meta = getNotificationMeta(notification, paymentIsPending === true);
                         const Icon = meta.Icon;
                         const destination = safeActionUrl(notification);
-                        const paymentReported = isPaymentReportedNotification(notification);
+                        const paymentReported = paymentIsPending === true;
                         return (
                           <motion.li
                             key={notification.id}
@@ -514,7 +483,7 @@ export const NotificationCentrePage: React.FC = () => {
                                       </AnimatePresence>
                                     </span>
                                     <span className="mt-0.5 block break-words text-body-sm leading-snug text-on-surface-variant">
-                                      {notification.body}
+                                      {notificationDisplayBody(notification, paymentIsPending)}
                                     </span>
                                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                       {meta.status && (

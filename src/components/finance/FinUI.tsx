@@ -10,6 +10,7 @@ import {
   type IllustrationTone,
 } from '../illustrations/FinIllustrations';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { formatDisplayText } from '../../utils/format';
 
 /** Shared pastel card surface for financial context cards. */
 export const PastelPanel: React.FC<{
@@ -245,7 +246,7 @@ export const TransactionRow: React.FC<{
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 min-w-0">
-          <span className="block truncate text-body-md font-medium text-on-surface">{title}</span>
+          <span className="block truncate text-body-md font-medium text-on-surface">{formatDisplayText(title)}</span>
           {tone === 'incoming' && (
             <span className={`hidden sm:inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${config.pill}`}>
               Received
@@ -257,7 +258,7 @@ export const TransactionRow: React.FC<{
             </span>
           )}
         </span>
-        {meta && <span className="block truncate text-body-xs text-on-surface-variant">{meta}</span>}
+        {meta && <span className="block line-clamp-2 whitespace-normal break-words text-body-xs text-on-surface-variant">{meta}</span>}
       </span>
       <span className={`text-body-md font-medium money tabular-nums shrink-0 ${config.amountClass}`}>{formatted}</span>
       {trailing}

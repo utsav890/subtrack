@@ -6,6 +6,7 @@ import {
   type WrappedCategorySlice,
   type WrappedMoneyFlow,
 } from './wrappedData';
+import { pluralize } from '../../utils/format';
 
 /**
  * Spring-animated INR currency / integer counter using Framer Motion useSpring + useTransform.
@@ -31,14 +32,16 @@ export const WrappedCounter: React.FC<{
   }, [spring, value]);
 
   const formatted = useTransform(spring, (latest) => {
-    const rounded = Math.round(latest);
+    const rounded = Math.round(latest * 100) / 100;
     return isCurrency ? `${formatCurrency(rounded)}${suffix}` : `${rounded}${suffix}`;
   });
 
   if (instant) {
     return (
       <span className={`tabular-nums ${className}`}>
-        {isCurrency ? `${formatCurrency(Math.round(value))}${suffix}` : `${Math.round(value)}${suffix}`}
+        {isCurrency
+          ? `${formatCurrency(Math.round(value * 100) / 100)}${suffix}`
+          : `${Math.round(value)}${suffix}`}
       </span>
     );
   }
@@ -209,7 +212,9 @@ export const AnimatedDonutChart: React.FC<{
           {activeSlice ? formatCurrency(activeSlice.amount) : formatCurrency(totalSpent)}
         </span>
         <span className="text-xs font-semibold text-[#C6F352] tabular-nums mt-0.5">
-          {activeSlice ? `${activeSlice.percentage}% of total` : `${slices.length} categories`}
+          {activeSlice
+            ? `${activeSlice.percentage}% of total`
+            : `${slices.length} ${pluralize(slices.length, 'category')}`}
         </span>
       </div>
     </div>

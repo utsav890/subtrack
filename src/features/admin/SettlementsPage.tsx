@@ -296,6 +296,9 @@ export const AdminSettlementsPage: React.FC = () => {
           </p>
         </PastelPanel>
       </div>
+      <p className="text-body-sm text-on-surface-variant">
+        These amounts and status counts reflect individual settlement records. The dashboard shows net open balances per member pair and group, where opposing obligations may offset.
+      </p>
 
       {/* Netted Open Balances */}
       {nettedSettlements.length > 0 && (

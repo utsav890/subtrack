@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { formatCurrency } from '../../utils/format';
 import { loadMonthlyWrappedData, type WrappedSummaryData } from './wrappedData';
 import {
   AnimatedDonutChart,
@@ -94,7 +93,7 @@ export const MonthlyWrappedPage: React.FC = () => {
         e.preventDefault();
         goPrev();
       } else if (
-        e.key === ' ' &&
+        (e.key === ' ' || e.code === 'Space') &&
         !onInteractiveElement
       ) {
         e.preventDefault();
@@ -159,10 +158,10 @@ export const MonthlyWrappedPage: React.FC = () => {
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`min-h-screen min-h-dvh h-dvh bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col transition-colors duration-500 select-none overflow-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#C6F352] motion-reduce:transition-none`}
+      className={`min-h-dvh h-dvh bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col transition-colors duration-500 select-none overflow-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#C6F352] motion-reduce:transition-none`}
     >
       {/* Top Progress + Controls */}
-      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-5 space-y-3 shrink-0">
+      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] space-y-3 shrink-0">
         <div
           className="grid grid-cols-5 gap-1.5"
           role="group"
@@ -290,13 +289,13 @@ export const MonthlyWrappedPage: React.FC = () => {
                     transition={instant ? { duration: 0 } : { delay: 0.28 }}
                     className="pt-2"
                   >
-                    <p className="text-5xl sm:text-7xl font-black text-[#C6F352] tracking-tight">
+                    <p className="text-5xl sm:text-7xl font-black text-[#C6F352] tracking-tight tabular-nums">
                       <WrappedCounter value={data.totalSpent} skipAnimation={skipAnimations} />
                     </p>
-                    <p className="text-sm text-emerald-100/80 mt-3">
+                    <p className="text-sm text-emerald-100/80 mt-3 tabular-nums">
                       Across {data.expenseCount} {data.expenseCount === 1 ? 'expense' : 'expenses'} ·{' '}
-                      Shared {formatCurrency(data.sharedSpent)} · Personal{' '}
-                      {formatCurrency(data.personalSpent)}
+                      Shared <WrappedCounter value={data.sharedSpent} skipAnimation={skipAnimations} /> · Personal{' '}
+                      <WrappedCounter value={data.personalSpent} skipAnimation={skipAnimations} />
                     </p>
                   </motion.div>
                 </div>
@@ -485,7 +484,7 @@ export const MonthlyWrappedPage: React.FC = () => {
       </main>
 
       {/* Bottom Prev / Next Navigation */}
-      <footer className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex items-center justify-between shrink-0">
+      <footer className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-2 pb-[env(safe-area-inset-bottom)] flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={goPrev}

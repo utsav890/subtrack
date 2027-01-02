@@ -170,7 +170,7 @@ describe('SpendingAnalytics', () => {
     const bars = await screen.findAllByRole('button', { name: /₹500/ });
     fireEvent.click(bars[0]);
 
-    expect(screen.getByText('Team lunch')).toBeInTheDocument();
+    expect(screen.getByText('Team Lunch')).toBeInTheDocument();
     expect(screen.getByText('Groceries')).toBeInTheDocument();
     expect(screen.getAllByText('₹500').length).toBeGreaterThan(0);
     expect(bars[0]).toHaveAttribute('aria-pressed', 'true');

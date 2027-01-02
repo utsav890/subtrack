@@ -4,6 +4,7 @@ import {
   getNotificationMeta,
   groupNotificationDay,
   isPaymentReportedNotification,
+  notificationDisplayBody,
   safeActionUrl,
 } from './notificationMeta';
 import type { MemberNotification } from '../types/domain';
@@ -74,6 +75,26 @@ describe('isPaymentReportedNotification', () => {
     expect(isPaymentReportedNotification({ ...base, eventType: 'payment_submitted', relatedId: 'pay-1' })).toBe(true);
     expect(isPaymentReportedNotification({ ...base, eventType: 'payment_submitted', relatedId: null })).toBe(false);
     expect(isPaymentReportedNotification({ ...base, eventType: 'payment_confirmed', relatedId: 'pay-1' })).toBe(false);
+  });
+
+  describe('notificationDisplayBody', () => {
+    it('does not present a settled payment as still awaiting confirmation', () => {
+      const notification = {
+        ...base,
+        eventType: 'payment_submitted',
+        relatedId: 'pay-1',
+        body: 'For "Dinner" - awaiting your confirmation',
+      };
+
+      expect(notificationDisplayBody(notification, false)).toBe(
+        'For "Dinner" - This payment is no longer awaiting confirmation.',
+      );
+      expect(notificationDisplayBody(notification, null)).toContain(
+        'Payment confirmation status could not be verified.',
+      );
+      expect(notificationDisplayBody(notification, true)).toBe(notification.body);
+      expect(getNotificationMeta(notification, false).status).toBeNull();
+    });
   });
 });
 

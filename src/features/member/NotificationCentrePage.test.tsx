@@ -190,6 +190,26 @@ describe('NotificationCentrePage', () => {
     expect(screen.queryByText('All caught up')).not.toBeInTheDocument();
   });
 
+  it('removes stale confirmation copy and actions for a payment no longer awaiting review', async () => {
+    const { dashboardSpy } = setup([
+      makeNotification({
+        id: 'old-payment',
+        title: 'Ajay reported payment of ₹445.33',
+        type: 'settlement',
+        eventType: 'payment_submitted',
+        relatedId: 'old-payment-id',
+        body: 'For "Dinner" - awaiting your confirmation',
+        read: true,
+      }),
+    ]);
+    dashboardSpy.mockResolvedValue({ groups: [], pendingSettlements: [] } as any);
+    renderPage();
+
+    expect(await screen.findByText(/This payment is no longer awaiting confirmation/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+
   it('rechecks pending confirmation status on refresh', async () => {
     const { dashboardSpy } = setup([
       makeNotification({

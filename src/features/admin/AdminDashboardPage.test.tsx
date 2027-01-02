@@ -212,7 +212,7 @@ describe('AdminDashboardPage', () => {
       'Total Expenses',
       'Outstanding Balances',
       'Settlement Volume',
-      'Pending Settlements',
+      'Netted Open Balances',
       'Completed Settlements',
       'Active Subscriptions',
     ]) {

@@ -13,7 +13,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { useToast } from '../../context/ToastContext';
-import { formatCurrency, formatRelativeDate, pluralize } from '../../utils/format';
+import { formatCurrency, formatDisplayText, formatRelativeDate, pluralize } from '../../utils/format';
 import { Plus, Users, Receipt, CreditCard, Settings, Trash2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { memberListItemVariants, StaggerGroup } from '../../components/ui/Motion';
@@ -225,7 +225,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <p className="text-body-md font-medium text-on-surface">
-                          {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
+                          {formatDisplayText(settlement.fromMemberName || 'Someone')} owes {formatDisplayText(settlement.toMemberName || 'someone')} —{' '}
                           <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
                         </p>
                         <p className="text-body-sm text-on-surface-variant">
@@ -359,9 +359,9 @@ export const MemberGroupDetailPage: React.FC = () => {
                           <Receipt className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
-                            Paid by {expense.paidByName || 'Unknown'} • {formatRelativeDate(expense.date)}
+                          <p className="text-body-md font-medium text-on-surface break-words">{formatDisplayText(expense.title)}</p>
+                          <p className="text-body-sm text-on-surface-variant break-words">
+                            Paid by {formatDisplayText(expense.paidByName || 'Unknown')} • {formatRelativeDate(expense.date)}
                           </p>
                         </div>
                       </div>
@@ -413,14 +413,14 @@ export const MemberGroupDetailPage: React.FC = () => {
                     to={`/member/expenses/${expense.id}`}
                     className="flex flex-1 items-center justify-between min-w-0"
                   >
-                    <div className="flex items-center gap-gutter-md min-w-0">
+                    <div className="flex flex-1 items-center gap-gutter-md min-w-0">
                       <div className="w-12 h-12 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
                         <Receipt className="h-6 w-6 text-on-accent-tint" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
-                        <p className="text-body-sm text-on-surface-variant truncate">
-                          {expense.category} • Paid by {expense.paidByName || 'Unknown'} • {formatRelativeDate(expense.date)}
+                        <p className="text-body-md font-medium text-on-surface break-words">{formatDisplayText(expense.title)}</p>
+                        <p className="text-body-sm text-on-surface-variant break-words">
+                          {formatDisplayText(expense.category)} • Paid by {formatDisplayText(expense.paidByName || 'Unknown')} • {formatRelativeDate(expense.date)}
                         </p>
                       </div>
                     </div>
@@ -439,7 +439,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                       size="sm"
                       leftIcon={<Trash2 className="h-4 w-4" />}
                       onClick={() => handleDeleteExpense(expense.id)}
-                      aria-label={`Delete ${expense.title}`}
+                      aria-label={`Delete ${formatDisplayText(expense.title)}`}
                     />
                   )}
                 </motion.div>
@@ -554,7 +554,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                           </div>
                           <div className="min-w-0">
                             <p className="text-body-md font-medium text-on-surface">
-                              {settlement.fromMemberName || 'Someone'} owes {settlement.toMemberName || 'someone'} —{' '}
+                              {formatDisplayText(settlement.fromMemberName || 'Someone')} owes {formatDisplayText(settlement.toMemberName || 'someone')} —{' '}
                               <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
                             </p>
                             <p className="text-body-sm text-on-surface-variant">
@@ -613,10 +613,10 @@ export const MemberGroupDetailPage: React.FC = () => {
                         <div className="w-2 h-2 rounded-full bg-success shrink-0" />
                         <div>
                           <p className="text-body-md text-on-surface">
-                            {settlement.fromMemberName || 'Someone'} paid {settlement.toMemberName || 'someone'}
+                            {formatDisplayText(settlement.fromMemberName || 'Someone')} paid {formatDisplayText(settlement.toMemberName || 'someone')}
                           </p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
-                            {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
+                          <p className="text-body-sm text-on-surface-variant break-words">
+                            {formatDisplayText(settlement.expenseTitle || 'Expense')} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
                           </p>
                         </div>
                       </div>
@@ -654,10 +654,10 @@ export const MemberGroupDetailPage: React.FC = () => {
                       <div className="w-2 h-2 rounded-full bg-success shrink-0" />
                       <div>
                         <p className="text-body-md text-on-surface">
-                          {settlement.fromMemberName || 'Someone'} paid {settlement.toMemberName || 'someone'}
+                          {formatDisplayText(settlement.fromMemberName || 'Someone')} paid {formatDisplayText(settlement.toMemberName || 'someone')}
                         </p>
-                        <p className="text-body-sm text-on-surface-variant truncate">
-                          {settlement.expenseTitle || 'Expense'} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
+                        <p className="text-body-sm text-on-surface-variant break-words">
+                          {formatDisplayText(settlement.expenseTitle || 'Expense')} • {formatRelativeDate(settlement.completedAt || settlement.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -706,8 +706,8 @@ export const MemberGroupDetailPage: React.FC = () => {
       />
 
       {/* Tab Navigation */}
-      <div className="border-b border-outline-variant">
-        <nav className="hide-scrollbar flex gap-gutter-md overflow-x-auto pb-px" aria-label="Group tabs">
+      <div className="relative border-b border-outline-variant after:pointer-events-none after:absolute after:right-0 after:top-0 after:h-full after:w-7 after:bg-gradient-to-l after:from-surface after:to-transparent md:after:hidden">
+        <nav className="hide-scrollbar flex gap-gutter-md overflow-x-auto pb-px pr-7 md:pr-0" aria-label="Group tabs">
           {tabs.map((tab) => (
             <Link
               key={tab.id}

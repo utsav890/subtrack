@@ -2,13 +2,16 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { apiClient } from '../services/apiClient';
 import { useAuth } from './AuthContext';
 import type { MemberNotification } from '../types/domain';
+import { getActionablePendingPaymentIds } from '../utils/pendingPayments';
 
 interface NotificationContextValue {
   notifications: MemberNotification[];
   unreadCount: number;
+  pendingPaymentIds: Set<string> | null;
   loading: boolean;
   error: string | null;
   refresh: (options?: { silent?: boolean }) => Promise<void>;
+  refreshPendingPayments: () => Promise<void>;
   markRead: (notificationId: string) => Promise<void>;
   markAllRead: () => Promise<void>;
   dismiss: (notificationId: string) => Promise<void>;
@@ -32,9 +35,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<MemberNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pendingPaymentIds, setPendingPaymentIds] = useState<Set<string> | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestSeq = useRef(0);
+  const pendingRequestSeq = useRef(0);
   const pendingDismissals = useRef(new Map<string, PendingDismissal>());
 
   const cancelPendingDismissals = useCallback(() => {
@@ -46,13 +51,31 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => cancelPendingDismissals, [cancelPendingDismissals]);
 
+  const refreshPendingPayments = useCallback(async () => {
+    const seq = ++pendingRequestSeq.current;
+    if (!user) {
+      setPendingPaymentIds(new Set());
+      return;
+    }
+    try {
+      const dashboard = await apiClient.getDashboardData();
+      if (seq === pendingRequestSeq.current) {
+        setPendingPaymentIds(getActionablePendingPaymentIds(dashboard));
+      }
+    } catch {
+      if (seq === pendingRequestSeq.current) setPendingPaymentIds(null);
+    }
+  }, [user]);
+
   const refresh = useCallback(async (options?: { silent?: boolean }) => {
     if (!user) {
       setNotifications([]);
       setUnreadCount(0);
+      setPendingPaymentIds(new Set());
       setError(null);
       return;
     }
+    const pendingRefresh = refreshPendingPayments();
     const seq = ++requestSeq.current;
     if (!options?.silent) setLoading(true);
     try {
@@ -66,8 +89,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       setError(err instanceof Error ? err.message : 'Failed to load notifications');
     } finally {
       if (seq === requestSeq.current) setLoading(false);
+      await pendingRefresh;
     }
-  }, [user]);
+  }, [user, refreshPendingPayments]);
 
   useEffect(() => {
     if (!user) {
@@ -199,9 +223,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       value={{
         notifications,
         unreadCount,
+        pendingPaymentIds,
         loading,
         error,
         refresh,
+        refreshPendingPayments,
         markRead,
         markAllRead,
         dismiss,

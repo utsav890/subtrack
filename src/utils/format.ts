@@ -64,3 +64,11 @@ export function getInitials(name?: string | null): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+export function formatDisplayText(value?: string | null): string {
+  if (!value) return '';
+  return value.replace(/\b[A-Za-z][A-Za-z'-]*/g, (word) => {
+    if (/[A-Z]/.test(word.slice(1))) return word;
+    return `${word[0].toUpperCase()}${word.slice(1).toLowerCase()}`;
+  });
+}

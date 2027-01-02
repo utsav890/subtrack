@@ -11,7 +11,8 @@ import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { SelectMenu } from '../../components/ui/SelectMenu';
 import { IllustrationBadge, PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
-import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
+import { formatCurrency, formatDisplayText, formatRelativeDate, formatShortDate } from '../../utils/format';
+import { CATEGORY_LABELS } from '../../components/ui/CategoryIcon';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -236,8 +237,10 @@ export const TransactionHistoryPage: React.FC = () => {
           if (share?.member?.name) memberNames.add(share.member.name);
         });
       }
-      const title = expense.title || 'Expense';
-      const description = expense.paidByName ? `Paid by ${expense.paidByName}` : 'Expense';
+      const title = formatDisplayText(expense.title || 'Expense');
+      const description = expense.paidByName
+        ? `Paid by ${formatDisplayText(expense.paidByName)}`
+        : 'Expense';
       const amount = Number(expense.amount ?? 0);
       items.push({
         key: `expense-${expense.id}`,
@@ -250,8 +253,8 @@ export const TransactionHistoryPage: React.FC = () => {
         direction: 'neutral',
         status: 'expense',
         groupId: expense.groupId,
-        groupName: expense.groupName || 'Unknown group',
-        memberNames: Array.from(memberNames),
+        groupName: formatDisplayText(expense.groupName || 'Unknown group'),
+        memberNames: Array.from(memberNames, formatDisplayText),
         searchText: [title, description, expense.groupName, expense.category, expense.description, ...memberNames]
           .filter(Boolean)
           .join(' ')
@@ -261,8 +264,8 @@ export const TransactionHistoryPage: React.FC = () => {
     });
 
     settlements.forEach((settlement) => {
-      const fromName = settlement.fromMemberName || settlement.fromMember?.name || '';
-      const toName = settlement.toMemberName || settlement.toMember?.name || '';
+      const fromName = formatDisplayText(settlement.fromMemberName || settlement.fromMember?.name || '');
+      const toName = formatDisplayText(settlement.toMemberName || settlement.toMember?.name || '');
       const fromMatches = isCurrentUser(settlement.fromMember, settlement.fromMemberName);
       const toMatches = isCurrentUser(settlement.toMember, settlement.toMemberName);
       const direction: Direction = toMatches && !fromMatches ? 'in' : fromMatches ? 'out' : 'neutral';
@@ -271,7 +274,7 @@ export const TransactionHistoryPage: React.FC = () => {
       if (settlement.expense && (settlement.expense.paidBy?.name || settlement.expense.paidByName)) {
         memberNames.add(settlement.expense.paidBy?.name || settlement.expense.paidByName);
       }
-      const title = settlement.expenseTitle || settlement.expense?.title || 'Settlement';
+      const title = formatDisplayText(settlement.expenseTitle || settlement.expense?.title || 'Settlement');
       const description = fromName || toName
         ? `${fromName || 'Someone'} → ${toName || 'someone'}`
         : 'Settlement';
@@ -288,8 +291,8 @@ export const TransactionHistoryPage: React.FC = () => {
         direction,
         status,
         groupId: settlement.groupId,
-        groupName: settlement.groupName || settlement.group?.name || 'Unknown group',
-        memberNames: Array.from(memberNames),
+        groupName: formatDisplayText(settlement.groupName || settlement.group?.name || 'Unknown group'),
+        memberNames: Array.from(memberNames, formatDisplayText),
         searchText: [title, description, settlement.groupName, status, fromName, toName, settlement.notes]
           .filter(Boolean)
           .join(' ')
@@ -299,7 +302,7 @@ export const TransactionHistoryPage: React.FC = () => {
 
       const payments = Array.isArray(settlement.payments) ? settlement.payments : [];
       payments.forEach((payment: any) => {
-        const payerName = payment.member?.name || fromName || 'Someone';
+        const payerName = formatDisplayText(payment.member?.name || fromName || 'Someone');
         const method = String(payment.method || '').toLowerCase().replace(/_/g, ' ');
         const title = fromName || toName ? `Payment to ${toName || 'member'}` : 'Settlement payment';
         const description = method
@@ -320,8 +323,8 @@ export const TransactionHistoryPage: React.FC = () => {
           direction,
           status: paymentStatus,
           groupId: settlement.groupId,
-          groupName: settlement.groupName || settlement.group?.name || 'Unknown group',
-          memberNames: Array.from(paymentMemberNames),
+          groupName: formatDisplayText(settlement.groupName || settlement.group?.name || 'Unknown group'),
+          memberNames: Array.from(paymentMemberNames, formatDisplayText),
           searchText: [title, description, settlement.groupName, paymentStatus, payerName, toName, payment.reference]
             .filter(Boolean)
             .join(' ')
@@ -493,8 +496,15 @@ export const TransactionHistoryPage: React.FC = () => {
         { label: 'Amount', value: formatCurrency(selectedItem.amount) },
         ...(selectedItem.kind === 'expense'
           ? [
-              { label: 'Paid by', value: selectedItem.raw?.paidByName || 'Unknown' },
-              ...(selectedItem.raw?.category ? [{ label: 'Category', value: String(selectedItem.raw.category) }] : []),
+              { label: 'Paid by', value: formatDisplayText(selectedItem.raw?.paidByName || 'Unknown') },
+              ...(selectedItem.raw?.category
+                ? [{
+                    label: 'Category',
+                    value:
+                      CATEGORY_LABELS[String(selectedItem.raw.category).toLowerCase()] ||
+                      formatDisplayText(String(selectedItem.raw.category)),
+                  }]
+                : []),
               ...(selectedItem.raw?.description ? [{ label: 'Description', value: selectedItem.raw.description }] : []),
             ]
           : selectedItem.kind === 'settlement'

@@ -248,6 +248,7 @@ describe('MemberDashboardPage', () => {
     expect(screen.getByText('You owe Nitin Sharma')).toBeInTheDocument();
     expect(screen.getByText('₹108.67')).toBeInTheDocument();
     expect(screen.getByText('Awaiting confirmation')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Awaiting' })).toBeDisabled();
     expect(
       screen.getByText(/Pending confirmations are listed separately below/),
     ).toBeInTheDocument();

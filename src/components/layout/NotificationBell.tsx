@@ -8,6 +8,8 @@ import { Button } from '../ui/Button';
 import {
   formatNotificationTime,
   getNotificationMeta,
+  isPaymentReportedNotification,
+  notificationDisplayBody,
   notificationStatusClasses,
   notificationToneClasses,
   safeActionUrl,
@@ -17,7 +19,17 @@ import type { MemberNotification } from '../../types/domain';
 const RECENT_LIMIT = 5;
 
 export const NotificationBell: React.FC = () => {
-  const { notifications, unreadCount, loading, error, refresh, markRead, markAllRead, dismiss } = useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    pendingPaymentIds,
+    loading,
+    error,
+    refresh,
+    markRead,
+    markAllRead,
+    dismiss,
+  } = useNotifications();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,6 +110,14 @@ export const NotificationBell: React.FC = () => {
   };
 
   const recent = notifications.slice(0, RECENT_LIMIT);
+  const pendingConfirmationCount = pendingPaymentIds?.size ?? 0;
+  const badgeCount = unreadCount || pendingConfirmationCount;
+  const badgeLabel = [
+    unreadCount > 0 ? `${unreadCount} unread` : null,
+    pendingConfirmationCount > 0
+      ? `${pendingConfirmationCount} payment confirmation${pendingConfirmationCount === 1 ? '' : 's'} pending`
+      : null,
+  ].filter(Boolean).join(', ');
   const panelMotion = prefersReducedMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : {
@@ -114,7 +134,7 @@ export const NotificationBell: React.FC = () => {
         size="icon"
         className="min-h-11 min-w-11 relative"
         onClick={handleOpen}
-        aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+        aria-label={`Notifications${badgeLabel ? `, ${badgeLabel}` : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="notification-panel"
@@ -122,7 +142,7 @@ export const NotificationBell: React.FC = () => {
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         <AnimatePresence initial={false}>
-          {unreadCount > 0 && (
+          {badgeCount > 0 && (
             <motion.span
               key="bell-badge"
               initial={prefersReducedMotion ? false : { scale: 0.5, opacity: 0 }}
@@ -132,10 +152,16 @@ export const NotificationBell: React.FC = () => {
               className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-on-accent text-[11px] font-semibold leading-none flex items-center justify-center tabular-nums ring-2 ring-surface-container-lowest"
               aria-hidden="true"
             >
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {badgeCount > 99 ? '99+' : badgeCount}
             </motion.span>
           )}
         </AnimatePresence>
+        {unreadCount > 0 && pendingConfirmationCount > 0 && (
+          <span
+            className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full bg-warning ring-2 ring-surface-container-lowest"
+            aria-hidden="true"
+          />
+        )}
       </Button>
 
       <AnimatePresence>
@@ -249,7 +275,10 @@ export const NotificationBell: React.FC = () => {
                   >
                     <AnimatePresence initial={false}>
                       {recent.map((notification, index) => {
-                        const meta = getNotificationMeta(notification);
+                        const paymentIsPending = isPaymentReportedNotification(notification)
+                          ? pendingPaymentIds?.has(notification.relatedId || '') ?? null
+                          : false;
+                        const meta = getNotificationMeta(notification, paymentIsPending === true);
                         const Icon = meta.Icon;
                         return (
                           <motion.li
@@ -305,7 +334,7 @@ export const NotificationBell: React.FC = () => {
                                     </AnimatePresence>
                                   </span>
                                   <span className="mt-0.5 block break-words text-body-xs text-on-surface-variant line-clamp-2">
-                                    {notification.body}
+                                    {notificationDisplayBody(notification, paymentIsPending)}
                                   </span>
                                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     {meta.status && (

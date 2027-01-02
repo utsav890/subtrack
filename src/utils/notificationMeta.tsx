@@ -90,12 +90,20 @@ function actionLabelFor(notification: MemberNotification, event: string): string
   return 'Open';
 }
 
-export function getNotificationMeta(notification: MemberNotification): NotificationMeta {
+export function getNotificationMeta(
+  notification: MemberNotification,
+  isActionablePayment = true,
+): NotificationMeta {
   const event = (notification.eventType ?? '').toLowerCase();
   const actionLabel = actionLabelFor(notification, event);
 
   if (event === 'payment_submitted') {
-    return { Icon: Clock, tone: 'warning', status: 'Pending confirmation', actionLabel };
+    return {
+      Icon: Clock,
+      tone: isActionablePayment ? 'warning' : 'neutral',
+      status: isActionablePayment ? 'Pending confirmation' : null,
+      actionLabel,
+    };
   }
   if (event === 'payment_confirmed') {
     return { Icon: CheckCircle2, tone: 'success', status: 'Confirmed', actionLabel };
@@ -138,6 +146,20 @@ export function getNotificationMeta(notification: MemberNotification): Notificat
     return { Icon: ReceiptText, tone: 'expense', status: null, actionLabel };
   }
   return { Icon: Info, tone: 'neutral', status: null, actionLabel };
+}
+
+export function notificationDisplayBody(
+  notification: MemberNotification,
+  isActionablePayment: boolean | null,
+): string {
+  if (!isPaymentReportedNotification(notification) || isActionablePayment === true) {
+    return notification.body;
+  }
+  const replacement =
+    isActionablePayment === false
+      ? 'This payment is no longer awaiting confirmation.'
+      : 'Payment confirmation status could not be verified.';
+  return notification.body.replace(/awaiting your confirmation\.?/i, replacement);
 }
 
 export function notificationIcon(notification: MemberNotification) {

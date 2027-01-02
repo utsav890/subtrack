@@ -12,7 +12,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Avatar } from '../../components/ui/Avatar';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
-import { formatCurrency, formatRelativeDate, formatMonthDay, pluralize } from '../../utils/format';
+import { formatCurrency, formatDisplayText, formatRelativeDate, formatMonthDay, pluralize } from '../../utils/format';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -220,7 +220,7 @@ export const MemberDashboardPage: React.FC = () => {
         <motion.div variants={sectionVariants}>
           <PageHeading
             title="Dashboard"
-            subtitle={user ? `Welcome back, ${user.name.split(' ')[0]}!` : 'Track your shared expenses'}
+            subtitle={user ? `Welcome back, ${formatDisplayText(user.name.split(' ')[0])}!` : 'Track your shared expenses'}
             actions={
               <>
                 <Button
@@ -580,6 +580,7 @@ export const MemberDashboardPage: React.FC = () => {
                     const obligationCount =
                       settlement.breakdown?.length ?? settlement.settlementIds?.length ?? 0;
                     const status = settlementStatus(settlement);
+                    const awaitingConfirmation = status.label === 'Awaiting confirmation';
                     const headline = isIOwe
                       ? `You owe ${toName}`
                       : isOwedToMe
@@ -629,12 +630,15 @@ export const MemberDashboardPage: React.FC = () => {
                           </div>
                           <Button
                             size="sm"
-                            variant={isIOwe ? 'primary' : 'secondary'}
+                            variant={isIOwe && !awaitingConfirmation ? 'primary' : 'secondary'}
                             className="shrink-0"
                             rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
-                            onClick={() => navigate(target)}
+                            disabled={isIOwe && awaitingConfirmation}
+                            onClick={() => {
+                              if (!awaitingConfirmation) navigate(target);
+                            }}
                           >
-                            {isIOwe ? 'Settle' : 'View'}
+                            {isIOwe ? (awaitingConfirmation ? 'Awaiting' : 'Settle') : 'View'}
                           </Button>
                         </div>
                         <NettedBreakdown
@@ -716,15 +720,16 @@ export const MemberDashboardPage: React.FC = () => {
 
                             <div className="flex items-center gap-gutter-sm mb-gutter-md min-w-0">
                               {shownMembers.length > 0 ? (
-                                <div className="flex items-center -space-x-2 shrink-0">
-                                  {shownMembers.map((member) => (
-                                    <Avatar
-                                      key={member.name}
-                                      name={member.name}
-                                      src={member.avatarUrl}
-                                      size="sm"
-                                      className="ring-2 ring-surface-container-lowest"
-                                    />
+                                <div className="flex items-center -space-x-1 shrink-0">
+                                  {shownMembers.map((member, index) => (
+                                    <span key={`${member.name}-${index}`} className="relative" style={{ zIndex: shownMembers.length - index }}>
+                                      <Avatar
+                                        name={member.name}
+                                        src={member.avatarUrl}
+                                        size="sm"
+                                        className="ring-2 ring-surface-container-lowest"
+                                      />
+                                    </span>
                                   ))}
                                 </div>
                               ) : (
@@ -774,7 +779,7 @@ export const MemberDashboardPage: React.FC = () => {
                                       className="flex items-center justify-between gap-gutter-sm text-body-sm"
                                     >
                                       <span className="text-on-surface-variant truncate">
-                                        {expense.title}
+                                        {formatDisplayText(expense.title)}
                                       </span>
                                       <span className="font-medium text-on-surface money tabular-nums shrink-0">
                                         {formatCurrency(expense.amount)}
@@ -835,8 +840,8 @@ export const MemberDashboardPage: React.FC = () => {
                     key={expense.id}
                     to={`/member/expenses/${expense.id}`}
                     title={expense.title}
-                    meta={`${expense.paidByName ? `Paid by ${expense.paidByName}` : 'Payer unknown'} • ${
-                      expense.groupName || 'Unknown group'
+                    meta={`${expense.paidByName ? `Paid by ${formatDisplayText(expense.paidByName)}` : 'Payer unknown'} • ${
+                      formatDisplayText(expense.groupName || 'Unknown group')
                     } • ${formatRelativeDate(expense.date)}`}
                     category={expense.category}
                     amount={Number(expense.amount || 0)}

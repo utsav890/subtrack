@@ -273,10 +273,10 @@ describe('MemberGroupDetailPage smart settlement grouping', () => {
     renderPage('/member/groups/group-1?tab=expenses');
 
     await waitFor(() => {
-      expect(screen.getByText('My expense')).toBeInTheDocument();
+      expect(screen.getByText('My Expense')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: 'Delete My expense' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete Other expense' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete My Expense' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Other Expense' })).not.toBeInTheDocument();
   });
 
   it('shows the delete action for a group admin on any expense', async () => {
@@ -312,9 +312,9 @@ describe('MemberGroupDetailPage smart settlement grouping', () => {
     renderPage('/member/groups/group-1?tab=expenses');
 
     await waitFor(() => {
-      expect(screen.getByText('Other expense')).toBeInTheDocument();
+      expect(screen.getByText('Other Expense')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: 'Delete Other expense' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Other Expense' })).toBeInTheDocument();
   });
 
   it('disables Settle once a payment is awaiting confirmation', async () => {

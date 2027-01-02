@@ -139,6 +139,8 @@ describe('MonthlyWrappedPage', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     await waitFor(() => expect(screen.getByText(/Payments & net balances/i)).toBeInTheDocument());
     expect(screen.getByText('3 / 5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Actual Payments/ }));
+    expect(screen.getByRole('button', { name: 'Resume auto-advance' })).toBeInTheDocument();
 
     // Touch swipe left -> Scene 4 (Top Highlights)
     const rootDiv = container.firstChild as HTMLElement;
