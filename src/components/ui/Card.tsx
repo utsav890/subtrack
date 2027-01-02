@@ -16,7 +16,7 @@ export const Card: React.FC<CardProps> = ({
   interactive = false,
 }) => {
   const prefersReducedMotion = useReducedMotion();
-  const baseClasses = 'rounded-xl bg-surface-container-lowest transition-[box-shadow,border-color,background-color] duration-200 ease-out';
+  const baseClasses = 'rounded-2xl bg-surface-container-lowest transition-[box-shadow,border-color,background-color] duration-200 ease-out';
   const variantClasses = {
     default: 'border border-outline-variant shadow-card',
     outlined: 'border-2 border-outline-variant shadow-card',
@@ -33,7 +33,8 @@ export const Card: React.FC<CardProps> = ({
       variants={hoverCardVariants}
       initial="rest"
       whileHover={prefersReducedMotion ? undefined : 'hover'}
-      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.988 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
       className={cardClass}
     >
       {children}

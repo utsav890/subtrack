@@ -80,7 +80,11 @@ export const memberPageVariants: Variants = {
 
 export const listItemVariants: Variants = {
   initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.24, ease: pageEase },
+  },
 };
 
 export const memberListItemVariants: Variants = {
@@ -88,13 +92,13 @@ export const memberListItemVariants: Variants = {
   animate: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.16, ease: 'easeOut' },
+    transition: { duration: 0.22, ease: pageEase },
   },
 };
 
 export const hoverCardVariants: Variants = {
   rest: { y: 0 },
-  hover: { y: -2, transition: { duration: 0.14, ease: 'easeOut' } },
+  hover: { y: -2, transition: { type: 'spring', stiffness: 420, damping: 28 } },
 };
 
 export const fadeInVariants: Variants = {
@@ -173,12 +177,9 @@ export const PageWrap: React.FC<{
   return (
     <motion.div
       key={pageKey}
-      initial={false}
+      initial={prefersReducedMotion ? false : 'initial'}
       variants={prefersReducedMotion ? undefined : pageVariants}
       animate="animate"
-      transition={
-        prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }
-      }
       className={className}
     >
       {children}

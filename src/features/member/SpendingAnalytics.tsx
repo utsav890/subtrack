@@ -389,19 +389,20 @@ export const SpendingAnalytics: React.FC = () => {
 
               {week && (
                 <div className="flex items-end gap-1.5 sm:gap-3 h-44" role="group" aria-label="Daily spending bars">
-                  {week.days.map((day) => {
+                  {week.days.map((day, idx) => {
                     const isSelected = selectedDate === day.date;
                     const isFuture = day.isFuture;
                     const height = isFuture
                       ? 0
                       : day.amountPaise > 0
-                        ? Math.max(6, Math.round((day.amountPaise / weekMax) * 100))
-                        : 3;
+                        ? Math.max(8, Math.round((day.amountPaise / weekMax) * 100))
+                        : 4;
                     return (
-                      <button
+                      <motion.button
                         key={day.date}
                         type="button"
                         disabled={isFuture}
+                        whileTap={prefersReducedMotion || isFuture ? undefined : { scale: 0.94 }}
                         aria-pressed={isSelected}
                         aria-label={
                           isFuture
@@ -409,7 +410,7 @@ export const SpendingAnalytics: React.FC = () => {
                             : `${formatDayLong(day.date)}: ${formatCurrency(day.amount)}`
                         }
                         onClick={() => setSelectedDate(isSelected ? null : day.date)}
-                        className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default cursor-pointer group"
+                        className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default cursor-pointer group"
                       >
                         <span
                           className={`text-[10px] leading-none money tabular-nums truncate max-w-full transition-colors ${
@@ -421,39 +422,52 @@ export const SpendingAnalytics: React.FC = () => {
                         <span className="w-full h-28 flex items-end justify-center">
                           {isFuture ? (
                             <span
-                              className="w-full max-w-9 h-full rounded-t-xl border border-dashed border-outline-variant bg-transparent"
+                              className="w-full max-w-8 h-full rounded-full border border-dashed border-outline-variant bg-transparent"
                               aria-hidden="true"
                             />
                           ) : (
                             <motion.span
-                              initial={prefersReducedMotion ? false : { height: 0 }}
-                              animate={{ height: `${height}%` }}
+                              initial={prefersReducedMotion ? false : { height: 0, opacity: 0.4 }}
+                              animate={{ height: `${height}%`, opacity: 1 }}
                               transition={
-                                prefersReducedMotion ? { duration: 0 } : { duration: 0.4, ease: EASE }
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : {
+                                      type: 'spring',
+                                      stiffness: 300,
+                                      damping: 26,
+                                      delay: idx * 0.03,
+                                    }
                               }
-                              className={`block w-full max-w-9 rounded-t-xl transition-colors ${
+                              className={`block w-full max-w-8 rounded-full transition-colors ${
                                 isSelected
-                                  ? 'bg-sage-strong'
+                                  ? 'bg-sage-strong shadow-sm'
                                   : day.amountPaise > 0
-                                    ? 'bg-sky-strong/55 group-hover:bg-sky-strong/80'
-                                    : 'bg-outline-variant'
+                                    ? 'bg-sky-strong/55 group-hover:bg-sky-strong/85'
+                                    : 'bg-outline-variant/80'
                               }`}
                               aria-hidden="true"
                             />
                           )}
                         </span>
                         <span
-                          className={`text-[11px] leading-none ${
+                          className={`text-[11px] leading-none transition-colors ${
                             isSelected ? 'font-semibold text-on-surface' : 'text-on-surface-variant'
                           }`}
                         >
                           {formatWeekday(day.date).slice(0, 1)}
                           <span className="sr-only"> {formatDayLabel(day.date)}</span>
                         </span>
-                        <span className="text-[10px] leading-none text-on-surface-variant tabular-nums">
+                        <span
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] leading-none tabular-nums transition-colors ${
+                            isSelected
+                              ? 'bg-sage-strong text-white font-semibold shadow-sm'
+                              : 'text-on-surface-variant'
+                          }`}
+                        >
                           {dayNumber(day.date)}
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -462,35 +476,71 @@ export const SpendingAnalytics: React.FC = () => {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={selectedDate ?? 'none'}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
-                  className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-sm"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.99 }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: 'spring', stiffness: 360, damping: 28 }
+                  }
+                  className="rounded-2xl border border-outline-variant bg-surface-container-low p-gutter-md"
                 >
                   {selectedDay ? (
                     <div className="space-y-gutter-sm">
                       <div className="flex items-center justify-between gap-gutter-sm">
-                        <p className="flex items-center gap-2 text-body-sm font-medium text-on-surface min-w-0">
-                          <CalendarDays className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                          <span className="truncate">{formatDayLong(selectedDay.date)}</span>
-                        </p>
-                        <p className="text-title-md font-title text-on-surface money tabular-nums shrink-0">
-                          {formatCurrency(selectedDay.amount)}
-                        </p>
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 text-body-xs font-label uppercase tracking-wider text-on-surface-variant min-w-0">
+                            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{formatDayLong(selectedDay.date)}</span>
+                          </p>
+                          <p className="mt-0.5 text-headline-md font-display text-on-surface money tabular-nums">
+                            {formatCurrency(selectedDay.amount)}
+                          </p>
+                        </div>
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { scale: 0.75, opacity: 0, rotate: -6 }}
+                          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 380, damping: 22 }
+                          }
+                          className="shrink-0"
+                        >
+                          <FinIllustration
+                            kind={
+                              selectedExpenses[0]?.category
+                                ? categoryArt(selectedExpenses[0].category).kind
+                                : 'coins'
+                            }
+                            animated
+                            className="w-12 h-12"
+                          />
+                        </motion.div>
                       </div>
                       {selectedExpenses.length > 0 ? (
-                        <div className="space-y-0.5">
-                          {selectedExpenses.map((expense) => (
-                            <TransactionRow
+                        <div className="space-y-0.5 pt-1">
+                          {selectedExpenses.map((expense, idx) => (
+                            <motion.div
                               key={expense.id}
-                              to={`/member/expenses/${expense.id}`}
-                              title={expense.title}
-                              meta={expense.groupName}
-                              category={expense.category}
-                              amount={expense.amount}
-                              tone="expense"
-                            />
+                              initial={prefersReducedMotion ? false : { opacity: 0, x: -8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={
+                                prefersReducedMotion
+                                  ? { duration: 0 }
+                                  : { duration: 0.22, delay: idx * 0.04, ease: EASE }
+                              }
+                            >
+                              <TransactionRow
+                                to={`/member/expenses/${expense.id}`}
+                                title={expense.title}
+                                meta={expense.groupName}
+                                category={expense.category}
+                                amount={expense.amount}
+                                tone="expense"
+                              />
+                            </motion.div>
                           ))}
                         </div>
                       ) : (

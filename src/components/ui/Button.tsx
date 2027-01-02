@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'destructive';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
@@ -27,10 +27,10 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-8 min-h-11 px-gutter-md text-label-lg font-label rounded-md gap-gutter-sm sm:min-h-0',
-  md: 'h-10 min-h-11 px-gutter-lg text-label-lg font-label rounded-md gap-gutter-sm sm:min-h-0',
-  lg: 'h-11 min-h-11 px-gutter-xl text-label-lg font-label rounded-md gap-gutter-sm',
-  icon: 'h-10 w-10 min-h-11 min-w-11 p-0 rounded-md justify-center sm:min-h-0 sm:min-w-0',
+  sm: 'h-8 min-h-11 px-gutter-md text-label-lg font-label rounded-xl gap-gutter-sm sm:min-h-0',
+  md: 'h-10 min-h-11 px-gutter-lg text-label-lg font-label rounded-xl gap-gutter-sm sm:min-h-0',
+  lg: 'h-11 min-h-11 px-gutter-xl text-label-lg font-label rounded-xl gap-gutter-sm',
+  icon: 'h-10 w-10 min-h-11 min-w-11 p-0 rounded-xl justify-center sm:min-h-0 sm:min-w-0',
 };
 
 const Spinner = ({ className = '' }: { className?: string }) => (
@@ -66,6 +66,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
+    const prefersReducedMotion = useReducedMotion();
     const isDisabled = disabled || loading;
     const effectiveLeftIcon = icon || leftIcon;
 
@@ -75,8 +76,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={loading || undefined}
-        whileHover={isDisabled ? undefined : { scale: 1.02 }}
-        whileTap={isDisabled ? undefined : { scale: 0.98 }}
+        whileHover={isDisabled || prefersReducedMotion ? undefined : { scale: 1.015 }}
+        whileTap={isDisabled || prefersReducedMotion ? undefined : { scale: 0.97 }}
+        transition={{ type: 'spring', stiffness: 450, damping: 28 }}
         className={[
           'inline-flex items-center justify-center whitespace-nowrap transition-colors duration-state-change outline-none select-none cursor-pointer',
           'disabled:bg-surface-container-high disabled:text-on-surface-variant disabled:border-outline-variant disabled:opacity-100 disabled:cursor-not-allowed',

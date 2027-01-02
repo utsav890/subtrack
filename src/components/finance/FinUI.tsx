@@ -269,21 +269,35 @@ export const TransactionRow: React.FC<{
     </div>
   );
 
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const base =
     'flex items-center gap-3 rounded-xl px-2.5 py-2.5 min-h-11 transition-colors hover:bg-surface-container-low';
 
   if (to) {
     return (
-      <Link to={to} className={base}>
-        {content}
-      </Link>
+      <motion.div
+        whileHover={prefersReducedMotion ? undefined : { x: 2 }}
+        whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+      >
+        <Link to={to} className={base}>
+          {content}
+        </Link>
+      </motion.div>
     );
   }
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={`w-full text-left ${base}`}>
+      <motion.button
+        type="button"
+        onClick={onClick}
+        whileHover={prefersReducedMotion ? undefined : { x: 2 }}
+        whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+        className={`w-full text-left cursor-pointer ${base}`}
+      >
         {content}
-      </button>
+      </motion.button>
     );
   }
   return <div className={base}>{content}</div>;
