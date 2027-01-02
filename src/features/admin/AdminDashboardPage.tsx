@@ -70,10 +70,10 @@ type MetricTone = 'mint' | 'peach' | 'sky' | 'lavender';
 
 const METRIC_TONES: MetricTone[] = ['peach', 'mint', 'sky', 'lavender'];
 const METRIC_TONE_TEXT: Record<MetricTone, { label: string; value: string; note: string; icon: string }> = {
-  mint: { label: 'text-on-mint/75', value: 'text-on-mint', note: 'text-on-mint/75', icon: 'bg-white/45 text-on-mint' },
-  peach: { label: 'text-on-peach/75', value: 'text-on-peach', note: 'text-on-peach/75', icon: 'bg-white/45 text-on-peach' },
-  sky: { label: 'text-on-sky/75', value: 'text-on-sky', note: 'text-on-sky/75', icon: 'bg-white/45 text-on-sky' },
-  lavender: { label: 'text-on-lavender/75', value: 'text-on-lavender', note: 'text-on-lavender/75', icon: 'bg-white/45 text-on-lavender' },
+  mint: { label: 'text-on-mint/90', value: 'text-on-mint', note: 'text-on-mint/80', icon: 'bg-white/65 dark:bg-black/25 text-on-mint' },
+  peach: { label: 'text-on-peach/90', value: 'text-on-peach', note: 'text-on-peach/80', icon: 'bg-white/65 dark:bg-black/25 text-on-peach' },
+  sky: { label: 'text-on-sky/90', value: 'text-on-sky', note: 'text-on-sky/80', icon: 'bg-white/65 dark:bg-black/25 text-on-sky' },
+  lavender: { label: 'text-on-lavender/90', value: 'text-on-lavender', note: 'text-on-lavender/80', icon: 'bg-white/65 dark:bg-black/25 text-on-lavender' },
 };
 
 const statusPill: Record<Tone, string> = {

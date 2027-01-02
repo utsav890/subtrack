@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { PageWrap, StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { apiClient } from '../../services/apiClient';
@@ -148,57 +150,59 @@ export const AddGroupMemberPage: React.FC = () => {
       )}
 
       {pageState === 'ready' && (
-        <div className="add-member-page__layout">
-          <header className="add-member-page__intro">
-            <p className="add-member-page__eyebrow">MEMBERS / ADD</p>
-            <h1>Good groups start with the right people.</h1>
-            <p className="add-member-page__lede">
-              Add someone who already uses SubTrack. They’ll get access to this group right away.
-            </p>
-            <div className="add-member-page__note">
-              <Users className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <p>
-                <strong>Existing accounts only.</strong>
-                <span> New here? They’ll need to create an account before you can add them.</span>
+        <PageWrap className="add-member-page__layout">
+          <StaggerGroup respectReducedMotion className="contents">
+            <motion.header variants={memberListItemVariants} className="add-member-page__intro">
+              <p className="add-member-page__eyebrow">MEMBERS / ADD</p>
+              <h1>Good groups start with the right people.</h1>
+              <p className="add-member-page__lede">
+                Add someone who already uses SubTrack. They’ll get access to this group right away.
               </p>
-            </div>
-          </header>
+              <div className="add-member-page__note">
+                <Users className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <p>
+                  <strong>Existing accounts only.</strong>
+                  <span> New here? They’ll need to create an account before you can add them.</span>
+                </p>
+              </div>
+            </motion.header>
 
-          <form className="add-member-page__form" onSubmit={handleSubmit}>
-            <p className="add-member-page__form-label">ADDING TO</p>
-            <h2>{groupName}</h2>
-            <label htmlFor="add-member-email">SubTrack account email</label>
-            <p id="add-member-email-help" className="add-member-page__help">
-              We’ll match the account by email. You can paste it here.
-            </p>
-            <input
-              id="add-member-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                if (emailError) setEmailError('');
-              }}
-              aria-invalid={Boolean(emailError)}
-              aria-describedby="add-member-email-help add-member-email-error"
-            />
-            <p id="add-member-email-error" className="add-member-page__field-error" aria-live="polite">
-              {emailError}
-            </p>
-            <p className="add-member-page__request-error" role="alert" aria-live="polite">
-              {requestError}
-            </p>
-            <Button type="submit" size="lg" loading={submitting} className="add-member-page__submit">
-              Add member to group
-            </Button>
-            <p className="add-member-page__fine-print">
-              They’ll appear in the Members list and receive an in-app notification.
-            </p>
-          </form>
-        </div>
+            <motion.form variants={memberListItemVariants} className="add-member-page__form" onSubmit={handleSubmit}>
+              <p className="add-member-page__form-label">ADDING TO</p>
+              <h2>{groupName}</h2>
+              <label htmlFor="add-member-email">SubTrack account email</label>
+              <p id="add-member-email-help" className="add-member-page__help">
+                We’ll match the account by email. You can paste it here.
+              </p>
+              <input
+                id="add-member-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (emailError) setEmailError('');
+                }}
+                aria-invalid={Boolean(emailError)}
+                aria-describedby="add-member-email-help add-member-email-error"
+              />
+              <p id="add-member-email-error" className="add-member-page__field-error" aria-live="polite">
+                {emailError}
+              </p>
+              <p className="add-member-page__request-error" role="alert" aria-live="polite">
+                {requestError}
+              </p>
+              <Button type="submit" size="lg" loading={submitting} className="add-member-page__submit">
+                Add member to group
+              </Button>
+              <p className="add-member-page__fine-print">
+                They’ll appear in the Members list and receive an in-app notification.
+              </p>
+            </motion.form>
+          </StaggerGroup>
+        </PageWrap>
       )}
     </div>
   );

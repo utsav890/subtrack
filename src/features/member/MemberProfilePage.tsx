@@ -222,7 +222,7 @@ export const MemberProfilePage: React.FC = () => {
     apiClient
       .getMyNotificationPreferences()
       .then(({ preferences: loaded }) => {
-        if (active) setPreferences(loaded);
+        if (active && loaded) setPreferences((prev) => ({ ...prev, ...loaded }));
       })
       .catch((err) => {
         if (active) {

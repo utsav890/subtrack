@@ -31,8 +31,9 @@ export const PastelPanel: React.FC<{
   </div>
 );
 
-/** Soft decorative blobs for hero cards. Purely decorative. */
+/** Soft decorative blobs for hero cards with subtle live breathing motion. Purely decorative. */
 export const PastelDecoration: React.FC<{ tone?: IllustrationTone }> = ({ tone = 'mint' }) => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const dot =
     tone === 'peach'
       ? 'bg-peach-strong'
@@ -43,10 +44,26 @@ export const PastelDecoration: React.FC<{ tone?: IllustrationTone }> = ({ tone =
           : 'bg-sage-strong';
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <span className={`absolute -right-10 -top-12 h-40 w-40 rounded-full ${dot} opacity-[0.10]`} />
-      <span className={`absolute -bottom-16 -left-10 h-36 w-36 rounded-full ${dot} opacity-[0.08]`} />
-      <span className={`absolute right-16 top-8 h-2.5 w-2.5 rounded-full ${dot} opacity-30`} />
-      <span className={`absolute right-8 top-20 h-1.5 w-1.5 rounded-full ${dot} opacity-40`} />
+      <motion.span
+        className={`absolute -right-8 -top-10 h-28 w-28 sm:h-36 sm:w-36 rounded-full ${dot} opacity-[0.07]`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1], x: [0, 5, 0], y: [0, -4, 0] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.span
+        className={`absolute -bottom-12 -left-8 h-24 w-24 sm:h-32 sm:w-32 rounded-full ${dot} opacity-[0.06]`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.06, 1], x: [0, -4, 0], y: [0, 4, 0] }}
+        transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.span
+        className={`absolute right-12 top-6 h-2 w-2 rounded-full ${dot} opacity-25`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.35, 1], opacity: [0.22, 0.45, 0.22] }}
+        transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.span
+        className={`absolute right-6 top-16 h-1.5 w-1.5 rounded-full ${dot} opacity-30`}
+        animate={prefersReducedMotion ? undefined : { scale: [1, 1.3, 1], opacity: [0.25, 0.5, 0.25] }}
+        transition={{ duration: 5.4, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
+      />
     </div>
   );
 };

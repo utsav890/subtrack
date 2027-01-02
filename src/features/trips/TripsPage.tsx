@@ -10,7 +10,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Input, Select, Textarea } from '../../components/ui/FormControls';
-import { StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
+import { StaggerGroup, memberListItemVariants, PageWrap } from '../../components/ui/Motion';
+import { PastelPanel, PastelDecoration } from '../../components/finance/FinUI';
 import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
@@ -226,7 +227,7 @@ export const TripsPage: React.FC = () => {
   const hasTrips = (data?.trips ?? []).length > 0;
 
   return (
-    <div className="space-y-gutter-lg sm:space-y-gutter-xl">
+    <PageWrap className="space-y-gutter-lg sm:space-y-gutter-xl">
       <PageHeading
         title="Trip Mode"
         subtitle="Plan trips, split costs with your group, and settle up after."
@@ -251,27 +252,29 @@ export const TripsPage: React.FC = () => {
         <LoadingSkeleton variant="overview" />
       ) : (
         <>
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-gutter-sm sm:gap-gutter-md">
+          <StaggerGroup respectReducedMotion className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-gutter-sm sm:gap-gutter-md">
             {[
-              { label: 'Total trip spending', value: formatCurrency((totals?.totalTripSpendingPaise ?? 0) / 100), Icon: TrendingUp },
-              { label: 'Your contribution', value: formatCurrency((totals?.totalContributionPaise ?? 0) / 100), Icon: Wallet },
+              { label: 'Total trip spending', value: formatCurrency((totals?.totalTripSpendingPaise ?? 0) / 100), Icon: TrendingUp, tone: 'sky' as const },
+              { label: 'Your contribution', value: formatCurrency((totals?.totalContributionPaise ?? 0) / 100), Icon: Wallet, tone: 'peach' as const },
               {
                 label: 'Outstanding trip balance',
                 value: `${(totals?.outstandingTripBalancePaise ?? 0) > 0 ? '+' : (totals?.outstandingTripBalancePaise ?? 0) < 0 ? '-' : ''}${formatCurrency(Math.abs(totals?.outstandingTripBalancePaise ?? 0) / 100)}`,
                 Icon: Luggage,
+                tone: 'mint' as const,
               },
-            ].map(({ label, value, Icon }) => (
-              <Card key={label}>
-                <CardContent className="p-gutter-md sm:p-gutter-lg">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-label-sm font-label text-on-surface-variant">{label}</p>
-                    <Icon className="h-4 w-4 shrink-0 text-on-surface-variant" aria-hidden="true" />
+            ].map(({ label, value, Icon, tone }) => (
+              <motion.div key={label} variants={memberListItemVariants}>
+                <PastelPanel tone={tone} className="p-gutter-md sm:p-gutter-lg shadow-card h-full">
+                  <PastelDecoration tone={tone} />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <p className="text-label-sm font-label opacity-80">{label}</p>
+                    <Icon className="h-4 w-4 shrink-0 opacity-75" aria-hidden="true" />
                   </div>
-                  <p className="text-2xl font-display text-on-surface money tabular-nums mt-1 break-words">{value}</p>
-                </CardContent>
-              </Card>
+                  <p className="relative text-2xl font-display money tabular-nums mt-1 break-words">{value}</p>
+                </PastelPanel>
+              </motion.div>
             ))}
-          </div>
+          </StaggerGroup>
 
           {!hasTrips ? (
             <Card>
@@ -432,6 +435,6 @@ export const TripsPage: React.FC = () => {
           </div>
         </form>
       </Modal>
-    </div>
+    </PageWrap>
   );
 };

@@ -279,8 +279,8 @@ export const MemberDashboardPage: React.FC = () => {
                   showPlusSign
                   className="mt-gutter-sm block text-display-lg-mobile sm:text-display-lg font-display money tabular-nums break-words text-on-mint"
                 />
-                <p className="mt-1 text-body-sm text-on-mint/85">{netLabel(netBalance)}</p>
-                <p className="mt-0.5 text-body-xs text-on-mint/75">
+                <p className="mt-1 text-body-sm font-medium text-on-mint/90">{netLabel(netBalance)}</p>
+                <p className="mt-0.5 text-body-xs text-on-mint/85">
                   This is what groups owe you minus what you owe. It is not cash in a wallet.
                   Pending confirmations are listed separately below and are not included until confirmed.
                 </p>
@@ -292,26 +292,38 @@ export const MemberDashboardPage: React.FC = () => {
               />
             </div>
             <div className="relative mt-gutter-md grid grid-cols-2 gap-gutter-sm md:max-w-[420px]">
-              <div className="rounded-xl bg-white/60 p-gutter-sm min-w-0 dark:bg-black/25">
-                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/80">
+              <motion.div
+                whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="rounded-xl bg-white/75 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
+              >
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/85">
                   <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">You are owed</span>
                 </div>
-                <p className="mt-1 text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words">
-                  {formatCurrency(totalOwed)}
-                </p>
-                <p className="text-body-xs text-on-mint/70 mt-0.5">From all groups</p>
-              </div>
-              <div className="rounded-xl bg-white/60 p-gutter-sm min-w-0 dark:bg-black/25">
-                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/80">
+                <AnimatedCurrency
+                  value={totalOwed}
+                  className="mt-1 block text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words"
+                />
+                <p className="text-body-xs text-on-mint/75 mt-0.5">From all groups</p>
+              </motion.div>
+              <motion.div
+                whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="rounded-xl bg-white/75 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
+              >
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/85">
                   <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">You owe</span>
                 </div>
-                <p className="mt-1 text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words">
-                  {formatCurrency(totalOwe)}
-                </p>
-                <p className="text-body-xs text-on-mint/70 mt-0.5">To all groups</p>
-              </div>
+                <AnimatedCurrency
+                  value={totalOwe}
+                  className="mt-1 block text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words"
+                />
+                <p className="text-body-xs text-on-mint/75 mt-0.5">To all groups</p>
+              </motion.div>
             </div>
           </PastelPanel>
         </motion.div>
@@ -349,10 +361,11 @@ export const MemberDashboardPage: React.FC = () => {
               <div className="flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
                 <div className="flex items-end justify-between gap-gutter-sm">
                   <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-peach/75">Personal expenses</p>
-                    <p className="text-headline-lg font-display text-on-peach money tabular-nums break-words">
-                      {formatCurrency(personalSpent)}
-                    </p>
+                    <p className="text-label-sm font-label text-on-peach/85">Personal expenses</p>
+                    <AnimatedCurrency
+                      value={personalSpent}
+                      className="block text-headline-lg font-display text-on-peach money tabular-nums break-words"
+                    />
                   </div>
                   <div className="w-24 sm:w-28 shrink-0 text-peach-strong">
                     <Sparkline values={(insights?.monthly ?? []).map((row) => row.amount)} height={34} />
@@ -403,10 +416,11 @@ export const MemberDashboardPage: React.FC = () => {
                 {personalBudget > 0 ? (
                   <>
                     <div>
-                      <p className="text-label-sm font-label text-on-mint/75">Budget target</p>
-                      <p className="text-headline-lg font-display text-on-mint money tabular-nums break-words">
-                        {formatCurrency(personalBudget)}
-                      </p>
+                      <p className="text-label-sm font-label text-on-mint/85">Budget target</p>
+                      <AnimatedCurrency
+                        value={personalBudget}
+                        className="block text-headline-lg font-display text-on-mint money tabular-nums break-words"
+                      />
                     </div>
                     <SegmentedProgress percent={utilization} label="Budget used" tone="mint" />
                     <div className="flex items-center justify-between gap-gutter-sm text-body-xs">
