@@ -1,5 +1,6 @@
 import React from 'react';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { SubTrackLogo } from './SubTrackLogo';
 
 export interface AppLoaderProps {
   /** Short status text shown under the mark. */
@@ -17,19 +18,7 @@ const LoaderMark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
     >
       <span className="app-loader-glow absolute -inset-3 rounded-full bg-accent/30 blur-xl" />
       <span className="app-loader-ring absolute -inset-1 rounded-full border-2 border-transparent border-t-primary border-r-primary/40" />
-      <span
-        className={`relative flex items-center justify-center rounded-2xl bg-primary text-on-primary shadow-popover ${
-          isSmall ? 'h-11 w-11' : 'h-16 w-16'
-        }`}
-      >
-        <span
-          className={`font-display font-bold tracking-tight ${
-            isSmall ? 'text-xs' : 'text-lg'
-          }`}
-        >
-          ST
-        </span>
-      </span>
+      <SubTrackLogo size={isSmall ? 'md' : 'lg'} className="shadow-popover" />
     </div>
   );
 };

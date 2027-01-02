@@ -397,7 +397,7 @@ export const PersonalExpensesPage: React.FC = () => {
                       className="flex items-center justify-between gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0"
                     >
                       <div className="flex items-center gap-gutter-md min-w-0 flex-1">
-                        <IllustrationBadge category={expense.category} size="md" />
+                        <IllustrationBadge category={expense.category} title={expense.title} size="md" />
                         <div className="min-w-0">
                           <p className="text-body-md font-medium text-on-surface break-words">{expense.title}</p>
                           <p className="text-body-sm text-on-surface-variant">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
-import { FinIllustration } from '../../components/illustrations/FinIllustrations';
+import { SubTrackLogo } from '../../components/ui/SubTrackLogo';
 
 const authContainer: Variants = {
   hidden: { opacity: 1 },
@@ -69,12 +69,16 @@ export const AuthLayout: React.FC<{
         <motion.div variants={authItem} className="flex flex-col items-center text-center">
           <motion.div
             variants={authMark}
-            className="relative h-20 w-20 rounded-2xl bg-mint flex items-center justify-center mb-3 shadow-card"
+            className="relative flex items-center justify-center mb-3"
           >
-            <FinIllustration kind="wallet" animated className="h-16 w-16" />
+            <div
+              aria-hidden="true"
+              className="absolute -inset-2 rounded-3xl bg-accent/25 blur-lg"
+            />
+            <SubTrackLogo size="xl" animated />
             <span
               aria-hidden="true"
-              className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-surface"
+              className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-accent ring-2 ring-surface"
             />
           </motion.div>
           <span className="text-sm font-semibold text-on-surface font-display">SubTrack</span>

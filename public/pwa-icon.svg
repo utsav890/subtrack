@@ -1,7 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#171923"/>
-  <rect x="82" y="130" width="348" height="252" rx="42" fill="#C9F36A"/>
-  <path d="M82 196h348" fill="none" stroke="#171923" stroke-width="24"/>
-  <path d="M314 251h116v80H314a40 40 0 0 1 0-80Z" fill="#171923"/>
-  <circle cx="337" cy="291" r="9" fill="#C9F36A"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="st-bg" cx="32%" cy="24%" r="82%">
+      <stop offset="0%" stop-color="#1E4D38"/>
+      <stop offset="55%" stop-color="#133325"/>
+      <stop offset="100%" stop-color="#0B1F16"/>
+    </radialGradient>
+    <linearGradient id="st-lime" x1="156" y1="154" x2="342" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9FA84"/>
+      <stop offset="100%" stop-color="#B8EB4B"/>
+    </linearGradient>
+    <linearGradient id="st-cream" x1="170" y1="358" x2="356" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DCEFE2"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <radialGradient id="st-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C9F36A" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#C9F36A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed background for maskable PWA icons -->
+  <rect width="512" height="512" fill="url(#st-bg)"/>
+
+  <!-- Soft ambient glow -->
+  <circle cx="200" cy="160" r="210" fill="url(#st-glow)"/>
+
+  <!-- Lower split-track ribbon (mint cream) -->
+  <path
+    d="M 170 358 H 290 C 334 358 356 334 356 307 C 356 280 334 256 290 256 H 244"
+    stroke="url(#st-cream)"
+    stroke-width="48"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Depth cut where upper ribbon overlaps -->
+  <path
+    d="M 248 256 H 274"
+    stroke="#102C1F"
+    stroke-width="64"
+    stroke-linecap="round"
+  />
+
+  <!-- Upper split-track ribbon (luminous lime) -->
+  <path
+    d="M 342 154 H 222 C 178 154 156 178 156 205 C 156 232 178 256 222 256 H 268"
+    stroke="url(#st-lime)"
+    stroke-width="48"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>

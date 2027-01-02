@@ -638,7 +638,8 @@ export const AdminExpensesPage: React.FC = () => {
                         <div className="w-9 h-9 rounded-xl bg-peach text-on-peach flex items-center justify-center shrink-0 mt-0.5">
                           <CategoryIcon
                             category={expense.category}
-                            className="h-4 w-4"
+                            title={expense.title}
+                            className="h-5 w-5"
                             aria-hidden="true"
                           />
                         </div>

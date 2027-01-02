@@ -72,10 +72,11 @@ export const PastelDecoration: React.FC<{ tone?: IllustrationTone }> = ({ tone =
 export const IllustrationBadge: React.FC<{
   kind?: IllustrationKind;
   category?: string | null;
+  title?: string | null;
   tone?: IllustrationTone;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
-}> = ({ kind, category, tone, size = 'md', className = '' }) => {
+}> = ({ kind, category, title, tone, size = 'md', className = '' }) => {
   const art = category ? categoryArt(category) : null;
   const resolvedKind = kind || art?.kind || 'coins';
   const resolvedTone = tone || art?.tone || 'cream';
@@ -86,8 +87,8 @@ export const IllustrationBadge: React.FC<{
       className={`inline-flex items-center justify-center shrink-0 ${illustrationToneClasses[resolvedTone]} ${box} ${className}`}
       aria-hidden="true"
     >
-      {category ? (
-        <CategoryIcon category={category} className="h-4/5 w-4/5 text-current opacity-80" />
+      {category || title ? (
+        <CategoryIcon category={category} title={title} className="h-4/5 w-4/5 text-current opacity-90" />
       ) : (
         <FinIllustration kind={resolvedKind} className="h-full w-full" />
       )}
@@ -263,8 +264,8 @@ export const TransactionRow: React.FC<{
   const content = (
     <div className="flex items-center gap-gutter-sm min-w-0 flex-1">
       <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${config.tile}`}>
-        {category ? (
-          <CategoryIcon category={category} className="h-[18px] w-[18px]" aria-hidden="true" />
+        {category || tone === 'expense' ? (
+          <CategoryIcon category={category} title={title} className="h-[22px] w-[22px]" aria-hidden="true" />
         ) : ToneIcon ? (
           <ToneIcon className="h-[18px] w-[18px]" aria-hidden="true" />
         ) : (

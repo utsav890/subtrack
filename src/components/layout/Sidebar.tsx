@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../types/domain';
 import { AnimatePresence, motion } from 'framer-motion';
 import { slideInRight } from '../motion/MotionPrimitives';
+import { SubTrackLogo } from '../ui/SubTrackLogo';
 import {
   Banknote,
   CalendarClock,
@@ -98,13 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ].join(' ')}
       >
         <div className="flex items-center gap-gutter-sm min-w-0">
-          <div
-            className={[
-              'w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0',
-            ].join(' ')}
-          >
-            <span className="text-[10px] font-bold text-on-primary">S</span>
-          </div>
+          <SubTrackLogo size="sm" />
           {!collapsed && (
             <div className="min-w-0">
               <span

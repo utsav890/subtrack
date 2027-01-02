@@ -130,53 +130,66 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-gutter-md min-w-0">
         <Card className="lg:col-span-3 min-w-0">
           <CardHeader className="py-gutter-md">
-            <div className="flex items-center gap-gutter-sm min-w-0">
-              <Wallet className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-              <span className="text-title-sm font-title text-on-surface">Monthly spending overview</span>
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div className="flex items-center gap-gutter-sm min-w-0">
+                <span className="h-8 w-8 rounded-lg bg-mint text-on-mint flex items-center justify-center shrink-0">
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-title-sm font-title text-on-surface">Monthly spending overview</span>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label text-on-surface-variant shrink-0">
+                {insightsMonthLabel(insights.month)}
+              </span>
             </div>
           </CardHeader>
-          <CardContent className="space-y-gutter-md">
+          <CardContent className="space-y-gutter-sm">
             <div className="grid grid-cols-2 gap-gutter-sm">
-              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-sm min-w-0">
+              <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/40 p-gutter-sm min-w-0">
                 <p className="text-label-sm font-label text-on-surface-variant">Your expense share</p>
                 <p className="mt-1 text-title-lg font-display text-on-surface money tabular-nums break-words">
                   {formatCurrency(current.personalShare)}
                 </p>
                 <p className="text-body-xs text-on-surface-variant mt-0.5">Your share of group expenses</p>
               </div>
-              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-sm min-w-0">
+              <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/40 p-gutter-sm min-w-0">
                 <p className="text-label-sm font-label text-on-surface-variant">Total paid by you</p>
                 <p className="mt-1 text-title-lg font-display text-on-surface money tabular-nums break-words">
                   {formatCurrency(current.totalPaid)}
                 </p>
                 <p className="text-body-xs text-on-surface-variant mt-0.5">Group expenses you paid in full</p>
               </div>
-              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-sm min-w-0">
-                <p className="flex items-center gap-1 text-label-sm font-label text-on-surface-variant">
+              <div className="rounded-xl border border-mint/80 bg-mint/45 dark:bg-mint/40 p-gutter-sm min-w-0">
+                <p className="flex items-center gap-1 text-label-sm font-label text-on-mint/90">
                   <ArrowDownLeft className="h-3.5 w-3.5 text-success shrink-0" aria-hidden="true" />
                   Owed to you
                 </p>
-                <p className="mt-1 text-title-md font-title text-success money tabular-nums break-words">
+                <p className="mt-1 text-title-md font-display text-on-mint money tabular-nums break-words">
                   {formatCurrency(totalOwed)}
                 </p>
               </div>
-              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-sm min-w-0">
-                <p className="flex items-center gap-1 text-label-sm font-label text-on-surface-variant">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-danger shrink-0" aria-hidden="true" />
+              <div className="rounded-xl border border-peach/80 bg-peach/45 dark:bg-peach/40 p-gutter-sm min-w-0">
+                <p className="flex items-center gap-1 text-label-sm font-label text-on-peach/90">
+                  <ArrowUpRight className="h-3.5 w-3.5 text-text-danger shrink-0" aria-hidden="true" />
                   You owe
                 </p>
-                <p className="mt-1 text-title-md font-title text-danger money tabular-nums break-words">
+                <p className="mt-1 text-title-md font-display text-on-peach money tabular-nums break-words">
                   {formatCurrency(totalOwe)}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-gutter-sm rounded-xl bg-surface-container-low p-gutter-sm">
-              <span className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center shrink-0">
+            <div className="flex items-start gap-gutter-sm rounded-xl border border-outline-variant/70 bg-surface-container-low/80 dark:bg-surface-container/40 p-gutter-sm">
+              <span
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  previous.hasData && compared !== null && compared <= 0
+                    ? 'bg-mint text-on-mint'
+                    : 'bg-surface-container-high text-on-surface-variant'
+                }`}
+              >
                 {previous.hasData && compared !== null && compared <= 0 ? (
-                  <TrendingDown className="h-4 w-4 text-success" aria-hidden="true" />
+                  <TrendingDown className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <TrendingUp className="h-4 w-4 text-on-surface-variant" aria-hidden="true" />
+                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
                 )}
               </span>
               <div className="min-w-0 text-body-sm">
@@ -188,7 +201,7 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                   ) : (
                     <p className="text-on-surface">
                       Recorded spending is{' '}
-                      <span className={compared <= 0 ? 'font-medium text-success' : 'font-medium text-danger'}>
+                      <span className={compared <= 0 ? 'font-semibold text-success' : 'font-semibold text-text-danger'}>
                         {compared === 0 ? 'the same as' : `${Math.abs(compared)}% ${compared < 0 ? 'lower' : 'higher'} than`}
                       </span>{' '}
                       last month.
@@ -211,17 +224,27 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
 
         <Card className="lg:col-span-2 min-w-0 h-full">
           <CardHeader className="py-gutter-md">
-            <div className="flex items-center gap-gutter-sm min-w-0">
-              <Lightbulb className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-              <span className="text-title-sm font-title text-on-surface">Smart observations</span>
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div className="flex items-center gap-gutter-sm min-w-0">
+                <span className="h-8 w-8 rounded-lg bg-cream text-on-cream flex items-center justify-center shrink-0">
+                  <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-title-sm font-title text-on-surface">Smart observations</span>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label text-on-surface-variant shrink-0 tabular-nums">
+                {observations.slice(0, 6).length} {pluralize(observations.slice(0, 6).length, 'note')}
+              </span>
             </div>
           </CardHeader>
           <CardContent>
-            <ul className="space-y-2.5">
+            <ul className="space-y-2">
               {observations.slice(0, 6).map((text) => (
-                <li key={text} className="flex items-start gap-2 text-body-sm text-on-surface-variant">
-                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
-                  <span className="break-words">{text}</span>
+                <li
+                  key={text}
+                  className="flex items-start gap-2.5 rounded-xl border border-outline-variant/70 bg-surface-container-low/75 dark:bg-surface-container/40 px-3 py-2.5 text-body-sm text-on-surface"
+                >
+                  <span className="mt-1.5 w-2 h-2 rounded-full bg-sage-strong shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words leading-snug">{text}</span>
                 </li>
               ))}
             </ul>

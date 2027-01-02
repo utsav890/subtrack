@@ -7,9 +7,18 @@ import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Input, Select, Toggle } from '../../components/ui/FormControls';
-import { Shield, Bell, Database, Globe, Info } from 'lucide-react';
+import { Shield, Bell, Database, Globe, Info, Sparkles, Upload, Trash2, Plus } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { apiClient } from '../../services/apiClient';
 import { APP_VERSION, APP_BUILD_ID, APP_NAME } from '../../lib/appVersion';
+import { CategoryIcon } from '../../components/ui/CategoryIcon';
+import {
+  addCustomExpenseIcon,
+  getCustomExpenseIcons,
+  removeCustomExpenseIcon,
+  resizeIconFileToDataUrl,
+  type CustomExpenseIcon,
+} from '../../utils/customExpenseIcons';
 
 const CURRENCY_CODES = [
   { value: 'INR', label: 'INR - Indian Rupee' },
@@ -37,6 +46,7 @@ type AdminSettingsState = {
   enableNotifications: boolean;
   enableEmailSummaries: boolean;
   maintenanceMode: boolean;
+  maintenanceMessage: string;
   sessionTimeout: number;
 };
 
@@ -51,6 +61,7 @@ const DEFAULT_SETTINGS: AdminSettingsState = {
   enableNotifications: true,
   enableEmailSummaries: false,
   maintenanceMode: false,
+  maintenanceMessage: 'SubTrack is currently undergoing scheduled maintenance. Please check back shortly.',
   sessionTimeout: 30, // days
 };
 
@@ -201,38 +212,149 @@ export const AdminSettingsPage: React.FC = () => {
     [settings, initialSettings, errors, persistSettings, showToast],
   );
 
-  const handleMaintenanceToggle = () => {
-    if (settings.maintenanceMode) {
-      // Turning off — take effect immediately
-      setSettings((prev) => {
-        const next = { ...prev, maintenanceMode: false };
-        setInitialSettings((saved) => {
-          const updatedSaved = { ...saved, maintenanceMode: false };
-          persistSettings(updatedSaved);
-          return updatedSaved;
-        });
-        return next;
+  const [savingMaintenance, setSavingMaintenance] = useState(false);
+
+  useEffect(() => {
+    if (typeof apiClient?.getMaintenanceStatus !== 'function') return;
+    let active = true;
+    apiClient
+      .getMaintenanceStatus()
+      .then((res) => {
+        if (!active || !res) return;
+        setSettings((prev) => ({
+          ...prev,
+          maintenanceMode: Boolean(res.maintenanceMode),
+          maintenanceMessage: res.message || prev.maintenanceMessage,
+        }));
+        setInitialSettings((prev) => ({
+          ...prev,
+          maintenanceMode: Boolean(res.maintenanceMode),
+          maintenanceMessage: res.message || prev.maintenanceMessage,
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyMaintenanceChange = async (enabled: boolean, message: string) => {
+    setSavingMaintenance(true);
+    try {
+      let resolved = { maintenanceMode: enabled, message };
+      if (typeof apiClient?.setMaintenanceStatus === 'function') {
+        resolved = await apiClient.setMaintenanceStatus(enabled, message);
+      }
+      setSettings((prev) => ({
+        ...prev,
+        maintenanceMode: resolved.maintenanceMode,
+        maintenanceMessage: resolved.message || prev.maintenanceMessage,
+      }));
+      setInitialSettings((saved) => {
+        const updatedSaved = {
+          ...saved,
+          maintenanceMode: resolved.maintenanceMode,
+          maintenanceMessage: resolved.message || saved.maintenanceMessage,
+        };
+        persistSettings(updatedSaved);
+        return updatedSaved;
       });
+      window.dispatchEvent(
+        new CustomEvent('subtrack:maintenance-updated', { detail: resolved }),
+      );
       setShowMaintenanceConfirm(false);
-      showToast({ variant: 'success', title: 'Maintenance mode disabled' });
+      showToast({
+        variant: resolved.maintenanceMode ? 'warning' : 'success',
+        title: resolved.maintenanceMode ? 'Maintenance mode enabled' : 'Maintenance mode disabled',
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Failed to update maintenance mode',
+      });
+    } finally {
+      setSavingMaintenance(false);
+    }
+  };
+
+  const handleMaintenanceToggle = () => {
+    if (savingMaintenance) return;
+    if (settings.maintenanceMode) {
+      void applyMaintenanceChange(false, settings.maintenanceMessage);
     } else {
       // Turning on — require confirmation
       setShowMaintenanceConfirm(true);
     }
   };
 
-  const confirmMaintenance = () => {
-    setSettings((prev) => {
-      const next = { ...prev, maintenanceMode: true };
-      setInitialSettings((saved) => {
-        const updatedSaved = { ...saved, maintenanceMode: true };
-        persistSettings(updatedSaved);
-        return updatedSaved;
+  const [customIcons, setCustomIcons] = useState<CustomExpenseIcon[]>(() => getCustomExpenseIcons());
+  const [iconLabel, setIconLabel] = useState('');
+  const [iconKeywords, setIconKeywords] = useState('');
+  const [iconImageUrl, setIconImageUrl] = useState('');
+  const [iconUploading, setIconUploading] = useState(false);
+
+  const handleUploadIconFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIconUploading(true);
+    try {
+      const dataUrl = await resizeIconFileToDataUrl(file);
+      setIconImageUrl(dataUrl);
+      if (!iconLabel.trim()) {
+        const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+        if (baseName) setIconLabel(baseName.charAt(0).toUpperCase() + baseName.slice(1));
+      }
+      showToast({ variant: 'success', title: 'Icon loaded — click Add Icon to save' });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Could not load icon file',
       });
-      return next;
-    });
-    setShowMaintenanceConfirm(false);
-    showToast({ variant: 'warning', title: 'Maintenance mode enabled' });
+    } finally {
+      setIconUploading(false);
+    }
+  };
+
+  const handleAddCustomIcon = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = iconLabel.trim();
+    const imageUrl = iconImageUrl.trim();
+    if (!label) {
+      showToast({ variant: 'error', title: 'Enter a store or brand name' });
+      return;
+    }
+    if (!imageUrl) {
+      showToast({ variant: 'error', title: 'Upload a downloaded icon or paste an image URL' });
+      return;
+    }
+    try {
+      const keywords = iconKeywords
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean);
+      const created = addCustomExpenseIcon({ label, keywords, imageUrl });
+      setCustomIcons((prev) => [created, ...prev]);
+      setIconLabel('');
+      setIconKeywords('');
+      setIconImageUrl('');
+      showToast({ variant: 'success', title: `${created.label} icon added` });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: err instanceof Error ? err.message : 'Could not save custom icon',
+      });
+    }
+  };
+
+  const handleRemoveCustomIcon = (id: string, label: string) => {
+    const next = removeCustomExpenseIcon(id);
+    setCustomIcons(next);
+    showToast({ variant: 'info', title: `${label} icon removed` });
+  };
+
+  const confirmMaintenance = () => {
+    void applyMaintenanceChange(true, settings.maintenanceMessage);
   };
 
   return (
@@ -409,6 +531,134 @@ export const AdminSettingsPage: React.FC = () => {
         </CardContent>
       </Card>
 
+      {/* Custom Expense Icons */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <span className="w-8 h-8 rounded-lg bg-mint text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <div>
+                <span className="text-title-md font-title text-on-surface block">Expense Brand Icons</span>
+                <p className="text-body-xs text-on-surface-variant">
+                  Upload downloaded icons so matching expense titles automatically display them.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-gutter-md">
+          <div>
+            <p className="text-label-sm font-label text-on-surface-variant mb-2">Built-in stores</p>
+            <div className="flex flex-wrap gap-2">
+              {['Flipkart', 'Zepto', 'Instamart', 'Blinkit', 'BigBasket'].map((store) => (
+                <span
+                  key={store}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-2.5 py-1 text-label-sm font-label text-on-surface"
+                >
+                  <CategoryIcon title={store} className="h-4 w-4 shrink-0" />
+                  {store}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleAddCustomIcon} className="space-y-3 rounded-xl border border-outline-variant/70 bg-surface-container-low/60 dark:bg-surface-container/40 p-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <Input
+                label="Store / Brand Name"
+                placeholder="e.g. Amazon, Zomato, Swiggy"
+                value={iconLabel}
+                onChange={(e) => setIconLabel(e.target.value)}
+              />
+              <Input
+                label="Match Keywords (comma-separated)"
+                placeholder="e.g. amazon, amzn (defaults to name)"
+                value={iconKeywords}
+                onChange={(e) => setIconKeywords(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-end gap-gutter-sm">
+              <div className="flex-1 min-w-0">
+                <Input
+                  label="Icon Image URL (or upload a downloaded file)"
+                  placeholder="https://... or upload PNG / JPG / WebP / SVG"
+                  value={iconImageUrl.startsWith('data:') ? 'Uploaded image ready' : iconImageUrl}
+                  onChange={(e) => setIconImageUrl(e.target.value)}
+                />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  id="admin-custom-icon-upload"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleUploadIconFile}
+                  disabled={iconUploading}
+                  className="sr-only"
+                />
+                <label
+                  htmlFor="admin-custom-icon-upload"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-label-md font-label text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                >
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  {iconUploading ? 'Loading…' : 'Upload Icon'}
+                </label>
+                {iconImageUrl && (
+                  <img
+                    src={iconImageUrl}
+                    alt="Preview"
+                    className="h-11 w-11 rounded-xl border border-outline-variant bg-white object-cover shrink-0"
+                  />
+                )}
+                <Button type="submit" leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />} className="min-h-11">
+                  Add Icon
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          {customIcons.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-label-sm font-label text-on-surface-variant">
+                Custom icons ({customIcons.length})
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {customIcons.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-outline-variant/70 bg-surface-container-lowest p-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.label}
+                        className="h-9 w-9 rounded-lg border border-outline-variant/60 object-cover shrink-0 bg-white"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-body-sm font-medium text-on-surface truncate">{item.label}</p>
+                        <p className="text-body-xs text-on-surface-variant truncate">
+                          Matches: {item.keywords.join(', ')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomIcon(item.id, item.label)}
+                      aria-label={`Remove ${item.label} icon`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-text-danger transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Maintenance */}
       <Card variant="outlined">
         <CardHeader>
@@ -430,6 +680,28 @@ export const AdminSettingsPage: React.FC = () => {
                 : 'App is operational for all users.'
             }
           />
+          <Input
+            label="Maintenance notice message"
+            placeholder="SubTrack is currently undergoing scheduled maintenance. Please check back shortly."
+            value={settings.maintenanceMessage}
+            onChange={(e) =>
+              setSettings((prev) => ({ ...prev, maintenanceMessage: e.target.value }))
+            }
+            disabled={savingMaintenance}
+          />
+          {settings.maintenanceMode && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={savingMaintenance}
+                onClick={() => void applyMaintenanceChange(true, settings.maintenanceMessage)}
+              >
+                Update notice message
+              </Button>
+            </div>
+          )}
           <StateBanner
             variant="warning"
             title="Warning"

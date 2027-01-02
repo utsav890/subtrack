@@ -396,7 +396,7 @@ export const AdminAnalytics: React.FC<{
           </div>
           {hasMonthly && (
             <div
-              className="inline-flex flex-wrap items-center rounded-lg border border-outline-variant p-0.5 gap-0.5"
+              className="inline-flex flex-wrap items-center rounded-xl border border-outline-variant bg-surface-container-low/70 p-0.5 gap-0.5"
               role="group"
               aria-label="Analytics date range"
             >
@@ -414,13 +414,21 @@ export const AdminAnalytics: React.FC<{
                     }}
                     whileTap={reduced ? undefined : { scale: 0.97 }}
                     className={[
-                      'min-h-11 sm:min-h-8 px-2.5 rounded-md text-label-sm font-label transition-colors',
+                      'relative min-h-11 sm:min-h-8 px-2.5 rounded-lg text-label-sm font-label transition-colors cursor-pointer',
                       active
-                        ? 'bg-mint text-on-mint font-semibold'
+                        ? 'text-on-mint font-semibold'
                         : 'text-on-surface-variant hover:text-on-surface',
                     ].join(' ')}
                   >
-                    {option.label}
+                    {active && (
+                      <motion.span
+                        layoutId={reduced ? undefined : 'admin-analytics-range-pill'}
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg bg-mint shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{option.label}</span>
                   </motion.button>
                 );
               })}
@@ -499,11 +507,23 @@ export const AdminAnalytics: React.FC<{
                 ))}
               </div>
 
-              <div className="flex-1 min-w-0 overflow-x-auto pb-1">
+              <div className="relative flex-1 min-w-0 overflow-x-auto pb-1">
+                {/* Subtle horizontal reference gridlines */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between"
+                >
+                  {axisTicks.map((_, idx) => (
+                    <span
+                      key={idx}
+                      className="w-full border-b border-dashed border-outline-variant/45"
+                    />
+                  ))}
+                </div>
                 <div
                   role="group"
                   aria-label={`Monthly chart: expense and confirmed payment volume for ${visible.length} ${rangeUsesDaily ? 'days' : 'months'}. Select a bar group to see exact values.`}
-                  className="flex items-stretch gap-1.5 sm:gap-2 h-32 sm:h-40"
+                  className="relative flex items-stretch gap-1.5 sm:gap-2 h-32 sm:h-40"
                   style={{ minWidth: visible.length > 12 ? 720 : undefined }}
                 >
                   {visible.map((point, index) => {
@@ -625,8 +645,8 @@ export const AdminAnalytics: React.FC<{
                   </p>
                 ) : (
                   <>
-                    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                      <div>
+                    <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2.5">
+                      <div className="rounded-xl bg-surface-container-lowest/70 px-2.5 py-2">
                         <dt className="text-[11px] font-label text-on-surface-variant">Expense volume</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
                           {formatCurrency(selected.expenseVolume)}
@@ -644,7 +664,7 @@ export const AdminAnalytics: React.FC<{
                           />
                         </dd>
                       </div>
-                      <div>
+                      <div className="rounded-xl bg-surface-container-lowest/70 px-2.5 py-2">
                         <dt className="text-[11px] font-label text-on-surface-variant">Confirmed payments</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
                           {formatCurrency(selected.settlementVolume)}
@@ -662,7 +682,7 @@ export const AdminAnalytics: React.FC<{
                           />
                         </dd>
                       </div>
-                      <div>
+                      <div className="rounded-xl bg-surface-container-lowest/70 px-2.5 py-2">
                         <dt className="text-[11px] font-label text-on-surface-variant">Transactions</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
                           {formatCount(selected.transactionCount)}
@@ -677,7 +697,7 @@ export const AdminAnalytics: React.FC<{
                           />
                         </dd>
                       </div>
-                      <div>
+                      <div className="rounded-xl bg-surface-container-lowest/70 px-2.5 py-2">
                         <dt className="text-[11px] font-label text-on-surface-variant">New users</dt>
                         <dd className="text-body-sm font-medium text-on-surface tabular-nums">
                           {formatSignedCount(selected.newUsers)}
@@ -691,11 +711,13 @@ export const AdminAnalytics: React.FC<{
                           />
                         </dd>
                       </div>
-                      <div>
-                        <dt className="text-[11px] font-label text-on-surface-variant">New groups</dt>
-                        <dd className="text-body-sm font-medium text-on-surface tabular-nums">
-                          {formatSignedCount(selected.newGroups)}
-                        </dd>
+                      <div className="col-span-2 sm:col-span-1 rounded-xl bg-surface-container-lowest/70 px-2.5 py-2 flex items-center justify-between sm:block">
+                        <div>
+                          <dt className="text-[11px] font-label text-on-surface-variant">New groups</dt>
+                          <dd className="text-body-sm font-medium text-on-surface tabular-nums">
+                            {formatSignedCount(selected.newGroups)}
+                          </dd>
+                        </div>
                         <dd className="mt-0.5">
                           <ChangeBadge
                             change={computeChange(

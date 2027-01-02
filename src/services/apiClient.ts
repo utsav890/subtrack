@@ -1417,6 +1417,17 @@ const realApiClient = {
   async adminDeleteSubscription(id: string) {
     return fetchApi<{ success: boolean; message: string }>(`/admin/subscriptions/${id}`, { method: 'DELETE' });
   },
+
+  async getMaintenanceStatus() {
+    return fetchApi<{ maintenanceMode: boolean; message: string }>('/auth/maintenance');
+  },
+
+  async setMaintenanceStatus(enabled: boolean, message?: string) {
+    return fetchApi<{ maintenanceMode: boolean; message: string }>('/admin/maintenance', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled, message }),
+    });
+  },
 };
 
 export const apiClient = (USE_MOCK ? mockApiClient : realApiClient) as typeof realApiClient;

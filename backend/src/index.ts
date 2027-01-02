@@ -8,6 +8,7 @@ import { prisma } from './config/prisma';
 import { ensureBucketExists } from './config/supabase';
 import { errorHandler } from './utils/errors';
 import { bigintSerializationMiddleware } from './middleware/bigintSerialization';
+import { enforceMaintenanceMode, getMaintenanceState } from './services/maintenance';
 import authRoutes from './routes/auth';
 import groupsRoutes from './routes/groups';
 import expensesRoutes from './routes/expenses';
@@ -58,25 +59,31 @@ app.use(cookieParser());
 app.use(bigintSerializationMiddleware);
 
 // Health check
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/health', async (_req, res) => {
+  const maintenance = await getMaintenanceState();
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    maintenanceMode: maintenance.maintenanceMode,
+    maintenanceMessage: maintenance.message,
+  });
 });
 
 // API routes
 app.use('/auth', authRoutes);
-app.use('/groups', groupsRoutes);
-app.use('/expenses', expensesRoutes);
-app.use('/settlements', settlementsRoutes);
-app.use('/users', usersRoutes);
-app.use('/notifications', notificationsRoutes);
-app.use('/financial', financialRoutes);
-app.use('/personal-expenses', personalExpensesRoutes);
-app.use('/subscriptions', subscriptionsRoutes);
-app.use('/receipts', receiptsRoutes);
-app.use('/trips', tripsRoutes);
+app.use('/groups', enforceMaintenanceMode, groupsRoutes);
+app.use('/expenses', enforceMaintenanceMode, expensesRoutes);
+app.use('/settlements', enforceMaintenanceMode, settlementsRoutes);
+app.use('/users', enforceMaintenanceMode, usersRoutes);
+app.use('/notifications', enforceMaintenanceMode, notificationsRoutes);
+app.use('/financial', enforceMaintenanceMode, financialRoutes);
+app.use('/personal-expenses', enforceMaintenanceMode, personalExpensesRoutes);
+app.use('/subscriptions', enforceMaintenanceMode, subscriptionsRoutes);
+app.use('/receipts', enforceMaintenanceMode, receiptsRoutes);
+app.use('/trips', enforceMaintenanceMode, tripsRoutes);
 app.use('/admin/subscriptions', adminSubscriptionsRoutes);
 app.use('/admin', adminRoutes);
-app.use('/feedback', feedbackRoutes);
+app.use('/feedback', enforceMaintenanceMode, feedbackRoutes);
 
 // 404 handler
 app.use((_req, res) => {

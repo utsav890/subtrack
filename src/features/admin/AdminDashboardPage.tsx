@@ -517,12 +517,26 @@ export const AdminDashboardPage: React.FC = () => {
       >
         <motion.header variants={sectionVariants} className="min-w-0">
           <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg">
-            <PastelDecoration tone="mint" />
+            <div className="pointer-events-none opacity-70" aria-hidden="true">
+              <PastelDecoration tone="mint" />
+            </div>
             <div className="relative flex flex-col gap-gutter-sm sm:flex-row sm:items-end sm:justify-between">
               <div className="min-w-0">
-                <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-mint/75">
-                  Admin Dashboard
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-label-sm font-label uppercase tracking-[0.2em] text-on-mint/75">
+                    Admin Dashboard
+                  </p>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-label ${healthBadge.className}`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${healthBadge.dot} ${
+                        health.status === 'operational' && !reducedMotion ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    Platform {healthBadge.label.toLowerCase()}
+                  </span>
+                </div>
                 <h1 className="font-display text-headline-lg text-on-mint leading-tight mt-1">
                   Platform overview
                 </h1>
@@ -575,22 +589,36 @@ export const AdminDashboardPage: React.FC = () => {
               const Icon = metric.icon;
               const tone = METRIC_TONES[index % METRIC_TONES.length];
               const colors = METRIC_TONE_TEXT[tone];
+              const isLastOddMobile =
+                metrics.length % 2 === 1 && index === metrics.length - 1;
               return (
-                <motion.div key={metric.key} variants={cardVariants} className="h-full min-w-0">
+                <motion.div
+                  key={metric.key}
+                  variants={cardVariants}
+                  className={`h-full min-w-0 ${isLastOddMobile ? 'col-span-2 sm:col-span-1' : ''}`}
+                >
                   <Link to={metric.to ?? '#'} className="block h-full group">
                     <motion.div
-                      whileHover={reducedMotion ? undefined : { y: -2 }}
-                      whileTap={reducedMotion ? undefined : { scale: 0.99 }}
+                      whileHover={reducedMotion ? undefined : { y: -3 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.985 }}
                       transition={{ duration: 0.18, ease }}
                       className="h-full min-w-0"
                     >
-                      <PastelPanel tone={tone} className="relative overflow-hidden h-full p-gutter-md flex flex-col justify-between gap-3">
-                        <PastelDecoration tone={tone} />
+                      <PastelPanel
+                        tone={tone}
+                        className="relative overflow-hidden h-full p-gutter-md flex flex-col justify-between gap-3 transition-shadow duration-200 group-hover:shadow-card"
+                      >
+                        <div className="pointer-events-none opacity-50" aria-hidden="true">
+                          <PastelDecoration tone={tone} />
+                        </div>
                         <div className="relative flex items-start justify-between gap-2">
-                          <p className={`text-label-sm font-label leading-snug min-w-0 ${colors.label}`}>
+                          <p className={`text-label-sm font-label leading-snug min-w-0 pr-1 ${colors.label}`}>
                             {metric.label}
                           </p>
-                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${colors.icon}`} aria-hidden="true">
+                          <span
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${colors.icon}`}
+                            aria-hidden="true"
+                          >
                             <Icon className="h-4 w-4" />
                           </span>
                         </div>
@@ -628,7 +656,10 @@ export const AdminDashboardPage: React.FC = () => {
             <CardHeader className="flex items-center justify-between gap-gutter-sm">
               <h2 className="text-title-md font-title text-on-surface">Admin Attention Centre</h2>
               {attentionItems.length > 0 && (
-                <span className="inline-flex items-center justify-center min-w-6 h-6 px-2 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums">
+                <span className="inline-flex items-center gap-1.5 justify-center min-w-6 h-6 px-2.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label tabular-nums">
+                  {!reducedMotion && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" aria-hidden="true" />
+                  )}
                   {attentionItems.length}
                 </span>
               )}
@@ -864,7 +895,11 @@ export const AdminDashboardPage: React.FC = () => {
                             transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease }}
                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-label-sm font-label ${healthBadge.className}`}
                           >
-                            <span className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot}`} />
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${healthBadge.dot} ${
+                                health.status === 'operational' && !reducedMotion ? 'animate-pulse' : ''
+                              }`}
+                            />
                             {healthBadge.label}
                           </motion.span>
                         </p>

@@ -9,6 +9,7 @@ import { asyncHandler, validate } from '../middleware';
 import { ApiError } from '../utils/errors';
 import { formatCurrency, fromPaise, toPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
+import { getMaintenanceState, setMaintenanceState } from '../services/maintenance';
 import { loadNettedSettlements } from '../services/settlementNetting';
 import { logActivity } from '../services/activity';
 import { logAudit } from '../services/audit';
@@ -1218,6 +1219,23 @@ router.post(
 // balances because the financial engine links payments to active expenses.
 router.delete('/settlements/orphaned', asyncHandler(async (_req: Request, _res: Response) => {
   throw ApiError.conflict('Historical settlements are preserved for audit and cannot be deleted.');
+}));
+
+// ===== MAINTENANCE MODE =====
+router.get('/maintenance', asyncHandler(async (_req: Request, res: Response) => {
+  const state = await getMaintenanceState();
+  res.json(state);
+}));
+
+router.patch('/maintenance', asyncHandler(async (req: Request, res: Response) => {
+  const enabled = Boolean(req.body?.enabled);
+  const message = typeof req.body?.message === 'string' ? req.body.message : undefined;
+  const state = await setMaintenanceState(
+    { id: req.user!.id, name: req.user!.name },
+    enabled,
+    message,
+  );
+  res.json(state);
 }));
 
 export default router;

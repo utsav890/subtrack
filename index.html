@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>SubTrack — Shared subscriptions, without the awkward reminders.</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
@@ -79,23 +80,18 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 76px;
-        height: 76px;
+        width: 78px;
+        height: 78px;
         border-radius: 24px;
-        border: 1px solid rgba(201, 243, 106, 0.28);
-        background: linear-gradient(160deg, #262a38 0%, #171923 100%);
         box-shadow:
-          0 18px 40px -14px rgba(0, 0, 0, 0.6),
-          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          0 18px 40px -14px rgba(0, 0, 0, 0.65),
+          0 0 28px -8px rgba(201, 243, 106, 0.28);
         animation: boot-mark-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
-      #boot-splash .boot-mark .boot-letters {
-        position: relative;
-        font-size: 24px;
-        font-weight: 700;
-        letter-spacing: -0.5px;
-        color: #c9f36a;
-        text-shadow: 0 0 22px rgba(201, 243, 106, 0.45);
+      #boot-splash .boot-mark svg {
+        width: 100%;
+        height: 100%;
+        border-radius: 22px;
       }
       #boot-splash .boot-ring {
         position: absolute;
@@ -210,7 +206,20 @@
       <div class="boot-inner">
         <div class="boot-mark">
           <span class="boot-ring"></span>
-          <span class="boot-letters">ST</span>
+          <svg viewBox="0 0 512 512" fill="none" aria-hidden="true">
+            <defs>
+              <radialGradient id="boot-bg" cx="32%" cy="24%" r="82%">
+                <stop offset="0%" stop-color="#1E4D38"/>
+                <stop offset="55%" stop-color="#133325"/>
+                <stop offset="100%" stop-color="#0B1F16"/>
+              </radialGradient>
+            </defs>
+            <rect width="512" height="512" rx="124" fill="url(#boot-bg)"/>
+            <rect x="4" y="4" width="504" height="504" rx="120" stroke="#C9F36A" stroke-opacity="0.24" stroke-width="6"/>
+            <path d="M 170 358 H 290 C 334 358 356 334 356 307 C 356 280 334 256 290 256 H 244" stroke="#F6F6F2" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 248 256 H 274" stroke="#102C1F" stroke-width="64" stroke-linecap="round"/>
+            <path d="M 342 154 H 222 C 178 154 156 178 156 205 C 156 232 178 256 222 256 H 268" stroke="#C9F36A" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
         </div>
         <div class="boot-word">SubTrack</div>
         <div class="boot-tag">Shared expenses. Sorted.</div>

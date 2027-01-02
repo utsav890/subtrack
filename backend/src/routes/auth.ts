@@ -8,6 +8,7 @@ import { config } from '../config/env';
 import { supabaseAdmin } from '../config/supabase';
 import { authenticate, requireSuperAdmin } from '../middleware/auth';
 import { ApiError, asyncHandler } from '../utils/errors';
+import { getMaintenanceState } from '../services/maintenance';
 import { logActivity } from '../services/activity';
 import { createNotification, notifySecurityEvent } from '../services/notifications';
 import { resolveAvatarUrl } from '../services/files';
@@ -128,9 +129,24 @@ function generateToken(user: { id: string; email: string; role: string; tokenVer
   );
 }
 
+// GET /auth/maintenance (public maintenance status)
+router.get('/maintenance', asyncHandler(async (_req: Request, res: Response) => {
+  const state = await getMaintenanceState();
+  res.json(state);
+}));
+
 // POST /auth/register
 router.post('/register', validate(registerSchema), async (req: Request, res: Response) => {
   try {
+    const maintenance = await getMaintenanceState();
+    if (maintenance.maintenanceMode) {
+      return res.status(503).json({
+        error: 'SubTrack is currently under maintenance. New registrations are paused.',
+        code: 'MAINTENANCE_MODE',
+        maintenanceMode: true,
+      });
+    }
+
     const { email, password, displayName } = req.body;
 
     const existing = await prisma.user.findUnique({ where: { email } });
@@ -202,6 +218,15 @@ router.post('/login', loginLimiter, validate(loginSchema), async (req: Request, 
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw ApiError.unauthorized('Invalid credentials');
+
+    const maintenance = await getMaintenanceState();
+    if (maintenance.maintenanceMode && user.role !== 'SUPER_ADMIN') {
+      return res.status(503).json({
+        error: 'SubTrack is currently under maintenance. Only Super Admin can log in right now.',
+        code: 'MAINTENANCE_MODE',
+        maintenanceMode: true,
+      });
+    }
 
     const groups = await prisma.group.findMany({
       where: {

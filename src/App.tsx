@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Compass, WifiOff } from 'lucide-react';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ToastProvider } from './context/ToastContext';
+import { MaintenanceScreen } from './components/ui/MaintenanceScreen';
 import { ToastContainer } from './components/ui/Toast';
 import { UpdateNotification } from './components/ui/UpdateNotification';
 import { EmptyState } from './components/ui/EmptyState';
@@ -280,6 +281,47 @@ const AppRoutes: React.FC = () => {
   const isAuthenticatedRoute =
     location.pathname.startsWith('/member/') || location.pathname.startsWith('/admin/');
   const { user, isAuthenticated } = useAuth();
+  const [maintenance, setMaintenance] = useState<{ maintenanceMode: boolean; message: string }>({
+    maintenanceMode: false,
+    message: '',
+  });
+
+  const refreshMaintenance = useCallback(async () => {
+    if (typeof apiClient.getMaintenanceStatus !== 'function') return;
+    try {
+      const state = await apiClient.getMaintenanceStatus();
+      if (state && typeof state.maintenanceMode === 'boolean') {
+        setMaintenance(state);
+      }
+    } catch {
+      // Ignore transient network errors during background maintenance checks.
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshMaintenance();
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ maintenanceMode?: boolean; message?: string }>).detail;
+      if (detail && typeof detail.maintenanceMode === 'boolean') {
+        setMaintenance({
+          maintenanceMode: detail.maintenanceMode,
+          message: detail.message || '',
+        });
+      } else {
+        refreshMaintenance();
+      }
+    };
+    window.addEventListener('subtrack:maintenance-updated', onUpdate);
+    return () => window.removeEventListener('subtrack:maintenance-updated', onUpdate);
+  }, [refreshMaintenance]);
+
+  const isAuthBypassRoute =
+    location.pathname === '/login' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password';
+  const isSuperAdmin = user?.role === 'super_admin' || user?.role === 'admin';
+  const showMaintenanceBlocker =
+    maintenance.maintenanceMode && !isSuperAdmin && !isAuthBypassRoute;
   const showShellFallback =
     isAuthenticatedRoute && location.pathname !== '/member/wrapped';
 
@@ -324,8 +366,20 @@ const AppRoutes: React.FC = () => {
     };
   }, [isAuthenticated, isAuthenticatedRoute, user?.themePreference]);
 
+  if (showMaintenanceBlocker) {
+    return <MaintenanceScreen message={maintenance.message} onRetry={refreshMaintenance} />;
+  }
+
   return (
     <>
+      {maintenance.maintenanceMode && isSuperAdmin && (
+        <div
+          role="status"
+          className="bg-warning-container text-on-warning-container px-4 py-2 text-center text-body-xs font-medium border-b border-warning/30"
+        >
+          Maintenance mode is active — members cannot access SubTrack.
+        </div>
+      )}
       <RouteRoleSync />
       <RouteScrollReset />
       <Suspense

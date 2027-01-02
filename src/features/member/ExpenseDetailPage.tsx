@@ -327,7 +327,7 @@ export const ExpenseDetailPage: React.FC = () => {
           <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-gutter-md">
               <div className="w-14 h-14 rounded-xl bg-accent-tint flex items-center justify-center">
-                <CategoryIcon category={expense.category} className="h-7 w-7 text-on-accent-tint" aria-hidden="true" />
+                <CategoryIcon category={expense.category} title={expense.title} className="h-8 w-8 text-on-accent-tint" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <p className="text-headline-md font-headline text-on-surface money tabular-nums">

@@ -425,7 +425,7 @@ export const TransactionHistoryPage: React.FC = () => {
 
   const iconFor = (item: ActivityItem) => {
     if (item.kind === 'expense') {
-      return <IllustrationBadge category={item.raw?.category} size="sm" />;
+      return <IllustrationBadge category={item.raw?.category} title={item.title} size="sm" />;
     }
     if (item.kind === 'payment') {
       return (

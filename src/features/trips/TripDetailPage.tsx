@@ -898,7 +898,8 @@ export const TripDetailPage: React.FC = () => {
                     <span className="h-9 w-9 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
                       <CategoryIcon
                         category={expense.category}
-                        className="h-[18px] w-[18px] text-on-accent-tint"
+                        title={expense.title}
+                        className="h-5 w-5 text-on-accent-tint"
                         aria-hidden="true"
                       />
                     </span>

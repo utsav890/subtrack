@@ -21,6 +21,7 @@ import {
 } from '../../utils/money';
 import { X, Save, Calculator, AlertCircle, ScanLine, Plus, Copy, Trash2, ReceiptText } from 'lucide-react';
 import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
+import { CategoryIcon, detectMatchedIconLabel } from '../../components/ui/CategoryIcon';
 import { useToast } from '../../context/ToastContext';
 import type { ExpenseCategory, SplitMethod } from '../../types/domain';
 import { previewItemSplit, type ItemChargeDraft, type ItemDraft } from '../../utils/itemSplit';
@@ -494,13 +495,25 @@ export const AddExpensePage: React.FC = () => {
             <span className="text-title-md font-title text-on-surface">Expense Details</span>
           </CardHeader>
           <CardContent className="space-y-gutter-md">
-            <Input
-              label="Title"
-              placeholder="e.g. Dinner at The Black Pearl"
-              value={formData.title}
-              onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
-              required
-            />
+            <div className="space-y-2">
+              <Input
+                label="Title"
+                placeholder="e.g. Zepto groceries, Flipkart order, or Dinner"
+                value={formData.title}
+                onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
+                required
+              />
+              {(() => {
+                const detectedLabel = detectMatchedIconLabel(formData.title);
+                if (!detectedLabel) return null;
+                return (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant/70 bg-surface-container-low px-2.5 py-1 text-label-sm font-label text-on-surface">
+                    <CategoryIcon title={formData.title} className="h-5 w-5 shrink-0" />
+                    <span>{detectedLabel} icon will be added</span>
+                  </div>
+                );
+              })()}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
               <Input
