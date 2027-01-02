@@ -331,15 +331,17 @@ export const FeedbackPage: React.FC = () => {
         title="Feedback"
         subtitle="Help us make SubTrack better"
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowForm(true)}
-            leftIcon={<MessageCircle className="h-4 w-4" />}
-            className="w-full sm:w-auto"
-          >
-            New Feedback
-          </Button>
+          !showForm ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowForm(true)}
+              leftIcon={<MessageCircle className="h-4 w-4" />}
+              className="w-full sm:w-auto"
+            >
+              New Feedback
+            </Button>
+          ) : undefined
         }
       />
 
@@ -393,10 +395,10 @@ export const FeedbackPage: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.24, ease: 'easeOut' }}
-            className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-gutter-md sm:p-gutter-lg shadow-xs"
+            className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-gutter-md sm:p-gutter-lg shadow-card"
           >
-            <div className="flex items-center gap-gutter-sm pb-gutter-md border-b border-outline-variant">
-              <span className="w-9 h-9 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-gutter-sm pb-gutter-md border-b border-outline-variant/80">
+              <span className="w-9 h-9 rounded-xl bg-lime-soft flex items-center justify-center shrink-0">
                 <MessageCircle className="h-[18px] w-[18px] text-on-accent-tint" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -423,10 +425,10 @@ export const FeedbackPage: React.FC = () => {
                         key={type}
                         whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                         className={[
-                          'relative flex items-center gap-2 min-h-[56px] min-w-0 p-2.5 pr-7 rounded-xl border cursor-pointer select-none',
+                          'relative flex items-center gap-2.5 min-h-[56px] min-w-0 p-2.5 pr-8 rounded-xl border cursor-pointer select-none',
                           'transition-colors duration-state-change focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary',
                           selected
-                            ? 'border-primary bg-accent-tint'
+                            ? 'border-primary bg-mint/45 dark:bg-accent-tint ring-1 ring-primary/20'
                             : 'border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low hover:border-outline',
                         ].join(' ')}
                       >
@@ -485,7 +487,7 @@ export const FeedbackPage: React.FC = () => {
                   </label>
                   <span
                     className={`text-body-xs tabular-nums ${
-                      titleLength >= MAX_TITLE ? 'text-danger' : 'text-on-surface-variant'
+                      titleLength >= MAX_TITLE ? 'text-text-danger font-medium' : 'text-on-surface-variant'
                     }`}
                   >
                     {titleLength} / {MAX_TITLE}
@@ -509,7 +511,7 @@ export const FeedbackPage: React.FC = () => {
                   ].join(' ')}
                 />
                 {fieldErrors.title && (
-                  <p id="feedback-title-error" role="alert" className="mt-1.5 text-body-xs text-danger">
+                  <p id="feedback-title-error" role="alert" className="mt-1.5 text-body-xs text-text-danger">
                     {fieldErrors.title}
                   </p>
                 )}
@@ -522,7 +524,7 @@ export const FeedbackPage: React.FC = () => {
                   </label>
                   <span
                     className={`text-body-xs tabular-nums ${
-                      descriptionLength >= MAX_DESCRIPTION ? 'text-danger' : 'text-on-surface-variant'
+                      descriptionLength >= MAX_DESCRIPTION ? 'text-text-danger font-medium' : 'text-on-surface-variant'
                     }`}
                   >
                     {descriptionLength} / {MAX_DESCRIPTION}
@@ -546,7 +548,7 @@ export const FeedbackPage: React.FC = () => {
                   ].join(' ')}
                 />
                 {fieldErrors.description && (
-                  <p id="feedback-description-error" role="alert" className="mt-1.5 text-body-xs text-danger">
+                  <p id="feedback-description-error" role="alert" className="mt-1.5 text-body-xs text-text-danger">
                     {fieldErrors.description}
                   </p>
                 )}
@@ -582,12 +584,12 @@ export const FeedbackPage: React.FC = () => {
       {/* Your Feedback History */}
       <section
         aria-labelledby="feedback-history-heading"
-        className="rounded-2xl border border-outline-variant bg-surface-container-lowest overflow-hidden"
+        className="rounded-2xl border border-outline-variant bg-surface-container-lowest overflow-hidden shadow-card"
       >
         <div className="p-gutter-md sm:p-gutter-lg pb-0 space-y-gutter-md">
           <div className="flex min-w-0 items-center gap-gutter-sm">
-            <span className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center shrink-0">
-              <Star className="h-[18px] w-[18px] text-on-surface-variant" aria-hidden="true" />
+            <span className="w-9 h-9 rounded-xl bg-mint text-on-mint flex items-center justify-center shrink-0">
+              <Star className="h-[18px] w-[18px]" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <h2 id="feedback-history-heading" className="text-title-md font-title text-on-surface">
@@ -602,7 +604,7 @@ export const FeedbackPage: React.FC = () => {
           <div
             role="tablist"
             aria-label="Filter feedback by type"
-            className="grid grid-cols-3 sm:grid-cols-5 gap-1 bg-surface-container-low rounded-xl p-1"
+            className="flex flex-wrap sm:grid sm:grid-cols-5 gap-1.5 bg-surface-container-low rounded-xl p-1.5"
           >
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.value;
@@ -616,18 +618,18 @@ export const FeedbackPage: React.FC = () => {
                   aria-pressed={active}
                   onClick={() => setActiveFilter(tab.value)}
                   className={[
-                    'min-h-11 sm:min-h-10 px-2 rounded-lg text-label-md font-label whitespace-nowrap',
+                    'min-h-10 flex-1 sm:flex-none px-3 rounded-lg text-label-md font-label whitespace-nowrap',
                     'inline-flex items-center justify-center gap-1.5 transition-colors duration-state-change',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                     active
-                      ? 'bg-accent text-on-accent font-semibold'
+                      ? 'bg-accent text-on-accent font-semibold shadow-xs'
                       : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
                   ].join(' ')}
                 >
                   {tab.label}
                   <span
                     className={`text-body-xs tabular-nums ${
-                      active ? 'text-on-accent/70' : 'text-on-surface-variant/80'
+                      active ? 'text-on-accent/80' : 'text-on-surface-variant/85'
                     }`}
                   >
                     {count}
