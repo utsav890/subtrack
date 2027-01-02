@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
@@ -11,6 +12,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
+import { PastelPanel } from '../../components/finance/FinUI';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
@@ -63,11 +66,14 @@ function getPaymentLink(
 export const SettlementPage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const [searchParams] = useSearchParams();
+  const groupParam = searchParams.get('group');
+  const settleParam = searchParams.get('settle');
 
   const [groups, setGroups] = useState<Array<{ id: string; name: string }>>(
     [],
   );
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(() => groupParam);
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(null);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [nettedSettlements, setNettedSettlements] = useState<Settlement[]>([]);
@@ -91,13 +97,22 @@ export const SettlementPage: React.FC = () => {
       memberGroups.map(({ id, name }) => ({ id, name })),
     );
 
-    if (!selectedGroupId) {
+    const validSelectedGroupId =
+      selectedGroupId && memberGroups.some((group) => group.id === selectedGroupId)
+        ? selectedGroupId
+        : null;
+
+    if (!validSelectedGroupId) {
       if (memberGroups.length > 0) {
         setSelectedGroupId(memberGroups[0].id);
       }
       setSettlements([]);
       setNettedSettlements([]);
       setCurrentMemberId(null);
+      return;
+    }
+    if (selectedGroupId !== validSelectedGroupId) {
+      setSelectedGroupId(validSelectedGroupId);
       return;
     }
 
@@ -142,6 +157,22 @@ export const SettlementPage: React.FC = () => {
       active = false;
     };
   }, [loadData]);
+
+  // Deep link from the dashboard: open the matching settlement confirmation once.
+  const autoOpenedSettleRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!settleParam || loading || !currentMemberId) return;
+    if (autoOpenedSettleRef.current === settleParam) return;
+    const match = nettedSettlements.find(
+      (settlement) =>
+        settlement.fromMemberId === currentMemberId &&
+        (settlement.id === settleParam || (settlement.settlementIds || []).includes(settleParam)),
+    );
+    if (match) {
+      autoOpenedSettleRef.current = settleParam;
+      setConfirmingSettlement(match);
+    }
+  }, [settleParam, loading, currentMemberId, nettedSettlements]);
 
   const filteredSettlements = useMemo(
     () =>
@@ -379,36 +410,25 @@ export const SettlementPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">
-              You Owe
-            </p>
-            <p className="text-2xl font-display text-danger money tabular-nums mt-1">
-              {formatCurrency(youOwe)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">
-              You’re Owed
-            </p>
-            <p className="text-2xl font-display text-success money tabular-nums mt-1">
-              {formatCurrency(youAreOwed)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-gutter-lg text-center">
-            <p className="text-label-md font-label text-on-surface-variant">
-              Pending Count
-            </p>
-            <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-              {pendingSettlements.length}
-            </p>
-          </CardContent>
-        </Card>
+        <PastelPanel tone="peach" className="p-gutter-lg text-center shadow-card">
+          <p className="text-label-md font-label text-on-peach/75">You Owe</p>
+          <p className="text-2xl font-display text-on-peach money tabular-nums mt-1">
+            {formatCurrency(youOwe)}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="mint" className="p-gutter-lg text-center shadow-card">
+          <p className="text-label-md font-label text-on-mint/75">You’re Owed</p>
+          <p className="text-2xl font-display text-on-mint money tabular-nums mt-1">
+            {formatCurrency(youAreOwed)}
+          </p>
+        </PastelPanel>
+        <PastelPanel tone="sky" className="p-gutter-lg text-center shadow-card flex flex-col items-center justify-center">
+          <FinIllustration kind="handshake" className="w-12 h-12 mb-1" />
+          <p className="text-label-md font-label text-on-sky/75">Pending Count</p>
+          <p className="text-2xl font-display text-on-sky money tabular-nums mt-1">
+            {pendingSettlements.length}
+          </p>
+        </PastelPanel>
       </div>
 
       {pendingSettlements.length > 0 && (

@@ -7,6 +7,7 @@ import {
   Receipt,
   Plane,
   HeartPulse,
+  GraduationCap,
   MoreHorizontal,
   type LucideProps,
 } from 'lucide-react';
@@ -19,6 +20,8 @@ const CATEGORY_ICON_MAP: Record<string, React.ComponentType<LucideProps>> = {
   bills: Receipt,
   travel: Plane,
   health: HeartPulse,
+  education: GraduationCap,
+  utilities: Receipt,
   other: MoreHorizontal,
 };
 
@@ -30,6 +33,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   bills: 'Bills & Utilities',
   travel: 'Travel',
   health: 'Health',
+  education: 'Education',
+  utilities: 'Utilities',
   other: 'Other',
 };
 

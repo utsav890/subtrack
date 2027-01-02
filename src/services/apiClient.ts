@@ -102,6 +102,137 @@ export interface MonthlyActivitySummaryResponse {
   transactionCount: number;
 }
 
+export interface DailySpendResponse {
+  date: string;
+  amountPaise: number;
+  amount: number;
+  count: number;
+  isFuture: boolean;
+}
+
+export interface CategorySpendResponse {
+  category: string;
+  amountPaise: number;
+  amount: number;
+  percentage: number;
+  count: number;
+}
+
+export interface SpendingAnalyticsExpenseResponse {
+  id: string;
+  title: string;
+  amountPaise: number;
+  amount: number;
+  category: string;
+  date: string;
+  groupName: string;
+}
+
+export interface SpendingAnalyticsResponse {
+  month: string;
+  periodStart: string;
+  periodEnd: string;
+  hasGroups: boolean;
+  hasActivity: boolean;
+  hasEarlierHistory: boolean;
+  daysInMonth: number;
+  days: DailySpendResponse[];
+  totalPaise: number;
+  total: number;
+  expenseCount: number;
+  categories: CategorySpendResponse[];
+  expenses: SpendingAnalyticsExpenseResponse[];
+}
+
+export interface MemberInsights {
+  month: string;
+  previousMonth: string;
+  currency: string;
+  daysElapsed: number;
+  daysInMonth: number;
+  current: {
+    personalSharePaise: number;
+    personalShare: number;
+    totalPaidPaise: number;
+    totalPaid: number;
+    personalExpensesPaise: number;
+    personalExpenses: number;
+    totalSpendingPaise: number;
+    totalSpending: number;
+  };
+  previous: {
+    hasData: boolean;
+    personalSharePaise: number;
+    personalShare: number;
+    personalExpensesPaise: number;
+    personalExpenses: number;
+    totalSpendingPaise: number;
+    totalSpending: number;
+  };
+  categories: Array<{ category: string; amountPaise: number; amount: number; percentage: number }>;
+  weekly: Array<{ week: number; start: string; end: string; amountPaise: number; amount: number }>;
+  monthly: Array<{ month: string; amountPaise: number; amount: number }>;
+  averageDailyPaise: number;
+  averageDaily: number;
+}
+
+function normalizeInsights(raw: any): MemberInsights | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  return {
+    month: String(raw.month ?? ''),
+    previousMonth: String(raw.previousMonth ?? ''),
+    currency: String(raw.currency ?? 'INR'),
+    daysElapsed: num(raw.daysElapsed),
+    daysInMonth: num(raw.daysInMonth),
+    current: {
+      personalSharePaise: num(raw.current?.personalSharePaise),
+      personalShare: num(raw.current?.personalShare),
+      totalPaidPaise: num(raw.current?.totalPaidPaise),
+      totalPaid: num(raw.current?.totalPaid),
+      personalExpensesPaise: num(raw.current?.personalExpensesPaise),
+      personalExpenses: num(raw.current?.personalExpenses),
+      totalSpendingPaise: num(raw.current?.totalSpendingPaise),
+      totalSpending: num(raw.current?.totalSpending),
+    },
+    previous: {
+      hasData: Boolean(raw.previous?.hasData),
+      personalSharePaise: num(raw.previous?.personalSharePaise),
+      personalShare: num(raw.previous?.personalShare),
+      personalExpensesPaise: num(raw.previous?.personalExpensesPaise),
+      personalExpenses: num(raw.previous?.personalExpenses),
+      totalSpendingPaise: num(raw.previous?.totalSpendingPaise),
+      totalSpending: num(raw.previous?.totalSpending),
+    },
+    categories: Array.isArray(raw.categories)
+      ? raw.categories.map((row: any) => ({
+          category: String(row?.category ?? 'other'),
+          amountPaise: num(row?.amountPaise),
+          amount: num(row?.amount),
+          percentage: num(row?.percentage),
+        }))
+      : [],
+    weekly: Array.isArray(raw.weekly)
+      ? raw.weekly.map((row: any) => ({
+          week: num(row?.week),
+          start: String(row?.start ?? ''),
+          end: String(row?.end ?? ''),
+          amountPaise: num(row?.amountPaise),
+          amount: num(row?.amount),
+        }))
+      : [],
+    monthly: Array.isArray(raw.monthly)
+      ? raw.monthly.map((row: any) => ({
+          month: String(row?.month ?? ''),
+          amountPaise: num(row?.amountPaise),
+          amount: num(row?.amount),
+        }))
+      : [],
+    averageDailyPaise: num(raw.averageDailyPaise),
+    averageDaily: num(raw.averageDaily),
+  };
+}
+
 function normalizeExpense(raw: ApiExpenseResponse | any): NormalizedExpense {
   const paidByRelation = raw.paidBy && typeof raw.paidBy === 'object' ? raw.paidBy : null;
   const groupRelation = raw.group && typeof raw.group === 'object' ? raw.group : null;
@@ -854,6 +985,14 @@ const realApiClient = {
     return fetchApi<MonthlyActivitySummaryResponse>(`/financial/monthly-activity?${params.toString()}`);
   },
 
+  async getSpendingAnalytics(month: string): Promise<SpendingAnalyticsResponse> {
+    const params = new URLSearchParams({
+      month,
+      timezoneOffset: String(new Date().getTimezoneOffset()),
+    });
+    return fetchApi<SpendingAnalyticsResponse>(`/financial/spending-analytics?${params.toString()}`);
+  },
+
   async getGroupSettlementPlan(groupId: string) {
     return fetchApi<{
       groupId: string;
@@ -878,6 +1017,7 @@ const realApiClient = {
     pendingSettlements: Settlement[];
     upcomingSubscriptions: any[];
     personalSummary: { month: string; spent: number; budget: number; utilizationPercent: number } | null;
+    insights?: MemberInsights | null;
   }> {
     // One backend calculation feeds the dashboard. React never recalculates balances.
     const summary = await fetchApi<any>('/financial/summary');
@@ -915,6 +1055,7 @@ const realApiClient = {
           utilizationPercent: Number(summary.personalSummary.utilizationPercent ?? 0),
         }
         : null,
+      insights: normalizeInsights(summary.insights),
     };
   },
 

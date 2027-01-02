@@ -7,6 +7,8 @@ import { ApiError } from '../utils/errors';
 import { fromPaise } from '../utils/currency';
 import { loadGroupFinancialResult } from '../services/balance';
 import { loadNettedSettlements } from '../services/settlementNetting';
+import { getMemberInsights } from '../services/memberInsights';
+import { getSpendingAnalytics } from '../services/spendingAnalytics';
 import {
   assertTimezoneOffset,
   currentMonthKey,
@@ -28,6 +30,25 @@ router.get('/monthly-activity', authenticate, asyncHandler(async (req: Request, 
 
   const summary = await getMonthlyActivitySummary(req.user!.id, month, timezoneOffset);
   res.json(summary);
+}));
+
+router.get('/spending-analytics', authenticate, asyncHandler(async (req: Request, res: Response) => {
+  const rawOffset = req.query.timezoneOffset;
+  const timezoneOffset =
+    rawOffset === undefined || rawOffset === '' ? 0 : Number(rawOffset);
+  assertTimezoneOffset(timezoneOffset);
+
+  const rawMonth = req.query.month;
+  const month = typeof rawMonth === 'string' && rawMonth.trim()
+    ? rawMonth.trim()
+    : currentMonthKey(timezoneOffset);
+
+  const analytics = await getSpendingAnalytics({
+    userId: req.user!.id,
+    month,
+    timezoneOffsetMinutes: timezoneOffset,
+  });
+  res.json(analytics);
 }));
 
 router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Response) => {
@@ -168,12 +189,13 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-  const [personalTotal, personalBudget] = await Promise.all([
+  const [personalTotal, personalBudget, insights] = await Promise.all([
     prisma.personalExpense.aggregate({
       where: { userId: req.user!.id, deletedAt: null, date: { gte: monthStart, lt: monthEnd } },
       _sum: { amountPaise: true },
     }),
     prisma.personalBudget.findUnique({ where: { userId_month: { userId: req.user!.id, month: monthKey } } }),
+    getMemberInsights({ userId: req.user!.id, memberIds, now }),
   ]);
   const personalSpentPaise = Number(personalTotal._sum.amountPaise ?? 0);
   const personalBudgetPaise = personalBudget ? Number(personalBudget.amountPaise) : 0;
@@ -206,6 +228,7 @@ router.get('/summary', authenticate, asyncHandler(async (req: Request, res: Resp
         ? Math.round((personalSpentPaise / personalBudgetPaise) * 1000) / 10
         : 0,
     },
+    insights,
   });
 }));
 

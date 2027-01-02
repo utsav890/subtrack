@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 
 const authContainer: Variants = {
   hidden: { opacity: 1 },
@@ -52,7 +53,11 @@ export const AuthLayout: React.FC<{
       {/* Soft ambient glow behind the brand mark */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 h-72 w-[28rem] -translate-x-1/2 rounded-full bg-accent/25 blur-3xl"
+        className="pointer-events-none absolute -top-32 left-1/2 h-72 w-[28rem] -translate-x-1/2 rounded-full bg-mint blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 -right-16 h-64 w-64 rounded-full bg-lavender blur-3xl opacity-70"
       />
 
       <motion.div
@@ -64,9 +69,9 @@ export const AuthLayout: React.FC<{
         <motion.div variants={authItem} className="flex flex-col items-center text-center">
           <motion.div
             variants={authMark}
-            className="relative h-10 w-10 rounded-xl bg-primary text-on-primary flex items-center justify-center text-sm font-semibold font-display mb-3 shadow-card"
+            className="relative h-20 w-20 rounded-2xl bg-mint flex items-center justify-center mb-3 shadow-card"
           >
-            ST
+            <FinIllustration kind="wallet" animated className="h-16 w-16" />
             <span
               aria-hidden="true"
               className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-accent ring-2 ring-surface"
@@ -80,7 +85,7 @@ export const AuthLayout: React.FC<{
 
         <motion.div
           variants={authCard}
-          className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm"
+          className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-card"
         >
           <div className="mb-5">
             <h1 className="text-xl font-semibold text-on-surface font-display">{title}</h1>

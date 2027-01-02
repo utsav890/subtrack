@@ -13,6 +13,8 @@ import { StateBanner } from '../../components/ui/StateBanner';
 import { formatCurrency, formatShortDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import { Plus, RefreshCw, XCircle, Wallet, CalendarClock, Users } from 'lucide-react';
+import { IllustrationBadge, PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 
 interface Subscription {
   id: string;
@@ -242,36 +244,35 @@ export const SubscriptionsPage: React.FC = () => {
         <LoadingSkeleton variant="overview" />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <Card>
-              <CardContent className="p-gutter-lg">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-sm font-label text-on-surface-variant">Active subscriptions</p>
-                  <Wallet className="h-4 w-4 text-on-surface-variant" />
+          <PastelPanel tone="lavender" className="p-gutter-lg shadow-card">
+            <PastelDecoration tone="lavender" />
+            <div className="relative flex items-center justify-between gap-gutter-md">
+              <div className="min-w-0 flex-1 grid grid-cols-2 gap-gutter-md">
+                <div className="min-w-0">
+                  <p className="text-label-sm font-label text-on-lavender/75">Active subscriptions</p>
+                  <p className="text-headline-lg font-display text-on-lavender money tabular-nums mt-1">
+                    {activeSubscriptions.length}
+                  </p>
                 </div>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {activeSubscriptions.length}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-gutter-lg">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-sm font-label text-on-surface-variant">Next renewal</p>
-                  <CalendarClock className="h-4 w-4 text-on-surface-variant" />
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1 text-label-sm font-label text-on-lavender/75">
+                    <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Next renewal
+                  </p>
+                  <p className="text-headline-lg font-display text-on-lavender money tabular-nums mt-1">
+                    {activeSubscriptions.length > 0
+                      ? formatShortDate(
+                        [...activeSubscriptions].sort(
+                          (a, b) => new Date(a.nextRenewalDate).getTime() - new Date(b.nextRenewalDate).getTime(),
+                        )[0].nextRenewalDate,
+                      )
+                      : '—'}
+                  </p>
                 </div>
-                <p className="text-2xl font-display text-on-surface money tabular-nums mt-1">
-                  {activeSubscriptions.length > 0
-                    ? formatShortDate(
-                      [...activeSubscriptions].sort(
-                        (a, b) => new Date(a.nextRenewalDate).getTime() - new Date(b.nextRenewalDate).getTime(),
-                      )[0].nextRenewalDate,
-                    )
-                    : '—'}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+              <FinIllustration kind="calendar" animated className="hidden sm:block w-20 h-20 shrink-0" />
+            </div>
+          </PastelPanel>
 
           <Card>
             <CardContent className="p-0">
@@ -303,9 +304,7 @@ export const SubscriptionsPage: React.FC = () => {
                         className="flex flex-col gap-gutter-md p-gutter-md border-b border-outline-variant/50 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="flex min-w-0 items-start gap-gutter-md">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent-tint">
-                            <Wallet className="h-5 w-5 text-on-accent-tint" />
-                          </div>
+                          <IllustrationBadge kind="calendar" tone="lavender" size="md" />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-gutter-sm">
                               <p className="text-body-md font-medium text-on-surface break-words">{subscription.name}</p>

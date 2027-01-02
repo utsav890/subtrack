@@ -43,12 +43,30 @@
   --color-text-overdue: #B42318;
   --color-text-on-surface-container-high: #4A4D54;
 
+  /* Pastel financial palette (light) */
+  --color-mint: #DCEFE2;
+  --color-on-mint: #163A2B;
+  --color-sage: #C9E2D2;
+  --color-sage-strong: #3E7A5E;
+  --color-peach: #FFE3D3;
+  --color-on-peach: #6B3418;
+  --color-peach-strong: #D96F45;
+  --color-sky: #DCEBFA;
+  --color-on-sky: #1E3F63;
+  --color-sky-strong: #3F76AE;
+  --color-lavender: #E7E1FA;
+  --color-on-lavender: #3B2D6B;
+  --color-lavender-strong: #6E58BE;
+  --color-cream: #FBF4E4;
+  --color-on-cream: #5A4520;
+  --color-lime-soft: #E9F7C4;
+
   /* Border Radius */
   --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
   --radius-full: 9999px;
 
   /* Spacing */
@@ -147,9 +165,10 @@
   --transition-surface-exit: 150ms;
 
   /* Elevation */
-  --shadow-card: 0 1px 2px rgba(23, 25, 35, 0.04), 0 1px 3px rgba(23, 25, 35, 0.03);
-  --shadow-card-hover: 0 2px 4px rgba(23, 25, 35, 0.05), 0 6px 16px rgba(23, 25, 35, 0.06);
-  --shadow-popover: 0 4px 12px rgba(23, 25, 35, 0.08), 0 12px 32px rgba(23, 25, 35, 0.12);
+  --shadow-card: 0 1px 2px rgba(23, 40, 32, 0.04), 0 4px 14px rgba(23, 40, 32, 0.05);
+  --shadow-card-hover: 0 2px 6px rgba(23, 40, 32, 0.06), 0 10px 24px rgba(23, 40, 32, 0.08);
+  --shadow-popover: 0 4px 12px rgba(23, 40, 32, 0.08), 0 12px 32px rgba(23, 40, 32, 0.12);
+  --shadow-illustration: 0 10px 22px rgba(23, 40, 32, 0.14);
 }
 
 :root[data-theme='dark'] {
@@ -186,6 +205,24 @@
   --color-text-danger: #FFB4AB;
   --color-text-overdue: #FFB4AB;
   --color-text-on-surface-container-high: #D0D2D9;
+
+  /* Pastel financial palette (dark) */
+  --color-mint: #1D3229;
+  --color-on-mint: #BFE6D0;
+  --color-sage: #243D31;
+  --color-sage-strong: #7AD7A1;
+  --color-peach: #3D2A20;
+  --color-on-peach: #FFD3BC;
+  --color-peach-strong: #FFA377;
+  --color-sky: #1F2E40;
+  --color-on-sky: #C4DDF7;
+  --color-sky-strong: #8CBEF0;
+  --color-lavender: #2C2745;
+  --color-on-lavender: #D8CEFF;
+  --color-lavender-strong: #B3A0F5;
+  --color-cream: #332C1D;
+  --color-on-cream: #F3E2BC;
+  --color-lime-soft: #2C3618;
 }
 
 html {

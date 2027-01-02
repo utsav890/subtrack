@@ -15,6 +15,8 @@ import { useToast } from '../../context/ToastContext';
 import { HoverCard } from '../../components/ui/Motion';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/FormControls';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 
 interface MemberPreview {
   id?: string;
@@ -341,6 +343,20 @@ export const MemberGroupsPage: React.FC = () => {
           </Button>
         }
       />
+
+      <PastelPanel tone="mint" className="p-gutter-lg shadow-card">
+        <PastelDecoration tone="mint" />
+        <div className="relative flex items-center justify-between gap-gutter-md">
+          <div className="min-w-0">
+            <p className="text-label-md font-label text-on-mint/75">Shared money</p>
+            <p className="text-headline-lg font-display text-on-mint mt-0.5">
+              {groups.length} {pluralize(groups.length, 'group')}
+            </p>
+            <p className="text-body-sm text-on-mint/80 mt-1">Split expenses with the people you trust.</p>
+          </div>
+          <FinIllustration kind="handshake" animated className="w-20 h-20 sm:w-24 sm:h-24 shrink-0" />
+        </div>
+      </PastelPanel>
 
       {groups.length > 0 ? (
         <>

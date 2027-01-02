@@ -13,7 +13,9 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Input, Select } from '../../components/ui/FormControls';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
-import { CategoryIcon } from '../../components/ui/CategoryIcon';
+import { CategoryIcon, CATEGORY_LABELS } from '../../components/ui/CategoryIcon';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
+import { FinIllustration, categoryArt } from '../../components/illustrations/FinIllustrations';
 import {
   Trash2,
   CheckCircle,
@@ -286,6 +288,38 @@ export const ExpenseDetailPage: React.FC = () => {
           )
         }
       />
+
+      {/* Illustrated category hero */}
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <PastelPanel
+          tone={categoryArt(expense.category).tone}
+          className="p-gutter-lg shadow-card"
+        >
+          <PastelDecoration tone={categoryArt(expense.category).tone} />
+          <div className="relative flex items-center justify-between gap-gutter-md">
+            <div className="min-w-0">
+              <p className="text-label-md font-label uppercase tracking-wide opacity-75">
+                {CATEGORY_LABELS[String(expense.category || '').toLowerCase()] || expense.category}
+              </p>
+              <p className="mt-1 text-display-lg-mobile sm:text-display-lg font-display money tabular-nums break-words">
+                {formatCurrency(expense.amount)}
+              </p>
+              <p className="mt-1 text-body-sm opacity-80 break-words">
+                {expense.groupName || 'Group'} • {formatShortDate(expense.date)}
+              </p>
+            </div>
+            <FinIllustration
+              kind={categoryArt(expense.category).kind}
+              animated
+              className="w-20 h-20 sm:w-24 sm:h-24 shrink-0"
+            />
+          </div>
+        </PastelPanel>
+      </motion.div>
 
       {/* Main Info Card */}      <Card>
         <CardContent className="p-gutter-lg space-y-gutter-lg">

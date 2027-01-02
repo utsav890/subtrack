@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../services/apiClient';
 import { PageHeading } from '../../components/layout/PageHeading';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -272,48 +274,43 @@ export const MemberGroupDetailPage: React.FC = () => {
     return (
       <div className="space-y-gutter-lg">
         {/* Group Header */}
-        <Card>
-          <CardContent className="p-gutter-lg">
-            <div className="flex items-start justify-between gap-gutter-md">
-              <div className="flex-1 min-w-0">
-                <h2 className="text-headline-md font-headline text-on-surface">{group.name}</h2>
-                <p className="text-body-md text-on-surface-variant mt-1">{group.description || 'No description'}</p>
-              </div>
-              <div
-                className={`w-3 h-3 rounded-full shrink-0 mt-1.5 ${
-                  myBalance > 0 ? 'bg-success' : myBalance < 0 ? 'bg-danger' : 'bg-secondary'
-                }`}
-              />
+        <PastelPanel tone="sky" className="p-gutter-lg shadow-card">
+          <PastelDecoration tone="sky" />
+          <div className="relative flex items-start justify-between gap-gutter-md">
+            <div className="flex-1 min-w-0">
+              <h2 className="text-headline-lg font-headline text-on-sky break-words">{group.name}</h2>
+              <p className="text-body-md text-on-sky/80 mt-1 break-words">{group.description || 'No description'}</p>
             </div>
+            <FinIllustration kind="gift" animated className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
+          </div>
 
-            <div className="mt-gutter-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-md">
-              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">Members</p>
-                <p className="text-title-lg font-title text-on-surface money tabular-nums">{memberCount}</p>
-              </div>
-              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">Total Expenses</p>
-                <p className="text-title-lg font-title text-on-surface money tabular-nums">{formatCurrency(totalExpenses)}</p>
-              </div>
-              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">Owed to you</p>
-                <p className="text-title-lg font-title text-on-surface money tabular-nums text-success">
-                  {formatCurrency(amountOwedToMe)}
-                </p>
-              </div>
-              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">You owe</p>
-                <p className="text-title-lg font-title text-on-surface money tabular-nums text-danger">
-                  {formatCurrency(amountIOwe)}
-                </p>
-              </div>
-              <div className="p-gutter-md bg-surface-container-lowest rounded-lg">
-                <p className="text-label-sm font-label text-on-surface-variant">Pending settlements</p>
-                <p className="text-title-lg font-title text-on-surface money tabular-nums">{pendingSettlements.length}</p>
-              </div>
+          <div className="relative mt-gutter-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-sm">
+            <div className="p-gutter-sm rounded-xl bg-white/60 dark:bg-black/20">
+              <p className="text-label-sm font-label text-on-sky/75">Members</p>
+              <p className="text-title-lg font-title text-on-sky money tabular-nums">{memberCount}</p>
             </div>
-          </CardContent>
-        </Card>
+            <div className="p-gutter-sm rounded-xl bg-white/60 dark:bg-black/20">
+              <p className="text-label-sm font-label text-on-sky/75">Total Expenses</p>
+              <p className="text-title-lg font-title text-on-sky money tabular-nums">{formatCurrency(totalExpenses)}</p>
+            </div>
+            <div className="p-gutter-sm rounded-xl bg-white/60 dark:bg-black/20">
+              <p className="text-label-sm font-label text-on-sky/75">Owed to you</p>
+              <p className="text-title-lg font-title text-on-sky money tabular-nums">
+                {formatCurrency(amountOwedToMe)}
+              </p>
+            </div>
+            <div className="p-gutter-sm rounded-xl bg-white/60 dark:bg-black/20">
+              <p className="text-label-sm font-label text-on-sky/75">You owe</p>
+              <p className="text-title-lg font-title text-on-sky money tabular-nums">
+                {formatCurrency(amountIOwe)}
+              </p>
+            </div>
+            <div className="p-gutter-sm rounded-xl bg-white/60 dark:bg-black/20">
+              <p className="text-label-sm font-label text-on-sky/75">Pending settlements</p>
+              <p className="text-title-lg font-title text-on-sky money tabular-nums">{pendingSettlements.length}</p>
+            </div>
+          </div>
+        </PastelPanel>
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">

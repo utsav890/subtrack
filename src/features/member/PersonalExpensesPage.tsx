@@ -9,7 +9,8 @@ import { Modal } from '../../components/ui/Modal';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { CategoryIcon, CATEGORY_LABELS } from '../../components/ui/CategoryIcon';
+import { CATEGORY_LABELS } from '../../components/ui/CategoryIcon';
+import { IllustrationBadge, PastelDecoration, PastelPanel, SegmentedProgress } from '../../components/finance/FinUI';
 import { formatCurrency, formatShortDate } from '../../utils/format';
 import { useToast } from '../../context/ToastContext';
 import { Plus, Pencil, Trash2, Wallet, Target, TrendingUp, ReceiptText } from 'lucide-react';
@@ -240,56 +241,64 @@ export const PersonalExpensesPage: React.FC = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-            <Card>
-              <CardContent className="p-gutter-lg">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-sm font-label text-on-surface-variant">Spent in {monthLabel(month)}</p>
-                  <ReceiptText className="h-4 w-4 text-on-surface-variant" />
-                </div>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {formatCurrency(summary?.totalSpent || 0)}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-gutter-lg">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-sm font-label text-on-surface-variant">Monthly budget</p>
-                  <Target className="h-4 w-4 text-on-surface-variant" />
-                </div>
-                <p className="text-3xl font-display text-on-surface money tabular-nums mt-1">
-                  {formatCurrency(summary?.budget || 0)}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-gutter-lg">
-                <div className="flex items-center justify-between">
-                  <p className="text-label-sm font-label text-on-surface-variant">Remaining</p>
-                  <Wallet className="h-4 w-4 text-on-surface-variant" />
-                </div>
-                <p className={`text-3xl font-display money tabular-nums mt-1 ${summary?.overBudget ? 'text-danger' : 'text-success'}`}>
-                  {formatCurrency(summary?.remaining || 0)}
-                </p>
-              </CardContent>
-            </Card>
+            <PastelPanel tone="peach" className="relative overflow-hidden p-gutter-lg">
+              <PastelDecoration tone="peach" />
+              <div className="relative flex items-center justify-between">
+                <p className="text-label-sm font-label text-on-peach/75">Spent in {monthLabel(month)}</p>
+                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-peach flex items-center justify-center shrink-0" aria-hidden="true">
+                  <ReceiptText className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="relative text-3xl font-display text-on-peach money tabular-nums mt-1">
+                {formatCurrency(summary?.totalSpent || 0)}
+              </p>
+            </PastelPanel>
+            <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-lg">
+              <PastelDecoration tone="mint" />
+              <div className="relative flex items-center justify-between">
+                <p className="text-label-sm font-label text-on-mint/75">Monthly budget</p>
+                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+                  <Target className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="relative text-3xl font-display text-on-mint money tabular-nums mt-1">
+                {formatCurrency(summary?.budget || 0)}
+              </p>
+            </PastelPanel>
+            <PastelPanel tone="sky" className="relative overflow-hidden p-gutter-lg">
+              <PastelDecoration tone="sky" />
+              <div className="relative flex items-center justify-between">
+                <p className="text-label-sm font-label text-on-sky/75">Remaining</p>
+                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
+                  <Wallet className="h-4 w-4" />
+                </span>
+              </div>
+              <p className={`relative text-3xl font-display money tabular-nums mt-1 ${summary?.overBudget ? 'text-danger' : 'text-on-sky'}`}>
+                {formatCurrency(summary?.remaining || 0)}
+              </p>
+            </PastelPanel>
           </div>
 
           {summary && summary.budget > 0 && (
             <Card>
-              <CardContent className="p-gutter-lg">
+              <CardContent className="p-gutter-lg space-y-gutter-sm">
                 <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
                   <span className="text-on-surface-variant">Budget used</span>
                   <span className={`font-medium ${summary.overBudget ? 'text-danger' : 'text-on-surface'}`}>
                     {summary.utilizationPercent}%{summary.overBudget ? ' • over budget' : ''}
                   </span>
                 </div>
-                <div className="mt-gutter-sm h-2 w-full rounded-full bg-surface-container-high overflow-hidden">
+                <SegmentedProgress
+                  percent={summary.utilizationPercent}
+                  label="Budget used"
+                  tone={summary.overBudget ? 'peach' : 'mint'}
+                />
+                <div className="h-2 w-full rounded-full bg-surface-container-high overflow-hidden sm:hidden">
                   <motion.div
                     initial={{ width: prefersReducedMotion ? `${Math.min(100, summary.utilizationPercent)}%` : 0 }}
                     animate={{ width: `${Math.min(100, summary.utilizationPercent)}%` }}
                     transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    className={`h-full rounded-full ${summary.overBudget ? 'bg-danger' : 'bg-accent'}`}
+                    className={`h-full rounded-full ${summary.overBudget ? 'bg-danger' : 'bg-sage-strong'}`}
                   />
                 </div>
               </CardContent>
@@ -309,11 +318,11 @@ export const PersonalExpensesPage: React.FC = () => {
                       .map((row, index) => (
                         <div key={row.category} className="space-y-1">
                           <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                            <span className="flex items-center gap-gutter-sm text-on-surface">
-                              <CategoryIcon category={row.category} className="h-4 w-4 text-on-surface-variant" />
-                              {CATEGORY_LABELS[row.category] || row.category}
+                            <span className="flex items-center gap-gutter-sm text-on-surface min-w-0">
+                              <IllustrationBadge category={row.category} size="sm" className="!h-8 !w-8" />
+                              <span className="truncate">{CATEGORY_LABELS[row.category] || row.category}</span>
                             </span>
-                            <span className="font-medium text-on-surface money tabular-nums">
+                            <span className="font-medium text-on-surface money tabular-nums shrink-0">
                               {formatCurrency(row.spent)} <span className="text-on-surface-variant font-normal">({row.percentage}%)</span>
                             </span>
                           </div>
@@ -322,7 +331,9 @@ export const PersonalExpensesPage: React.FC = () => {
                               initial={{ width: prefersReducedMotion ? `${row.percentage}%` : 0 }}
                               animate={{ width: `${row.percentage}%` }}
                               transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                              className="h-full rounded-full bg-accent"
+                              className={`h-full rounded-full ${
+                                index % 3 === 0 ? 'bg-peach-strong' : index % 3 === 1 ? 'bg-sky-strong' : 'bg-sage-strong'
+                              }`}
                             />
                           </div>
                         </div>
@@ -354,7 +365,7 @@ export const PersonalExpensesPage: React.FC = () => {
                               initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
                               animate={{ height: `${height}%` }}
                               transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                              className={`w-full rounded-t-md ${row.month === month ? 'bg-accent' : 'bg-surface-container-high'}`}
+                              className={`w-full rounded-t-lg ${row.month === month ? 'bg-sky-strong' : 'bg-sky/40'}`}
                               title={`${monthLabel(row.month)}: ${formatCurrency(row.spent)}`}
                             />
                           </div>
@@ -385,10 +396,8 @@ export const PersonalExpensesPage: React.FC = () => {
                       key={expense.id}
                       className="flex items-center justify-between gap-gutter-sm p-gutter-md border-b border-outline-variant/50 last:border-0"
                     >
-                      <div className="flex items-center gap-gutter-md min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                          <CategoryIcon category={expense.category} className="h-5 w-5 text-on-accent-tint" />
-                        </div>
+                      <div className="flex items-center gap-gutter-md min-w-0 flex-1">
+                        <IllustrationBadge category={expense.category} size="md" />
                         <div className="min-w-0">
                           <p className="text-body-md font-medium text-on-surface break-words">{expense.title}</p>
                           <p className="text-body-sm text-on-surface-variant">
@@ -399,8 +408,8 @@ export const PersonalExpensesPage: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-gutter-sm shrink-0">
-                        <span className="text-body-md font-medium text-on-surface money tabular-nums">
+                      <div className="flex items-center gap-gutter-xs shrink-0">
+                        <span className="text-body-md font-medium text-on-surface money tabular-nums mr-1">
                           {formatCurrency(expense.amount)}
                         </span>
                         <Button

@@ -177,6 +177,120 @@ export const mockApiClient = {
     };
   },
 
+  async listPersonalExpenses(month: string) {
+    return {
+      expenses: [],
+      summary: {
+        month,
+        totalSpent: 0,
+        totalSpentPaise: 0,
+        budget: 0,
+        budgetPaise: 0,
+        remaining: 0,
+        remainingPaise: 0,
+        utilizationPercent: 0,
+        overBudget: false,
+        categoryBreakdown: [],
+        trends: [],
+      },
+    };
+  },
+
+  async getSpendingAnalytics(month: string) {
+    const u = requireUser();
+    const offset = new Date().getTimezoneOffset();
+    const [year, monthNumber] = month.split('-').map(Number);
+    const startMs = Date.UTC(year, monthNumber - 1, 1) + offset * 60_000;
+    const endMs = Date.UTC(year, monthNumber, 1) + offset * 60_000;
+    const memberships = db.groupMembers.filter((m) => m.userId === u.id && m.status === 'active');
+    const groupIds = new Set(memberships.map((m) => m.groupId));
+    const localKey = (value: string | Date) => {
+      const local = new Date(new Date(value).getTime() - offset * 60_000);
+      return `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, '0')}-${String(local.getUTCDate()).padStart(2, '0')}`;
+    };
+    const groupNames = new Map(db.groups.map((g) => [g.id, g.name]));
+    const rows = db.expenses
+      .filter((expense) => {
+        if (!groupIds.has(expense.groupId)) return false;
+        if ((expense as any).deletedAt || (expense as any).reversedAt) return false;
+        const time = new Date(expense.date).getTime();
+        return time >= startMs && time < endMs;
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const todayKey = localKey(new Date());
+    const dayTotals = new Map<string, { paise: number; count: number }>();
+    const categoryTotals = new Map<string, { paise: number; count: number }>();
+    let totalPaise = 0;
+    const expenses = rows.map((expense) => {
+      const paise = Math.round(Number(expense.amount) * 100);
+      const key = localKey(expense.date);
+      const day = dayTotals.get(key) ?? { paise: 0, count: 0 };
+      day.paise += paise;
+      day.count += 1;
+      dayTotals.set(key, day);
+      const category = String(expense.category || 'other').toLowerCase();
+      const cat = categoryTotals.get(category) ?? { paise: 0, count: 0 };
+      cat.paise += paise;
+      cat.count += 1;
+      categoryTotals.set(category, cat);
+      totalPaise += paise;
+      return {
+        id: expense.id,
+        title: expense.title,
+        amountPaise: paise,
+        amount: paise / 100,
+        category,
+        date: new Date(expense.date).toISOString(),
+        groupName: groupNames.get(expense.groupId) || 'Group',
+      };
+    });
+    const days = Array.from({ length: daysInMonth }, (_, index) => {
+      const key = `${year}-${String(monthNumber).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`;
+      const totals = dayTotals.get(key) ?? { paise: 0, count: 0 };
+      return {
+        date: key,
+        amountPaise: totals.paise,
+        amount: totals.paise / 100,
+        count: totals.count,
+        isFuture: key > todayKey,
+      };
+    });
+    const categories = Array.from(categoryTotals.entries())
+      .map(([category, totals]) => ({
+        category,
+        amountPaise: totals.paise,
+        amount: totals.paise / 100,
+        percentage: totalPaise > 0 ? Math.round((totals.paise / totalPaise) * 1000) / 10 : 0,
+        count: totals.count,
+      }))
+      .sort((a, b) => b.amountPaise - a.amountPaise || a.category.localeCompare(b.category));
+    const hasEarlierHistory = db.expenses.some(
+      (expense) =>
+        groupIds.has(expense.groupId) &&
+        !(expense as any).deletedAt &&
+        !(expense as any).reversedAt &&
+        new Date(expense.date).getTime() < startMs,
+    );
+
+    return {
+      month,
+      periodStart: new Date(startMs).toISOString(),
+      periodEnd: new Date(endMs).toISOString(),
+      hasGroups: groupIds.size > 0,
+      hasActivity: expenses.length > 0,
+      hasEarlierHistory,
+      daysInMonth,
+      days,
+      totalPaise,
+      total: totalPaise / 100,
+      expenseCount: expenses.length,
+      categories,
+      expenses,
+    };
+  },
+
   async getGroup(groupId: string) {
     const u = requireUser();
     const membership = memberOfGroup(groupId);

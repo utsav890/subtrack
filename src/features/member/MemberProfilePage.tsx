@@ -5,6 +5,7 @@ import { PageHeading } from '../../components/layout/PageHeading';
 import { PageWrap } from '../../components/ui/Motion';
 import { Button } from '../../components/ui/Button';
 import { Avatar, AVATAR_PRESETS } from '../../components/ui/Avatar';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Input, Checkbox } from '../../components/ui/FormControls';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -595,42 +596,45 @@ export const MemberProfilePage: React.FC = () => {
       {/* Profile Header + Avatar */}
       <Card>
         <CardContent className="p-4 sm:p-gutter-lg space-y-4">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-gutter-md">
-            <Avatar
-              name={profile?.name || 'User'}
-              src={profile?.avatar}
-              size="lg"
-              className="h-16 w-16 text-base"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="break-words [overflow-wrap:anywhere] text-headline-md font-headline text-on-surface">
-                  {profile?.name}
-                </h2>
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-label ${
-                    isSuperAdmin
-                      ? 'bg-accent-tint text-on-accent-tint'
-                      : 'bg-surface-container-high text-on-surface'
-                  }`}
-                >
-                  {isSuperAdmin ? 'Super Admin' : 'Member'}
-                </span>
+          <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-md sm:p-gutter-lg">
+            <PastelDecoration tone="mint" />
+            <div className="relative flex min-w-0 items-center gap-3 sm:gap-gutter-md">
+              <Avatar
+                name={profile?.name || 'User'}
+                src={profile?.avatar}
+                size="lg"
+                className="h-16 w-16 text-base ring-2 ring-white/60"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2 className="break-words [overflow-wrap:anywhere] text-headline-md font-headline text-on-mint">
+                    {profile?.name}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-label ${
+                      isSuperAdmin
+                        ? 'bg-white/60 text-on-mint'
+                        : 'bg-white/40 text-on-mint/85'
+                    }`}
+                  >
+                    {isSuperAdmin ? 'Super Admin' : 'Member'}
+                  </span>
+                </div>
+                <p className="break-all text-body-sm text-on-mint/80 mt-0.5">
+                  {profile?.email}
+                </p>
+                <p className="text-body-xs text-on-mint/75 mt-1">
+                  Member since{' '}
+                  {profile?.createdAt
+                    ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                    : '—'}
+                </p>
               </div>
-              <p className="break-all text-body-sm text-on-surface-variant mt-0.5">
-                {profile?.email}
-              </p>
-              <p className="text-body-xs text-on-surface-variant mt-1">
-                Member since{' '}
-                {profile?.createdAt
-                  ? new Date(profile.createdAt).toLocaleDateString('en-IN', {
-                      month: 'long',
-                      year: 'numeric',
-                    })
-                  : '—'}
-              </p>
             </div>
-          </div>
+          </PastelPanel>
 
           <div className="pt-3 border-t border-outline-variant space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

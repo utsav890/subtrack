@@ -10,7 +10,6 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { CategoryIcon } from '../../components/ui/CategoryIcon';
 import { Avatar } from '../../components/ui/Avatar';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
 import { formatCurrency, formatRelativeDate, formatMonthDay, pluralize } from '../../utils/format';
@@ -18,16 +17,31 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
+  CheckCircle2,
   ChevronRight,
   Plus,
-  ReceiptText,
   Scale,
   Sparkles,
   UsersRound,
-  Wallet,
 } from 'lucide-react';
 import { motion, type Variants } from 'framer-motion';
-import { memberListItemVariants, StaggerGroup, HoverCard } from '../../components/ui/Motion';
+import {
+  AnimatedCurrency,
+  memberListItemVariants,
+  StaggerGroup,
+  HoverCard,
+} from '../../components/ui/Motion';
+import {
+  IllustrationBadge,
+  PastelDecoration,
+  PastelPanel,
+  SegmentedProgress,
+  Sparkline,
+  TransactionRow,
+} from '../../components/finance/FinUI';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
+import type { MemberInsights as MemberInsightsData } from '../../services/apiClient';
+import { MemberInsights, insightsMonthLabel } from './MemberInsights';
 
 interface DashboardData {
   totalOwed: number;
@@ -39,12 +53,14 @@ interface DashboardData {
     totalExpenses: number;
     myBalance: number;
     currentMemberId?: string;
+    membersPreview?: Array<{ id?: string; name: string; avatarUrl?: string | null }>;
     recentExpenses: any[];
   }>;
   recentExpenses: any[];
   pendingSettlements: any[];
   upcomingSubscriptions: any[];
   personalSummary: { month: string; spent: number; budget: number; utilizationPercent: number } | null;
+  insights?: MemberInsightsData | null;
 }
 
 const sectionVariants: Variants = {
@@ -77,6 +93,41 @@ function netLabel(net: number): string {
   if (net > 0) return 'Overall, you should receive this amount.';
   if (net < 0) return 'Overall, you should pay this amount.';
   return 'All balances are even.';
+}
+
+/** Whole days from today to the renewal date. 0 means due today. */
+function daysUntil(isoDate: string): number | null {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return null;
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfDate = new Date(date);
+  startOfDate.setHours(0, 0, 0, 0);
+  return Math.round((startOfDate.getTime() - startOfToday.getTime()) / 86400000);
+}
+
+function renewalDueLabel(days: number | null): string {
+  if (days === null) return 'Date unknown';
+  if (days < 0) return 'Overdue';
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  return `Due in ${days} days`;
+}
+
+const settlementStatusPill: Record<'warning' | 'success' | 'neutral', string> = {
+  warning: 'bg-warning-container text-on-warning-container',
+  success: 'bg-success-container text-on-success-container',
+  neutral: 'bg-surface-container-high text-on-surface-variant',
+};
+
+function settlementStatus(settlement: any): { label: string; tone: 'warning' | 'success' | 'neutral' } {
+  if (Number(settlement.pendingAmount || 0) > 0.005) {
+    return { label: 'Awaiting confirmation', tone: 'warning' };
+  }
+  const raw = String(settlement.status || '').toUpperCase();
+  if (raw === 'PARTIAL') return { label: 'Partially paid', tone: 'warning' };
+  if (raw === 'COMPLETED') return { label: 'Completed', tone: 'success' };
+  return { label: 'Unpaid', tone: 'neutral' };
 }
 
 export const MemberDashboardPage: React.FC = () => {
@@ -149,6 +200,17 @@ export const MemberDashboardPage: React.FC = () => {
   const personalSpent = data?.personalSummary?.spent || 0;
   const personalBudget = data?.personalSummary?.budget || 0;
   const utilization = Math.max(0, Math.min(100, data?.personalSummary?.utilizationPercent || 0));
+  const rawUtilization = data?.personalSummary?.utilizationPercent || 0;
+  const overBudget = personalBudget > 0 && personalSpent > personalBudget;
+  const budgetRemaining = Math.max(0, personalBudget - personalSpent);
+  const insights = data?.insights ?? null;
+  const pendingSettlements = data?.pendingSettlements ?? [];
+  const upcomingSubscriptions = data?.upcomingSubscriptions ?? [];
+  const monthText = data?.personalSummary?.month
+    ? insightsMonthLabel(data.personalSummary.month)
+    : insights
+      ? insightsMonthLabel(insights.month)
+      : 'This month';
 
   return (
     <>
@@ -195,232 +257,384 @@ export const MemberDashboardPage: React.FC = () => {
           </motion.div>
         )}
 
-        {/* Financial overview: one cohesive card */}
+        {/* Financial hero card */}
         <motion.div variants={sectionVariants}>
-          <Card className="overflow-hidden">
-            <div className="p-gutter-lg">
-              <div className="flex flex-col gap-gutter-lg md:flex-row md:items-center md:justify-between">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-gutter-sm">
-                    <span className="w-9 h-9 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                      <Scale className="h-[18px] w-[18px] text-on-accent-tint" aria-hidden="true" />
-                    </span>
-                    <span className="text-label-lg font-label text-on-surface-variant">Net balance</span>
-                  </div>
-                  <div
-                    className={`mt-gutter-sm text-display-lg-mobile sm:text-display-lg font-display money tabular-nums break-words ${
-                      netBalance > 0
-                        ? 'text-success'
-                        : netBalance < 0
-                          ? 'text-danger'
-                          : 'text-on-surface'
-                    }`}
-                  >
-                    {netBalance > 0 ? '+' : ''}
-                    {formatCurrency(netBalance)}
-                  </div>
-                  <p className="text-body-sm text-on-surface-variant mt-1">{netLabel(netBalance)}</p>
+          <PastelPanel tone="mint" className="p-gutter-lg shadow-card">
+            <PastelDecoration tone="mint" />
+            <div className="relative flex items-start justify-between gap-gutter-md">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1 text-label-sm font-label text-on-mint dark:bg-black/25">
+                    <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                    Net group balance
+                  </span>
+                  <span className="inline-flex items-center rounded-full bg-white/40 px-2.5 py-1 text-label-sm font-label text-on-mint dark:bg-black/20">
+                    {monthText}
+                  </span>
                 </div>
-
-                <div className="grid grid-cols-2 gap-gutter-sm md:gap-gutter-md md:min-w-[320px]">
-                  <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-md min-w-0">
-                    <div className="flex items-center gap-1.5 text-label-md font-label text-on-surface-variant">
-                      <ArrowDownLeft className="h-4 w-4 text-success shrink-0" aria-hidden="true" />
-                      <span className="truncate">You are owed</span>
-                    </div>
-                    <p className="mt-1.5 text-title-lg sm:text-headline-md font-display text-success money tabular-nums break-words">
-                      {formatCurrency(totalOwed)}
-                    </p>
-                    <p className="text-body-xs text-on-surface-variant mt-0.5">From all groups</p>
-                  </div>
-
-                  <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-md min-w-0">
-                    <div className="flex items-center gap-1.5 text-label-md font-label text-on-surface-variant">
-                      <ArrowUpRight className="h-4 w-4 text-danger shrink-0" aria-hidden="true" />
-                      <span className="truncate">You owe</span>
-                    </div>
-                    <p className="mt-1.5 text-title-lg sm:text-headline-md font-display text-danger money tabular-nums break-words">
-                      {formatCurrency(totalOwe)}
-                    </p>
-                    <p className="text-body-xs text-on-surface-variant mt-0.5">To all groups</p>
-                  </div>
+                <AnimatedCurrency
+                  value={netBalance}
+                  showPlusSign
+                  className="mt-gutter-sm block text-display-lg-mobile sm:text-display-lg font-display money tabular-nums break-words text-on-mint"
+                />
+                <p className="mt-1 text-body-sm text-on-mint/85">{netLabel(netBalance)}</p>
+                <p className="mt-0.5 text-body-xs text-on-mint/75">
+                  This is what groups owe you minus what you owe. It is not cash in a wallet.
+                </p>
+              </div>
+              <FinIllustration
+                kind="wallet"
+                animated
+                className="w-20 h-20 sm:w-24 sm:h-24 shrink-0"
+              />
+            </div>
+            <div className="relative mt-gutter-md grid grid-cols-2 gap-gutter-sm md:max-w-[420px]">
+              <div className="rounded-xl bg-white/60 p-gutter-sm min-w-0 dark:bg-black/25">
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/80">
+                  <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">You are owed</span>
                 </div>
+                <p className="mt-1 text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words">
+                  {formatCurrency(totalOwed)}
+                </p>
+                <p className="text-body-xs text-on-mint/70 mt-0.5">From all groups</p>
+              </div>
+              <div className="rounded-xl bg-white/60 p-gutter-sm min-w-0 dark:bg-black/25">
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/80">
+                  <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">You owe</span>
+                </div>
+                <p className="mt-1 text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words">
+                  {formatCurrency(totalOwe)}
+                </p>
+                <p className="text-body-xs text-on-mint/70 mt-0.5">To all groups</p>
               </div>
             </div>
-          </Card>
+          </PastelPanel>
         </motion.div>
+
+        {/* Smart Financial Insights */}
+        {insights && (
+          <motion.div variants={sectionVariants}>
+            <MemberInsights
+              insights={insights}
+              totalOwed={totalOwed}
+              totalOwe={totalOwe}
+              upcomingSubscriptions={data?.upcomingSubscriptions || []}
+              budget={personalBudget}
+              utilizationPercent={rawUtilization}
+            />
+          </motion.div>
+        )}
 
         {/* Personal spending and upcoming renewals */}
         <motion.div variants={sectionVariants}>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            <Card className="h-full flex flex-col">
-              <CardHeader className="py-gutter-md">
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                      <Wallet className="h-[18px] w-[18px] text-on-accent-tint" aria-hidden="true" />
-                    </span>
-                    <span className="text-title-md font-title text-on-surface truncate">Personal spending</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+            <PastelPanel tone="peach" className="h-full flex flex-col shadow-card">
+              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <IllustrationBadge kind="coins" tone="peach" size="sm" className="bg-white/60 dark:bg-black/20" />
+                  <div className="min-w-0">
+                    <p className="text-title-md font-title text-on-peach truncate">Personal spending</p>
+                    <p className="text-label-sm font-label text-on-peach/75 truncate">Spending · {monthText}</p>
                   </div>
-                  <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
-                    Open
-                  </Link>
                 </div>
-              </CardHeader>
-              <CardContent className="flex-1">
-                <p className="text-headline-lg font-display text-on-surface money tabular-nums break-words">
-                  {formatCurrency(personalSpent)}
-                </p>
-                {personalBudget > 0 ? (
-                  <div className="mt-gutter-sm">
-                    <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                      <span className="text-on-surface-variant">Budget {formatCurrency(personalBudget)}</span>
-                      <span className="font-medium text-on-surface tabular-nums shrink-0">
-                        {data?.personalSummary?.utilizationPercent || 0}% used
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
-                      <div
-                        className={`h-full rounded-full transition-[width] duration-300 ${
-                          (data?.personalSummary?.utilizationPercent || 0) > 100
-                            ? 'bg-danger'
-                            : (data?.personalSummary?.utilizationPercent || 0) > 80
-                              ? 'bg-warning'
-                              : 'bg-success'
-                        }`}
-                        style={{ width: `${utilization}%` }}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-gutter-sm flex items-center gap-gutter-sm rounded-lg border border-dashed border-outline-variant bg-surface-container-low p-gutter-sm">
-                    <Wallet className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                    <p className="text-body-sm text-on-surface-variant">
-                      No monthly budget set yet. Open Personal to set one.
+                <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-peach hover:underline shrink-0">
+                  Open
+                </Link>
+              </div>
+              <div className="flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
+                <div className="flex items-end justify-between gap-gutter-sm">
+                  <div className="min-w-0">
+                    <p className="text-label-sm font-label text-on-peach/75">Personal expenses</p>
+                    <p className="text-headline-lg font-display text-on-peach money tabular-nums break-words">
+                      {formatCurrency(personalSpent)}
                     </p>
                   </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="h-full flex flex-col">
-              <CardHeader className="py-gutter-md">
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <div className="flex items-center gap-gutter-sm min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                      <CalendarClock className="h-[18px] w-[18px] text-on-accent-tint" aria-hidden="true" />
-                    </span>
-                    <span className="text-title-md font-title text-on-surface truncate">Upcoming renewals</span>
+                  <div className="w-24 sm:w-28 shrink-0 text-peach-strong">
+                    <Sparkline values={(insights?.monthly ?? []).map((row) => row.amount)} height={34} />
                   </div>
-                  <Link to="/member/subscriptions" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
-                    Manage
-                  </Link>
                 </div>
-              </CardHeader>
-              <CardContent className="flex-1">
-                {data?.upcomingSubscriptions && data.upcomingSubscriptions.length > 0 ? (
+                <div className="rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm space-y-1.5">
+                  <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                    <span className="text-on-peach/80">Your share of group expenses</span>
+                    <span className="font-medium text-on-peach money tabular-nums shrink-0">
+                      {formatCurrency(insights?.current.personalShare ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                    <span className="text-on-peach/80">Paid by you</span>
+                    <span className="font-medium text-on-peach money tabular-nums shrink-0">
+                      {formatCurrency(insights?.current.totalPaid ?? 0)}
+                    </span>
+                  </div>
+                  {personalBudget > 0 && (
+                    <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                      <span className="text-on-peach/80">Budget used</span>
+                      <span className={`font-medium tabular-nums shrink-0 ${overBudget ? 'text-danger' : 'text-on-peach'}`}>
+                        {rawUtilization}%{overBudget ? ' · over' : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <p className="mt-auto text-body-xs text-on-peach/75">
+                  Settlement transfers are not counted as expenses.
+                </p>
+              </div>
+            </PastelPanel>
+
+            <PastelPanel tone="mint" className="h-full flex flex-col shadow-card">
+              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <IllustrationBadge kind="piggy" tone="mint" size="sm" className="bg-white/60 dark:bg-black/20" />
+                  <div className="min-w-0">
+                    <p className="text-title-md font-title text-on-mint truncate">Monthly budget</p>
+                    <p className="text-label-sm font-label text-on-mint/75 truncate">Budget tracker</p>
+                  </div>
+                </div>
+                <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-mint hover:underline shrink-0">
+                  Edit
+                </Link>
+              </div>
+              <div className="flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
+                {personalBudget > 0 ? (
+                  <>
+                    <div>
+                      <p className="text-label-sm font-label text-on-mint/75">Budget target</p>
+                      <p className="text-headline-lg font-display text-on-mint money tabular-nums break-words">
+                        Budget {formatCurrency(personalBudget)}
+                      </p>
+                    </div>
+                    <SegmentedProgress percent={utilization} label="Budget used" tone="mint" />
+                    <div className="flex items-center justify-between gap-gutter-sm text-body-xs">
+                      <span className="text-on-mint/75">Budget remaining</span>
+                      <span className={`font-medium tabular-nums ${overBudget ? 'text-danger' : 'text-on-mint'}`}>
+                        {formatCurrency(budgetRemaining)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-gutter-sm text-body-xs">
+                      <span className="text-on-mint/75">Used</span>
+                      <span className={`font-medium tabular-nums ${overBudget ? 'text-danger' : 'text-on-mint'}`}>
+                        {rawUtilization}% used{overBudget ? ' · over budget' : ''}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-start gap-2 rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm">
+                    <p className="text-body-sm text-on-mint">No monthly budget set yet.</p>
+                    <Link
+                      to="/member/personal"
+                      className="inline-flex items-center justify-center min-h-11 sm:min-h-9 rounded-md border border-black/10 bg-white/70 px-gutter-md text-label-md font-label text-on-mint transition-colors hover:bg-white dark:border-white/10 dark:bg-black/30 dark:hover:bg-black/40"
+                    >
+                      Set budget
+                    </Link>
+                  </div>
+                )}
+                <p className="mt-auto text-body-xs text-on-mint/75">
+                  SubTrack tracks your personal spending only. It does not hold money.
+                </p>
+              </div>
+            </PastelPanel>
+
+            <PastelPanel tone="lavender" className="h-full flex flex-col shadow-card md:col-span-2 lg:col-span-1">
+              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <IllustrationBadge kind="calendar" tone="lavender" size="sm" className="bg-white/60 dark:bg-black/20" />
+                  <div className="min-w-0">
+                    <p className="text-title-md font-title text-on-lavender truncate">Upcoming renewals</p>
+                    <p className="text-label-sm font-label text-on-lavender/75 truncate">Next 30 days</p>
+                  </div>
+                </div>
+                <Link to="/member/subscriptions" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-lavender hover:underline shrink-0">
+                  Manage
+                </Link>
+              </div>
+              <div className="flex-1 px-gutter-lg pb-gutter-lg">
+                {upcomingSubscriptions.length > 0 ? (
                   <div className="space-y-gutter-sm">
-                    {data.upcomingSubscriptions.slice(0, 3).map((subscription) => (
-                      <div
-                        key={subscription.id}
-                        className="flex items-center justify-between gap-gutter-sm rounded-lg bg-surface-container-low p-gutter-sm"
-                      >
-                        <div className="flex items-center gap-gutter-sm min-w-0">
-                          <span className="w-8 h-8 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                            <ReceiptText className="h-4 w-4 text-on-accent-tint" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-body-md font-medium text-on-surface truncate">{subscription.name}</p>
-                            <p className="text-body-xs text-on-surface-variant truncate">
-                              {subscription.group?.name || 'Group'} · {formatMonthDay(subscription.nextRenewalDate)}
-                            </p>
+                    {upcomingSubscriptions.slice(0, 3).map((subscription) => {
+                      const days = daysUntil(subscription.nextRenewalDate);
+                      const dueLabel = renewalDueLabel(days);
+                      const urgent = days !== null && days <= 3;
+                      return (
+                        <div
+                          key={subscription.id}
+                          className="flex items-center justify-between gap-gutter-sm rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm"
+                        >
+                          <div className="flex items-center gap-gutter-sm min-w-0">
+                            <span className="w-8 h-8 rounded-lg bg-lavender text-on-lavender flex items-center justify-center shrink-0">
+                              <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-body-md font-medium text-on-lavender truncate">
+                                {subscription.name}
+                              </p>
+                              <p className="text-body-xs text-on-lavender/75 truncate">
+                                {subscription.group?.name || 'Group'} · {formatMonthDay(subscription.nextRenewalDate)}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${
+                                    urgent
+                                      ? 'bg-warning-container text-on-warning-container'
+                                      : 'bg-white/70 text-on-lavender dark:bg-black/25'
+                                  }`}
+                                >
+                                  {dueLabel}
+                                </span>
+                                {subscription.isActive !== false && (
+                                  <span className="inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label bg-lime-soft text-on-accent-tint">
+                                    Active
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
+                          <span className="text-body-md font-medium text-on-lavender money tabular-nums shrink-0">
+                            {formatCurrency(Number(subscription.amount || 0))}
+                          </span>
                         </div>
-                        <span className="text-body-md font-medium text-on-surface money tabular-nums shrink-0">
-                          {formatCurrency(Number(subscription.amount || 0))}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
+                    {upcomingSubscriptions.length > 3 && (
+                      <p className="text-body-xs text-on-lavender/75">
+                        + {upcomingSubscriptions.length - 3} more{' '}
+                        {pluralize(upcomingSubscriptions.length - 3, 'renewal')} in the next 30 days.
+                      </p>
+                    )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-gutter-md rounded-lg border border-dashed border-outline-variant bg-surface-container-low p-gutter-md">
-                    <span className="w-10 h-10 rounded-full bg-accent-tint flex items-center justify-center shrink-0">
-                      <CalendarClock className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
-                    </span>
+                  <div className="flex flex-col items-center text-center gap-2 rounded-xl bg-white/60 dark:bg-black/20 p-gutter-md">
+                    <FinIllustration kind="calendar" className="w-14 h-14" />
                     <div className="min-w-0">
-                      <p className="text-body-md font-medium text-on-surface">Nothing due soon</p>
-                      <p className="text-body-sm text-on-surface-variant">No renewals in the next 30 days.</p>
+                      <p className="text-body-md font-medium text-on-lavender">No upcoming renewals</p>
+                      <p className="text-body-sm text-on-lavender/75">Nothing is due in the next 30 days.</p>
                     </div>
+                    <Link
+                      to="/member/subscriptions"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 rounded-md border border-black/10 bg-white/70 px-gutter-md text-label-md font-label text-on-lavender transition-colors hover:bg-white dark:border-white/10 dark:bg-black/30 dark:hover:bg-black/40"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Manage subscriptions
+                    </Link>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </PastelPanel>
           </div>
         </motion.div>
 
         {/* Pending Settlements */}
-        {data?.pendingSettlements && data.pendingSettlements.length > 0 && (
+        {(data?.groups?.length ?? 0) > 0 && (
           <motion.div variants={sectionVariants}>
             <Card>
               <CardHeader className="py-gutter-md">
                 <div className="flex items-center justify-between gap-gutter-sm">
-                  <span className="text-title-md font-title text-on-surface">Pending settlements</span>
+                  <div className="flex items-center gap-gutter-sm min-w-0">
+                    <span className="text-title-md font-title text-on-surface">Pending settlements</span>
+                    {pendingSettlements.length > 0 && (
+                      <span className="inline-flex min-w-6 h-6 items-center justify-center rounded-full bg-surface-container px-2 text-label-sm font-label text-on-surface-variant tabular-nums">
+                        {pendingSettlements.length}
+                      </span>
+                    )}
+                  </div>
                   <Link to="/member/settlements" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-primary hover:underline shrink-0">
                     View all
                   </Link>
                 </div>
               </CardHeader>
               <CardContent className="space-y-gutter-sm">
-                {data.pendingSettlements.slice(0, 3).map((settlement) => {
-                  const myMemberId = data.groups.find(
-                    (entry) => entry.group?.id === settlement.groupId,
-                  )?.currentMemberId;
-                  const isIOwe = Boolean(myMemberId && settlement.fromMemberId === myMemberId);
-                  const isOwedToMe = Boolean(myMemberId && settlement.toMemberId === myMemberId);
-                  const fromName = settlement.fromMemberName || 'Someone';
-                  const toName = settlement.toMemberName || 'someone';
-                  return (
-                  <div
-                    key={settlement.id}
-                    className="p-gutter-sm bg-surface-container-lowest rounded-lg border border-outline-variant"
-                  >
-                    <div className="flex items-center justify-between gap-gutter-sm">
-                      <div className="flex items-center gap-gutter-sm min-w-0">
-                        <span className="w-9 h-9 rounded-full bg-warning-container flex items-center justify-center shrink-0">
-                          <CalendarClock className="h-4 w-4 text-warning" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-body-md font-medium text-on-surface">
-                            {settlement.fromMemberName && settlement.toMemberName ? (
-                              <>
-                                {isIOwe ? `You owe ${toName}` : isOwedToMe ? `${fromName} owes you` : `${fromName} owes ${toName}`}
-                                {' — '}
-                                <span className="tabular-nums">{formatCurrency(settlement.amount)}</span>
-                              </>
-                            ) : (
-                              'Settlement pending'
-                            )}
-                          </p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
-                            {settlement.groupName ? `${settlement.groupName} · ` : ''}
-                            {settlement.expenseTitle || 'Group settlement'}
-                          </p>
-                        </div>
-                      </div>
-                      <Button size="sm" variant="secondary" className="shrink-0" onClick={() => navigate('/member/settlements')}>
-                        {isIOwe ? 'Settle' : 'View'}
-                      </Button>
+                {pendingSettlements.length === 0 ? (
+                  <div className="flex items-center gap-gutter-md rounded-lg border border-dashed border-outline-variant bg-surface-container-low p-gutter-md">
+                    <span className="w-10 h-10 rounded-full bg-success-container flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-body-md font-medium text-on-surface">No pending settlements</p>
+                      <p className="text-body-sm text-on-surface-variant">You have no open balances to settle.</p>
                     </div>
-                    <NettedBreakdown
-                      breakdown={settlement.breakdown}
-                      grossForwardAmount={settlement.grossForwardAmount}
-                      grossOffsetAmount={settlement.grossOffsetAmount}
-                      fromMemberName={settlement.fromMemberName}
-                      toMemberName={settlement.toMemberName}
-                    />
                   </div>
-                  );
-                })}
+                ) : (
+                  pendingSettlements.slice(0, 3).map((settlement) => {
+                    const myMemberId = data?.groups.find(
+                      (entry) => entry.group?.id === settlement.groupId,
+                    )?.currentMemberId;
+                    const isIOwe = Boolean(myMemberId && settlement.fromMemberId === myMemberId);
+                    const isOwedToMe = Boolean(myMemberId && settlement.toMemberId === myMemberId);
+                    const fromName = settlement.fromMemberName || 'Someone';
+                    const toName = settlement.toMemberName || 'someone';
+                    const obligationCount =
+                      settlement.breakdown?.length ?? settlement.settlementIds?.length ?? 0;
+                    const status = settlementStatus(settlement);
+                    const headline = isIOwe
+                      ? `You owe ${toName}`
+                      : isOwedToMe
+                        ? `${fromName} owes you`
+                        : `${fromName} owes ${toName}`;
+                    const target = `/member/settlements?group=${encodeURIComponent(settlement.groupId)}${
+                      isIOwe ? `&settle=${encodeURIComponent(settlement.id)}` : ''
+                    }`;
+                    return (
+                      <div
+                        key={settlement.id}
+                        className="p-gutter-sm bg-surface-container-lowest rounded-lg border border-outline-variant transition-colors hover:border-accent/50"
+                      >
+                        <div className="flex items-start justify-between gap-gutter-sm">
+                          <div className="flex items-start gap-gutter-sm min-w-0">
+                            <span className="w-9 h-9 rounded-full bg-warning-container flex items-center justify-center shrink-0">
+                              <CalendarClock className="h-4 w-4 text-warning" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-body-md font-medium text-on-surface break-words">
+                                {settlement.fromMemberName && settlement.toMemberName
+                                  ? headline
+                                  : 'Settlement pending'}
+                              </p>
+                              <p className="mt-0.5 text-title-lg font-display text-on-surface money tabular-nums">
+                                {formatCurrency(settlement.amount)}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-body-xs text-on-surface-variant">
+                                {settlement.groupName && (
+                                  <span className="min-w-0 break-words">{settlement.groupName}</span>
+                                )}
+                                {settlement.groupName && obligationCount > 0 && (
+                                  <span aria-hidden="true">•</span>
+                                )}
+                                {obligationCount > 0 && (
+                                  <span>
+                                    {obligationCount} {pluralize(obligationCount, 'obligation')}
+                                  </span>
+                                )}
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${settlementStatusPill[status.tone]}`}
+                                >
+                                  {status.label}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant={isIOwe ? 'primary' : 'secondary'}
+                            className="shrink-0"
+                            rightIcon={<ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => navigate(target)}
+                          >
+                            {isIOwe ? 'Settle' : 'View'}
+                          </Button>
+                        </div>
+                        <NettedBreakdown
+                          breakdown={settlement.breakdown}
+                          grossForwardAmount={settlement.grossForwardAmount}
+                          grossOffsetAmount={settlement.grossOffsetAmount}
+                          netAmount={settlement.amount}
+                          fromMemberName={settlement.fromMemberName}
+                          toMemberName={settlement.toMemberName}
+                        />
+                      </div>
+                    );
+                  })
+                )}
               </CardContent>
             </Card>
           </motion.div>
@@ -440,10 +654,14 @@ export const MemberDashboardPage: React.FC = () => {
               respectReducedMotion
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md"
             >
-              {data.groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses }) => {
-                const memberNames = collectMemberNames(recentExpenses);
-                const shownNames = memberNames.slice(0, 3);
-                const extraMembers = Math.max(0, memberCount - shownNames.length);
+              {data.groups.map(({ group, memberCount, totalExpenses, myBalance, recentExpenses, membersPreview }) => {
+                const fallbackNames = collectMemberNames(recentExpenses);
+                const previewMembers =
+                  Array.isArray(membersPreview) && membersPreview.length > 0
+                    ? membersPreview.map((member) => ({ name: member.name, avatarUrl: member.avatarUrl ?? null }))
+                    : fallbackNames.map((name) => ({ name, avatarUrl: null }));
+                const shownMembers = previewMembers.slice(0, 3);
+                const extraMembers = Math.max(0, memberCount - shownMembers.length);
                 return (
                   <motion.div key={group.id} variants={memberListItemVariants} className="block group">
                     <Link to={`/member/groups/${group.id}`} className="block h-full">
@@ -483,12 +701,13 @@ export const MemberDashboardPage: React.FC = () => {
                             </div>
 
                             <div className="flex items-center gap-gutter-sm mb-gutter-md min-w-0">
-                              {shownNames.length > 0 ? (
+                              {shownMembers.length > 0 ? (
                                 <div className="flex items-center -space-x-2 shrink-0">
-                                  {shownNames.map((name) => (
+                                  {shownMembers.map((member) => (
                                     <Avatar
-                                      key={name}
-                                      name={name}
+                                      key={member.name}
+                                      name={member.name}
+                                      src={member.avatarUrl}
                                       size="sm"
                                       className="ring-2 ring-surface-container-lowest"
                                     />
@@ -501,13 +720,13 @@ export const MemberDashboardPage: React.FC = () => {
                               )}
                               <span className="text-body-sm text-on-surface-variant truncate">
                                 {memberCount} {pluralize(memberCount, 'member')}
-                                {extraMembers > 0 && shownNames.length > 0 ? ` · +${extraMembers} more` : ''}
+                                {extraMembers > 0 && shownMembers.length > 0 ? ` · +${extraMembers} more` : ''}
                               </span>
                             </div>
 
                             <div className="rounded-lg bg-surface-container-low p-gutter-sm">
                               <div className="flex items-center justify-between gap-gutter-sm">
-                                <span className="text-body-sm text-on-surface-variant">Your balance</span>
+                                <span className="text-body-sm text-on-surface-variant">Your net balance</span>
                                 <span
                                   className={`text-title-lg font-title money tabular-nums ${
                                     myBalance > 0
@@ -522,7 +741,7 @@ export const MemberDashboardPage: React.FC = () => {
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-gutter-sm mt-1">
-                                <span className="text-body-xs text-on-surface-variant">Total expenses</span>
+                                <span className="text-body-xs text-on-surface-variant">Group spending</span>
                                 <span className="text-body-sm font-medium text-on-surface money tabular-nums">
                                   {formatCurrency(totalExpenses)}
                                 </span>
@@ -552,9 +771,11 @@ export const MemberDashboardPage: React.FC = () => {
                               </div>
                             )}
 
-                            <div className="mt-auto pt-gutter-md flex items-center justify-end gap-1 text-label-sm font-label text-on-surface-variant group-hover:text-primary transition-colors">
-                              <span>Open group</span>
-                              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                            <div className="mt-auto pt-gutter-md flex items-center justify-end">
+                              <span className="inline-flex items-center gap-1 rounded-md border border-outline-variant px-2.5 py-1 text-label-sm font-label text-on-surface-variant transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                                Open group
+                                <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                              </span>
                             </div>
                           </CardContent>
                         </Card>
@@ -594,42 +815,19 @@ export const MemberDashboardPage: React.FC = () => {
                   </Link>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-1">
+              <CardContent className="p-gutter-sm sm:p-gutter-md space-y-0.5">
                 {data.recentExpenses.slice(0, 5).map((expense) => (
-                  <Link
+                  <TransactionRow
                     key={expense.id}
                     to={`/member/expenses/${expense.id}`}
-                    className="block p-gutter-sm rounded-lg hover:bg-surface-container-lowest border border-transparent hover:border-outline-variant transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-gutter-sm">
-                      <div className="flex items-center gap-gutter-sm min-w-0">
-                        <span className="w-10 h-10 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-                          <CategoryIcon
-                            category={expense.category}
-                            className="h-5 w-5 text-on-accent-tint"
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-body-md font-medium text-on-surface truncate">
-                            {expense.title}
-                          </p>
-                          <p className="text-body-sm text-on-surface-variant truncate">
-                            {expense.paidByName ? `Paid by ${expense.paidByName}` : 'Payer unknown'}
-                            <span className="hidden sm:inline"> • {expense.groupName || 'Unknown group'}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-body-md font-medium text-on-surface money tabular-nums">
-                          {formatCurrency(expense.amount)}
-                        </p>
-                        <p className="text-body-xs text-on-surface-variant">
-                          {formatRelativeDate(expense.date)}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
+                    title={expense.title}
+                    meta={`${expense.paidByName ? `Paid by ${expense.paidByName}` : 'Payer unknown'} • ${
+                      expense.groupName || 'Unknown group'
+                    } • ${formatRelativeDate(expense.date)}`}
+                    category={expense.category}
+                    amount={Number(expense.amount || 0)}
+                    tone="expense"
+                  />
                 ))}
               </CardContent>
             </Card>

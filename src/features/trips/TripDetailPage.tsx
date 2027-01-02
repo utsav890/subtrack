@@ -15,6 +15,8 @@ import { StateBanner } from '../../components/ui/StateBanner';
 import { Avatar } from '../../components/ui/Avatar';
 import { Input, Select, Textarea } from '../../components/ui/FormControls';
 import { StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatShortDate, formatMonthDay, pluralize } from '../../utils/format';
@@ -1228,13 +1230,20 @@ export const TripDetailPage: React.FC = () => {
       )}
 
       <Card className="overflow-hidden">
-        <div className="relative h-36 sm:h-48 bg-accent-tint overflow-hidden">
+        <div className="relative h-36 sm:h-48 overflow-hidden">
           {trip.coverImageUrl ? (
             <img src={trip.coverImageUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="h-full w-full flex items-center justify-center">
-              <MapPin className="h-10 w-10 text-on-accent-tint" aria-hidden="true" />
-            </div>
+            <PastelPanel tone="mint" className="h-full w-full flex items-center justify-center">
+              <PastelDecoration tone="mint" />
+              <div className="relative flex items-center gap-3 text-on-mint">
+                <FinIllustration kind="suitcase" animated className="h-20 w-20 sm:h-24 sm:w-24" />
+                <div className="hidden sm:block">
+                  <p className="text-label-sm font-label text-on-mint/75">Trip</p>
+                  <p className="text-title-md font-title text-on-mint">{trip.destination}</p>
+                </div>
+              </div>
+            </PastelPanel>
           )}
         </div>
         <CardContent className="p-gutter-md sm:p-gutter-lg space-y-4">
@@ -1302,13 +1311,13 @@ export const TripDetailPage: React.FC = () => {
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative inline-flex flex-1 items-center justify-center sm:flex-none min-h-11 sm:min-h-10 px-3.5 rounded-lg text-body-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  selected ? 'text-on-surface' : 'text-on-surface-variant hover:text-on-surface'
+                  selected ? 'text-on-mint' : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
                 {selected && (
                   <motion.span
                     layoutId="trip-tab-active"
-                    className="absolute inset-0 rounded-lg bg-surface-container-lowest shadow-card"
+                    className="absolute inset-0 rounded-lg bg-mint shadow-card"
                     transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 36 }}
                     aria-hidden="true"
                   />

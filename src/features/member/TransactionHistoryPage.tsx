@@ -9,8 +9,8 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
-import { CategoryIcon } from '../../components/ui/CategoryIcon';
 import { SelectMenu } from '../../components/ui/SelectMenu';
+import { IllustrationBadge, PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { formatCurrency, formatRelativeDate, formatShortDate } from '../../utils/format';
 import {
   ArrowDownLeft,
@@ -26,6 +26,7 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import { StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
 import { MonthlyActivitySummary } from './MonthlyActivitySummary';
+import { SpendingAnalytics } from './SpendingAnalytics';
 
 type FilterType = 'all' | 'expenses' | 'settlements' | 'payments';
 type DatePreset = 'all' | '7d' | '30d' | 'month' | 'custom';
@@ -129,6 +130,13 @@ function formatFullDate(value: unknown): string {
 function hasStatusVisual(status: StatusKind): boolean {
   return status !== 'expense';
 }
+
+const DETAIL_TONE_TEXT: Record<'mint' | 'peach' | 'sky' | 'lavender', { label: string; text: string }> = {
+  mint: { label: 'text-on-mint/75', text: 'text-on-mint' },
+  peach: { label: 'text-on-peach/75', text: 'text-on-peach' },
+  sky: { label: 'text-on-sky/75', text: 'text-on-sky' },
+  lavender: { label: 'text-on-lavender/75', text: 'text-on-lavender' },
+};
 
 const statusStyles: Record<Exclude<StatusKind, 'expense'>, string> = {
   completed: 'bg-success-container text-on-success-container',
@@ -414,38 +422,42 @@ export const TransactionHistoryPage: React.FC = () => {
 
   const iconFor = (item: ActivityItem) => {
     if (item.kind === 'expense') {
-      return (
-        <span className="w-9 h-9 rounded-xl bg-accent-tint flex items-center justify-center shrink-0">
-          <CategoryIcon category={item.raw?.category} className="h-[18px] w-[18px] text-on-accent-tint" aria-hidden="true" />
-        </span>
-      );
+      return <IllustrationBadge category={item.raw?.category} size="sm" />;
     }
     if (item.kind === 'payment') {
       return (
-        <span className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center shrink-0">
-          <Wallet className="h-[18px] w-[18px] text-on-surface-variant" aria-hidden="true" />
+        <span className="w-9 h-9 rounded-xl bg-sky text-on-sky flex items-center justify-center shrink-0">
+          <Wallet className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
       );
     }
     if (item.direction === 'in') {
       return (
-        <span className="w-9 h-9 rounded-xl bg-success-container flex items-center justify-center shrink-0">
-          <ArrowDownLeft className="h-[18px] w-[18px] text-success" aria-hidden="true" />
+        <span className="w-9 h-9 rounded-xl bg-mint text-on-mint flex items-center justify-center shrink-0">
+          <ArrowDownLeft className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
       );
     }
     if (item.direction === 'out') {
       return (
-        <span className="w-9 h-9 rounded-xl bg-danger-container flex items-center justify-center shrink-0">
-          <ArrowUpRight className="h-[18px] w-[18px] text-danger" aria-hidden="true" />
+        <span className="w-9 h-9 rounded-xl bg-peach text-on-peach flex items-center justify-center shrink-0">
+          <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
       );
     }
     return (
-      <span className="w-9 h-9 rounded-xl bg-warning-container flex items-center justify-center shrink-0">
-        <Wallet className="h-[18px] w-[18px] text-warning" aria-hidden="true" />
+      <span className="w-9 h-9 rounded-xl bg-lavender text-on-lavender flex items-center justify-center shrink-0">
+        <Wallet className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
     );
+  };
+
+  const detailTone = (item: ActivityItem): 'mint' | 'peach' | 'sky' | 'lavender' => {
+    if (item.kind === 'expense') return 'peach';
+    if (item.kind === 'payment') return 'sky';
+    if (item.direction === 'in') return 'mint';
+    if (item.direction === 'out') return 'peach';
+    return 'lavender';
   };
 
   const amountFor = (item: ActivityItem) => {
@@ -524,6 +536,8 @@ export const TransactionHistoryPage: React.FC = () => {
 
       <MonthlyActivitySummary />
 
+      <SpendingAnalytics />
+
       {loading ? (
         <>
           <Card>
@@ -560,11 +574,11 @@ export const TransactionHistoryPage: React.FC = () => {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, member, group..."
               aria-label="Search transactions"
-              className="w-full h-11 pl-10 pr-gutter-md rounded-lg border border-outline-variant bg-surface-container-low text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
+              className="w-full h-11 pl-10 pr-gutter-md rounded-xl border border-outline-variant bg-surface-container-low text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none"
             />
           </div>
 
-          <div className="grid grid-cols-4 gap-1" role="tablist" aria-label="Transaction type">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-surface-container-low p-1" role="tablist" aria-label="Transaction type">
             {FILTER_TABS.map((tab) => {
               const active = filter === tab.value;
               return (
@@ -578,8 +592,8 @@ export const TransactionHistoryPage: React.FC = () => {
                   className={[
                     'min-w-0 min-h-11 px-1 rounded-lg text-label-sm sm:text-label-md font-label whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20',
                     active
-                      ? 'bg-accent text-on-accent font-semibold'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container',
+                      ? 'bg-mint text-on-mint font-semibold shadow-card'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-lowest',
                   ].join(' ')}
                 >
                   {tab.label}
@@ -796,15 +810,24 @@ export const TransactionHistoryPage: React.FC = () => {
       >
         {selectedItem && (
           <div className="space-y-gutter-md">
-            <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-md flex items-center justify-between gap-gutter-md">
-              <div className="min-w-0">
-                <p className="text-label-sm font-label text-on-surface-variant">{kindLabel(selectedItem)}</p>
-                <p className="text-body-md font-medium text-on-surface break-words">{selectedItem.title}</p>
+            <PastelPanel tone={detailTone(selectedItem)} className="relative overflow-hidden p-gutter-md">
+              <PastelDecoration tone={detailTone(selectedItem)} />
+              <div className="relative flex items-center justify-between gap-gutter-md">
+                <div className="min-w-0">
+                  <p className={`text-label-sm font-label ${DETAIL_TONE_TEXT[detailTone(selectedItem)].label}`}>
+                    {kindLabel(selectedItem)}
+                  </p>
+                  <p className={`text-body-md font-medium break-words ${DETAIL_TONE_TEXT[detailTone(selectedItem)].text}`}>
+                    {selectedItem.title}
+                  </p>
+                </div>
+                <p
+                  className={`text-headline-md font-display money tabular-nums shrink-0 ${DETAIL_TONE_TEXT[detailTone(selectedItem)].text}`}
+                >
+                  {amountFor(selectedItem)}
+                </p>
               </div>
-              <p className={`text-headline-md font-display money tabular-nums shrink-0 ${amountClass(selectedItem)}`}>
-                {amountFor(selectedItem)}
-              </p>
-            </div>
+            </PastelPanel>
 
             <dl className="divide-y divide-outline-variant/60">
               {detailRows.map((row) => (

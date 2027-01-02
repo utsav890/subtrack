@@ -296,14 +296,14 @@ export const NotificationCentrePage: React.FC = () => {
                 className={[
                   'relative shrink-0 inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-body-sm font-label transition-colors',
                   active
-                    ? 'border-transparent text-on-accent-tint'
+                    ? 'border-transparent text-on-mint'
                     : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
                 ].join(' ')}
               >
                 {active && (
                   <motion.span
                     layoutId="notification-filter-active"
-                    className="absolute inset-0 rounded-full border border-accent bg-accent-tint"
+                    className="absolute inset-0 rounded-full bg-mint"
                     transition={
                       prefersReducedMotion
                         ? { duration: 0 }
@@ -315,7 +315,7 @@ export const NotificationCentrePage: React.FC = () => {
                 <span className="relative z-10">{item.label}</span>
                 <span
                   className={`relative z-10 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${
-                    active ? 'bg-accent/70 text-on-accent' : 'bg-surface-container text-on-surface-variant'
+                    active ? 'bg-white/45 text-on-mint' : 'bg-surface-container text-on-surface-variant'
                   }`}
                 >
                   {counts[item.value]}

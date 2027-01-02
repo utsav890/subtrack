@@ -19,7 +19,8 @@ import {
   toPaise,
   weightToUnits,
 } from '../../utils/money';
-import { X, Save, Calculator, AlertCircle, ScanLine, Plus, Copy, Trash2 } from 'lucide-react';
+import { X, Save, Calculator, AlertCircle, ScanLine, Plus, Copy, Trash2, ReceiptText } from 'lucide-react';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { useToast } from '../../context/ToastContext';
 import type { ExpenseCategory, SplitMethod } from '../../types/domain';
 import { previewItemSplit, type ItemChargeDraft, type ItemDraft } from '../../utils/itemSplit';
@@ -434,6 +435,21 @@ export const AddExpensePage: React.FC = () => {
           </div>
         }
       />
+
+      <PastelPanel tone="mint" className="relative overflow-hidden px-gutter-md sm:px-gutter-lg py-gutter-md">
+        <PastelDecoration tone="mint" />
+        <div className="relative flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-white/50 text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+            <ReceiptText className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-label-sm font-label text-on-mint/75">New expense</p>
+            <p className="text-body-md font-title text-on-mint truncate">
+              Add the details, then choose how to split it.
+            </p>
+          </div>
+        </div>
+      </PastelPanel>
 
       <ReceiptScanDialog open={scanOpen} onClose={() => setScanOpen(false)} onApply={handleApplyReceipt} />
 

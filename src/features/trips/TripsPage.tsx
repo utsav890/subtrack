@@ -11,6 +11,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { Input, Select, Textarea } from '../../components/ui/FormControls';
 import { StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
+import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
 import { formatCurrency, formatShortDate, pluralize } from '../../utils/format';
@@ -24,8 +25,8 @@ function todayInput(): string {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  active: 'bg-accent-tint text-on-accent-tint',
-  upcoming: 'bg-surface-container-high text-on-surface-variant',
+  active: 'bg-lime-soft text-on-accent-tint',
+  upcoming: 'bg-lavender text-on-lavender',
   completed: 'bg-success-container text-on-success-container',
   archived: 'bg-surface-container-high text-on-surface-variant',
 };
@@ -43,7 +44,7 @@ export const TripCard: React.FC<{ trip: TripSummary }> = ({ trip }) => {
           className="w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
           aria-label={`Open trip ${trip.name}`}
         >
-          <div className="relative h-28 bg-accent-tint overflow-hidden">
+          <div className="relative h-28 bg-mint overflow-hidden">
             {trip.coverImageUrl ? (
               <img
                 src={trip.coverImageUrl}
@@ -52,8 +53,8 @@ export const TripCard: React.FC<{ trip: TripSummary }> = ({ trip }) => {
                 loading="lazy"
               />
             ) : (
-              <div className="h-full w-full flex items-center justify-center bg-[var(--color-accent-tint)]">
-                <Luggage className="h-8 w-8 text-on-accent-tint" aria-hidden="true" />
+              <div className="h-full w-full flex items-center justify-center bg-mint">
+                <FinIllustration kind="suitcase" animated className="h-16 w-16" />
               </div>
             )}
             <span className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-label-sm font-label capitalize ${STATUS_STYLES[trip.status] || STATUS_STYLES.upcoming}`}>
