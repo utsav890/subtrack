@@ -302,7 +302,7 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                 <span className="text-title-sm font-title text-on-surface">Spending trends</span>
               </div>
               <span className="text-body-xs text-on-surface-variant shrink-0 tabular-nums">
-                Avg {formatCurrency(insights.averageDaily)}/day
+                {hasCurrentData ? `Avg ${formatCurrency(insights.averageDaily)}/day` : 'No average yet'}
               </span>
             </div>
           </CardHeader>
@@ -313,7 +313,8 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                   <p className="text-label-sm font-label text-on-surface-variant mb-2">This month by week</p>
                   <div className="flex items-end gap-2 h-24">
                     {weekly.map((row, index) => {
-                      const height = Math.max(6, Math.round((row.amountPaise / weekMax) * 100));
+                      const height =
+                        row.amountPaise > 0 ? Math.max(6, Math.round((row.amountPaise / weekMax) * 100)) : 0;
                       return (
                         <div key={row.week} className="flex-1 flex flex-col items-center gap-1 min-w-0">
                           <span className="text-[10px] leading-none text-on-surface-variant money tabular-nums truncate max-w-full">
@@ -341,7 +342,8 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                   <p className="text-label-sm font-label text-on-surface-variant mb-2">Last 6 months</p>
                   <div className="flex items-end gap-2 h-20">
                     {monthly.map((row, index) => {
-                      const height = Math.max(6, Math.round((row.amountPaise / monthMax) * 100));
+                      const height =
+                        row.amountPaise > 0 ? Math.max(6, Math.round((row.amountPaise / monthMax) * 100)) : 0;
                       const isCurrent = row.month === insights.month;
                       return (
                         <div key={row.month} className="flex-1 flex flex-col items-center gap-1 min-w-0">

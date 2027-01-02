@@ -200,6 +200,7 @@ describe('MemberDashboardPage', () => {
     expect(screen.getByText('Avg ₹46.67/day')).toBeInTheDocument();
     expect(screen.getByText('Aug')).toBeInTheDocument();
     expect(screen.getByText('Dec')).toBeInTheDocument();
+    expect(screen.getByTitle('August 2026: ₹0')).toHaveStyle({ height: '0%' });
 
     // Deterministic observations from real data.
     expect(
@@ -283,6 +284,8 @@ describe('MemberDashboardPage', () => {
       screen.getByText('No spending recorded this month yet. Add an expense to see category insights.'),
     ).toBeInTheDocument();
     expect(screen.getByText('No spending trend yet')).toBeInTheDocument();
+    expect(screen.getByText('No average yet')).toBeInTheDocument();
+    expect(screen.queryByText('Avg ₹0/day')).not.toBeInTheDocument();
   });
 
   it('hides smart insights when the API does not return them', async () => {
@@ -301,7 +304,8 @@ describe('MemberDashboardPage', () => {
 
     await screen.findByText('Personal spending');
     expect(screen.getByRole('progressbar', { name: 'Budget used' })).toHaveAttribute('aria-valuenow', '40');
-    expect(screen.getByText('Budget ₹500')).toBeInTheDocument();
+    expect(screen.getByText('Budget target')).toBeInTheDocument();
+    expect(screen.getAllByText('₹500').length).toBeGreaterThan(0);
     expect(screen.getByText('Budget remaining')).toBeInTheDocument();
     expect(screen.getAllByText('₹300').length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Set budget' })).not.toBeInTheDocument();
@@ -319,6 +323,17 @@ describe('MemberDashboardPage', () => {
       '/member/personal',
     );
     expect(screen.getByText('No monthly budget set yet.')).toBeInTheDocument();
+  });
+
+  it('warns when personal spending is approaching the monthly budget limit', async () => {
+    vi.spyOn(apiClient, 'getDashboardData').mockResolvedValue(
+      makeDashboard({
+        personalSummary: { month: '2027-01', spent: 450, budget: 500, utilizationPercent: 90 },
+      }) as any,
+    );
+    renderPage();
+
+    expect(await screen.findByText('You are approaching your budget limit.')).toBeInTheDocument();
   });
 
   it('shows settlement cards with group, count, status and opens the right settlement', async () => {

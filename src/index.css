@@ -104,6 +104,11 @@
   --text-title-lg-letter: -0.15px;
   --text-title-lg-weight: 600;
 
+  --text-title-sm: 13px;
+  --text-title-sm-line: 18px;
+  --text-title-sm-letter: -0.05px;
+  --text-title-sm-weight: 600;
+
   --text-title-md: 15px;
   --text-title-md-line: 22px;
   --text-title-md-letter: -0.1px;
@@ -342,6 +347,13 @@ summary,
     line-height: var(--text-title-lg-line);
     letter-spacing: var(--text-title-lg-letter);
     font-weight: var(--text-title-lg-weight);
+  }
+
+  .text-title-sm {
+    font-size: var(--text-title-sm);
+    line-height: var(--text-title-sm-line);
+    letter-spacing: var(--text-title-sm-letter);
+    font-weight: var(--text-title-sm-weight);
   }
 
   .text-title-md {

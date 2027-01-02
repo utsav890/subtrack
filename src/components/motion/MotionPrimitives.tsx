@@ -1,5 +1,5 @@
-import { type Variants } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type Variants } from 'framer-motion';
+import { useEffect } from 'react';
 
 /** Shared spring config for subtle, natural motion. */
 export const springConfig = { stiffness: 380, damping: 30 };
@@ -25,15 +25,15 @@ export const fadeInDown: Variants = {
 /** Variants for fade in from right (used for drawers). */
 export const slideInRight: Variants = {
   hidden: { x: '-100%', opacity: 0 },
-  visible: { x: 0, opacity: 1 },
-  exit: { x: '-100%', opacity: 0 },
+  visible: { x: 0, opacity: 1, transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] } },
+  exit: { x: '-100%', opacity: 0, transition: { duration: 0.18, ease: 'easeIn' } },
 };
 
 /** Variants for fade in scale (used for modals). */
 export const fadeInScale: Variants = {
   hidden: { opacity: 0, scale: 0.96 },
-  visible: { opacity: 1, scale: 1 },
-  exit: { opacity: 0, scale: 0.96 },
+  visible: { opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] } },
+  exit: { opacity: 0, scale: 0.96, transition: { duration: 0.16, ease: 'easeIn' } },
 };
 
 /** Variants for toast/slide up from bottom. */
@@ -80,7 +80,7 @@ export const hoverLift: Variants = {
   hover: { y: -2 },
 };
 
-/** Animated counter that counts up from 0 to target value on mount. */
+/** Animated counter that counts from its current value to the latest target. */
 export const AnimatedCounter: React.FC<{
   value: number;
   className?: string;
@@ -88,32 +88,37 @@ export const AnimatedCounter: React.FC<{
   prefix?: string;
   suffix?: string;
 }> = ({ value, className = '', duration = 1.5, prefix = '', suffix = '' }) => {
-  const [displayValue, setDisplayValue] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const motionValue = useMotionValue(prefersReducedMotion ? safeValue : 0);
+  const formattedValue = useTransform(motionValue, (latest) => Math.round(latest).toLocaleString());
 
   useEffect(() => {
-    const start = 0;
-    const end = value;
-    const startTime = performance.now();
+    if (prefersReducedMotion) {
+      motionValue.set(safeValue);
+      return;
+    }
+    const controls = animate(motionValue, safeValue, {
+      duration,
+      ease: [0.22, 1, 0.36, 1],
+    });
+    return () => controls.stop();
+  }, [duration, motionValue, prefersReducedMotion, safeValue]);
 
-    const animate = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / (duration * 1000), 1);
-      const easedProgress = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-      const currentValue = Math.floor(start + (end - start) * easedProgress);
-      setDisplayValue(currentValue);
-
-      if (progress < 1) {
-        requestAnimationFrame(animate);
-      }
-    };
-
-    requestAnimationFrame(animate);
-  }, [value, duration]);
+  if (prefersReducedMotion) {
+    return (
+      <span className={className}>
+        {prefix}
+        {Math.round(safeValue).toLocaleString()}
+        {suffix}
+      </span>
+    );
+  }
 
   return (
     <span className={className}>
       {prefix}
-      {displayValue.toLocaleString()}
+      <motion.span>{formattedValue}</motion.span>
       {suffix}
     </span>
   );

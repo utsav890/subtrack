@@ -402,7 +402,7 @@ export const MemberDashboardPage: React.FC = () => {
                     <div>
                       <p className="text-label-sm font-label text-on-mint/75">Budget target</p>
                       <p className="text-headline-lg font-display text-on-mint money tabular-nums break-words">
-                        Budget {formatCurrency(personalBudget)}
+                        {formatCurrency(personalBudget)}
                       </p>
                     </div>
                     <SegmentedProgress percent={utilization} label="Budget used" tone="mint" />
@@ -418,13 +418,25 @@ export const MemberDashboardPage: React.FC = () => {
                         {rawUtilization}% used{overBudget ? ' · over budget' : ''}
                       </span>
                     </div>
+                    {overBudget ? (
+                      <p className="text-body-xs font-medium text-danger">
+                        Over budget by {formatCurrency(personalSpent - personalBudget)}.
+                      </p>
+                    ) : rawUtilization >= 100 ? (
+                      <p className="text-body-xs font-medium text-on-mint">You have reached your budget limit.</p>
+                    ) : rawUtilization >= 80 ? (
+                      <p className="text-body-xs font-medium text-on-mint">You are approaching your budget limit.</p>
+                    ) : null}
                   </>
                 ) : (
-                  <div className="flex flex-col items-start gap-2 rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm">
-                    <p className="text-body-sm text-on-mint">No monthly budget set yet.</p>
+                  <div className="flex items-center gap-gutter-md rounded-xl bg-white/60 dark:bg-black/20 p-gutter-md">
+                    <FinIllustration kind="piggy" className="w-14 h-14 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-body-sm text-on-mint">No monthly budget set yet.</p>
+                    </div>
                     <Link
                       to="/member/personal"
-                      className="inline-flex items-center justify-center min-h-11 sm:min-h-9 rounded-md border border-black/10 bg-white/70 px-gutter-md text-label-md font-label text-on-mint transition-colors hover:bg-white dark:border-white/10 dark:bg-black/30 dark:hover:bg-black/40"
+                      className="inline-flex items-center justify-center min-h-11 rounded-md bg-primary px-gutter-md text-label-md font-label text-on-primary transition-colors hover:brightness-95 shrink-0"
                     >
                       Set budget
                     </Link>
