@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 
 /**
@@ -206,6 +206,14 @@ const ART: Record<IllustrationKind, () => React.ReactElement> = {
   gift: GiftArt,
 };
 
+const HERO_CLAY_ART: Partial<Record<IllustrationKind, string>> = {
+  wallet: '/illustrations/wallet-hero.webp',
+  coins: '/illustrations/coins-hero.webp',
+  piggy: '/illustrations/piggy-hero.webp',
+  suitcase: '/illustrations/suitcase-hero.webp',
+  calendar: '/illustrations/calendar-hero.webp',
+};
+
 export const FinIllustration: React.FC<IllustrationProps> = ({
   kind,
   className = '',
@@ -213,12 +221,14 @@ export const FinIllustration: React.FC<IllustrationProps> = ({
   title,
 }) => {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const [imgFailed, setImgFailed] = useState(false);
   const Art = ART[kind] || ART.wallet;
   const shouldAnimate = animated && !prefersReducedMotion;
+  const claySrc = animated && !imgFailed ? HERO_CLAY_ART[kind] : undefined;
 
   return (
     <motion.span
-      className={`inline-flex items-center justify-center shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 ${claySrc ? 'rounded-2xl overflow-hidden shadow-card ring-1 ring-black/[0.06] dark:ring-white/[0.10]' : ''} ${className}`}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
@@ -234,9 +244,20 @@ export const FinIllustration: React.FC<IllustrationProps> = ({
           : { duration: 0 }
       }
     >
-      <svg viewBox="0 0 104 96" className="h-full w-full" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <Art />
-      </svg>
+      {claySrc ? (
+        <img
+          src={claySrc}
+          alt={title || ''}
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover select-none"
+          loading="eager"
+          decoding="async"
+        />
+      ) : (
+        <svg viewBox="0 0 104 96" className="h-full w-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <Art />
+        </svg>
+      )}
     </motion.span>
   );
 };

@@ -20,7 +20,7 @@
   --color-on-secondary: #FFFFFF;
   --color-surface: #F6F6F2;
   --color-on-surface: #171923;
-  --color-on-surface-variant: #686C76;
+  --color-on-surface-variant: #565A64;
   --color-surface-container-lowest: #FFFFFF;
   --color-surface-container-low: #FAFBF7;
   --color-surface-container: #EFEFE9;
@@ -49,14 +49,14 @@
   --color-sage: #C9E2D2;
   --color-sage-strong: #3E7A5E;
   --color-peach: #FFE3D3;
-  --color-on-peach: #6B3418;
-  --color-peach-strong: #D96F45;
+  --color-on-peach: #4B210B;
+  --color-peach-strong: #B84D24;
   --color-sky: #DCEBFA;
   --color-on-sky: #1E3F63;
   --color-sky-strong: #3F76AE;
   --color-lavender: #E7E1FA;
-  --color-on-lavender: #3B2D6B;
-  --color-lavender-strong: #6E58BE;
+  --color-on-lavender: #2D1F5E;
+  --color-lavender-strong: #5B45AD;
   --color-cream: #FBF4E4;
   --color-on-cream: #5A4520;
   --color-lime-soft: #E9F7C4;
@@ -213,17 +213,17 @@
 
   /* Pastel financial palette (dark) */
   --color-mint: #1D3229;
-  --color-on-mint: #BFE6D0;
+  --color-on-mint: #CEF0DD;
   --color-sage: #243D31;
   --color-sage-strong: #7AD7A1;
   --color-peach: #3D2A20;
-  --color-on-peach: #FFD3BC;
+  --color-on-peach: #FFE2D1;
   --color-peach-strong: #FFA377;
   --color-sky: #1F2E40;
   --color-on-sky: #C4DDF7;
   --color-sky-strong: #8CBEF0;
   --color-lavender: #2C2745;
-  --color-on-lavender: #D8CEFF;
+  --color-on-lavender: #E3DBFF;
   --color-lavender-strong: #B3A0F5;
   --color-cream: #332C1D;
   --color-on-cream: #F3E2BC;

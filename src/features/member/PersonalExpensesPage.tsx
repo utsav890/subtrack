@@ -244,8 +244,8 @@ export const PersonalExpensesPage: React.FC = () => {
             <PastelPanel tone="peach" className="relative overflow-hidden p-gutter-lg">
               <PastelDecoration tone="peach" />
               <div className="relative flex items-center justify-between">
-                <p className="text-label-sm font-label text-on-peach/75">Spent in {monthLabel(month)}</p>
-                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-peach flex items-center justify-center shrink-0" aria-hidden="true">
+                <p className="text-label-sm font-label text-on-peach/90">Spent in {monthLabel(month)}</p>
+                <span className="w-8 h-8 rounded-lg bg-white/75 dark:bg-black/25 text-on-peach flex items-center justify-center shrink-0" aria-hidden="true">
                   <ReceiptText className="h-4 w-4" />
                 </span>
               </div>
@@ -256,8 +256,8 @@ export const PersonalExpensesPage: React.FC = () => {
             <PastelPanel tone="mint" className="relative overflow-hidden p-gutter-lg">
               <PastelDecoration tone="mint" />
               <div className="relative flex items-center justify-between">
-                <p className="text-label-sm font-label text-on-mint/75">Monthly budget</p>
-                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+                <p className="text-label-sm font-label text-on-mint/90">Monthly budget</p>
+                <span className="w-8 h-8 rounded-lg bg-white/75 dark:bg-black/25 text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
                   <Target className="h-4 w-4" />
                 </span>
               </div>
@@ -268,12 +268,12 @@ export const PersonalExpensesPage: React.FC = () => {
             <PastelPanel tone="sky" className="relative overflow-hidden p-gutter-lg">
               <PastelDecoration tone="sky" />
               <div className="relative flex items-center justify-between">
-                <p className="text-label-sm font-label text-on-sky/75">Remaining</p>
-                <span className="w-8 h-8 rounded-lg bg-white/45 text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
+                <p className="text-label-sm font-label text-on-sky/90">Remaining</p>
+                <span className="w-8 h-8 rounded-lg bg-white/75 dark:bg-black/25 text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
                   <Wallet className="h-4 w-4" />
                 </span>
               </div>
-              <p className={`relative text-3xl font-display money tabular-nums mt-1 ${summary?.overBudget ? 'text-danger' : 'text-on-sky'}`}>
+              <p className={`relative text-3xl font-display money tabular-nums mt-1 ${summary?.overBudget ? 'text-text-danger' : 'text-on-sky'}`}>
                 {formatCurrency(summary?.remaining || 0)}
               </p>
             </PastelPanel>

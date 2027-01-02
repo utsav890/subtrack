@@ -346,22 +346,26 @@ export const MemberDashboardPage: React.FC = () => {
         <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
             <PastelPanel tone="peach" className="h-full flex flex-col shadow-card">
-              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <IllustrationBadge kind="coins" tone="peach" size="sm" className="bg-white/60 dark:bg-black/20" />
+              <PastelDecoration tone="peach" />
+              <div className="relative flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <IllustrationBadge kind="coins" tone="peach" size="sm" className="bg-white/85 dark:bg-black/30 shadow-xs" />
                   <div className="min-w-0">
                     <p className="text-title-md font-title text-on-peach truncate">Personal spending</p>
-                    <p className="text-label-sm font-label text-on-peach/75 truncate">Spending · {monthText}</p>
+                    <p className="text-label-sm font-label text-on-peach/90 truncate">Spending · {monthText}</p>
                   </div>
                 </div>
-                <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-peach hover:underline shrink-0">
+                <Link
+                  to="/member/personal"
+                  className="inline-flex min-h-9 items-center rounded-full bg-white/80 dark:bg-black/25 px-3 text-label-sm font-label text-on-peach hover:bg-white dark:hover:bg-black/40 transition-colors shrink-0"
+                >
                   Open
                 </Link>
               </div>
-              <div className="flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
+              <div className="relative flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
                 <div className="flex items-end justify-between gap-gutter-sm">
                   <div className="min-w-0">
-                    <p className="text-label-sm font-label text-on-peach/85">Personal expenses</p>
+                    <p className="text-label-sm font-label text-on-peach/90">Personal expenses</p>
                     <AnimatedCurrency
                       value={personalSpent}
                       className="block text-headline-lg font-display text-on-peach money tabular-nums break-words"
@@ -371,72 +375,78 @@ export const MemberDashboardPage: React.FC = () => {
                     <Sparkline values={(insights?.monthly ?? []).map((row) => row.amount)} height={34} />
                   </div>
                 </div>
-                <div className="rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm space-y-1.5">
+                <div className="rounded-xl bg-white/85 dark:bg-black/30 p-gutter-sm space-y-1.5 border border-black/[0.04] dark:border-white/[0.06]">
                   <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                    <span className="text-on-peach/80">Your share of group expenses</span>
-                    <span className="font-medium text-on-peach money tabular-nums shrink-0">
+                    <span className="text-on-peach/90">Your share of group expenses</span>
+                    <span className="font-semibold text-on-peach money tabular-nums shrink-0">
                       {formatCurrency(insights?.current.personalShare ?? 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                    <span className="text-on-peach/80">Paid by you</span>
-                    <span className="font-medium text-on-peach money tabular-nums shrink-0">
+                    <span className="text-on-peach/90">Paid by you</span>
+                    <span className="font-semibold text-on-peach money tabular-nums shrink-0">
                       {formatCurrency(insights?.current.totalPaid ?? 0)}
                     </span>
                   </div>
                   {personalBudget > 0 && (
                     <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                      <span className="text-on-peach/80">Budget used</span>
-                      <span className={`font-medium tabular-nums shrink-0 ${overBudget ? 'text-danger' : 'text-on-peach'}`}>
+                      <span className="text-on-peach/90">Budget used</span>
+                      <span className={`font-semibold tabular-nums shrink-0 ${overBudget ? 'text-text-danger' : 'text-on-peach'}`}>
                         {rawUtilization}%{overBudget ? ' · over' : ''}
                       </span>
                     </div>
                   )}
                 </div>
-                <p className="mt-auto text-body-xs text-on-peach/75">
+                <p className="mt-auto text-body-xs text-on-peach/90">
                   Settlement transfers are not counted as expenses.
                 </p>
               </div>
             </PastelPanel>
 
             <PastelPanel tone="mint" className="h-full flex flex-col shadow-card">
-              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <IllustrationBadge kind="piggy" tone="mint" size="sm" className="bg-white/60 dark:bg-black/20" />
+              <PastelDecoration tone="mint" />
+              <div className="relative flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <IllustrationBadge kind="piggy" tone="mint" size="sm" className="bg-white/85 dark:bg-black/30 shadow-xs" />
                   <div className="min-w-0">
                     <p className="text-title-md font-title text-on-mint truncate">Monthly budget</p>
-                    <p className="text-label-sm font-label text-on-mint/75 truncate">Budget tracker</p>
+                    <p className="text-label-sm font-label text-on-mint/90 truncate">Budget tracker</p>
                   </div>
                 </div>
-                <Link to="/member/personal" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-mint hover:underline shrink-0">
+                <Link
+                  to="/member/personal"
+                  className="inline-flex min-h-9 items-center rounded-full bg-white/80 dark:bg-black/25 px-3 text-label-sm font-label text-on-mint hover:bg-white dark:hover:bg-black/40 transition-colors shrink-0"
+                >
                   Edit
                 </Link>
               </div>
-              <div className="flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
+              <div className="relative flex-1 flex flex-col gap-gutter-sm px-gutter-lg pb-gutter-lg">
                 {personalBudget > 0 ? (
                   <>
                     <div>
-                      <p className="text-label-sm font-label text-on-mint/85">Budget target</p>
+                      <p className="text-label-sm font-label text-on-mint/90">Budget target</p>
                       <AnimatedCurrency
                         value={personalBudget}
                         className="block text-headline-lg font-display text-on-mint money tabular-nums break-words"
                       />
                     </div>
                     <SegmentedProgress percent={utilization} label="Budget used" tone="mint" />
-                    <div className="flex items-center justify-between gap-gutter-sm text-body-xs">
-                      <span className="text-on-mint/75">Budget remaining</span>
-                      <span className={`font-medium tabular-nums ${overBudget ? 'text-danger' : 'text-on-mint'}`}>
-                        {formatCurrency(budgetRemaining)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-gutter-sm text-body-xs">
-                      <span className="text-on-mint/75">Used</span>
-                      <span className={`font-medium tabular-nums ${overBudget ? 'text-danger' : 'text-on-mint'}`}>
-                        {rawUtilization}% used{overBudget ? ' · over budget' : ''}
-                      </span>
+                    <div className="rounded-xl bg-white/85 dark:bg-black/30 p-gutter-sm space-y-1.5 border border-black/[0.04] dark:border-white/[0.06]">
+                      <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                        <span className="text-on-mint/90">Budget remaining</span>
+                        <span className={`font-semibold tabular-nums ${overBudget ? 'text-text-danger' : 'text-on-mint'}`}>
+                          {formatCurrency(budgetRemaining)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
+                        <span className="text-on-mint/90">Used</span>
+                        <span className={`font-semibold tabular-nums ${overBudget ? 'text-text-danger' : 'text-on-mint'}`}>
+                          {rawUtilization}% used{overBudget ? ' · over budget' : ''}
+                        </span>
+                      </div>
                     </div>
                     {overBudget ? (
-                      <p className="text-body-xs font-medium text-danger">
+                      <p className="text-body-xs font-medium text-text-danger">
                         Over budget by {formatCurrency(personalSpent - personalBudget)}.
                       </p>
                     ) : rawUtilization >= 100 ? (
@@ -446,10 +456,10 @@ export const MemberDashboardPage: React.FC = () => {
                     ) : null}
                   </>
                 ) : (
-                  <div className="flex items-center gap-gutter-md rounded-xl bg-white/60 dark:bg-black/20 p-gutter-md">
-                    <FinIllustration kind="piggy" className="w-14 h-14 shrink-0" />
+                  <div className="flex items-center gap-gutter-md rounded-xl bg-white/85 dark:bg-black/30 p-gutter-md border border-black/[0.04] dark:border-white/[0.06]">
+                    <FinIllustration kind="piggy" animated className="w-16 h-16 shrink-0" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-body-sm text-on-mint">No monthly budget set yet.</p>
+                      <p className="text-body-sm font-medium text-on-mint">No monthly budget set yet.</p>
                     </div>
                     <Link
                       to="/member/personal"
@@ -459,26 +469,30 @@ export const MemberDashboardPage: React.FC = () => {
                     </Link>
                   </div>
                 )}
-                <p className="mt-auto text-body-xs text-on-mint/75">
+                <p className="mt-auto text-body-xs text-on-mint/90">
                   SubTrack tracks your personal spending only. It does not hold money.
                 </p>
               </div>
             </PastelPanel>
 
             <PastelPanel tone="lavender" className="h-full flex flex-col shadow-card md:col-span-2 lg:col-span-1">
-              <div className="flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <IllustrationBadge kind="calendar" tone="lavender" size="sm" className="bg-white/60 dark:bg-black/20" />
+              <PastelDecoration tone="lavender" />
+              <div className="relative flex items-center justify-between gap-gutter-sm px-gutter-lg pt-gutter-md pb-gutter-sm">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <IllustrationBadge kind="calendar" tone="lavender" size="sm" className="bg-white/85 dark:bg-black/30 shadow-xs" />
                   <div className="min-w-0">
                     <p className="text-title-md font-title text-on-lavender truncate">Upcoming renewals</p>
-                    <p className="text-label-sm font-label text-on-lavender/75 truncate">Next 30 days</p>
+                    <p className="text-label-sm font-label text-on-lavender/90 truncate">Next 30 days</p>
                   </div>
                 </div>
-                <Link to="/member/subscriptions" className="inline-flex min-h-11 items-center px-2 -my-2 text-label-md font-label text-on-lavender hover:underline shrink-0">
+                <Link
+                  to="/member/subscriptions"
+                  className="inline-flex min-h-9 items-center rounded-full bg-white/80 dark:bg-black/25 px-3 text-label-sm font-label text-on-lavender hover:bg-white dark:hover:bg-black/40 transition-colors shrink-0"
+                >
                   Manage
                 </Link>
               </div>
-              <div className="flex-1 px-gutter-lg pb-gutter-lg">
+              <div className="relative flex-1 px-gutter-lg pb-gutter-lg">
                 {upcomingSubscriptions.length > 0 ? (
                   <div className="space-y-gutter-sm">
                     {upcomingSubscriptions.slice(0, 3).map((subscription) => {
@@ -488,7 +502,7 @@ export const MemberDashboardPage: React.FC = () => {
                       return (
                         <div
                           key={subscription.id}
-                          className="flex items-center justify-between gap-gutter-sm rounded-xl bg-white/60 dark:bg-black/20 p-gutter-sm"
+                          className="flex items-center justify-between gap-gutter-sm rounded-xl bg-white/85 dark:bg-black/30 p-gutter-sm border border-black/[0.04] dark:border-white/[0.06]"
                         >
                           <div className="flex items-center gap-gutter-sm min-w-0">
                             <span className="w-8 h-8 rounded-lg bg-lavender text-on-lavender flex items-center justify-center shrink-0">
@@ -498,7 +512,7 @@ export const MemberDashboardPage: React.FC = () => {
                               <p className="text-body-md font-medium text-on-lavender truncate">
                                 {subscription.name}
                               </p>
-                              <p className="text-body-xs text-on-lavender/75 truncate">
+                              <p className="text-body-xs text-on-lavender/90 truncate">
                                 {subscription.group?.name || 'Group'} · {formatMonthDay(subscription.nextRenewalDate)}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -506,7 +520,7 @@ export const MemberDashboardPage: React.FC = () => {
                                   className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${
                                     urgent
                                       ? 'bg-warning-container text-on-warning-container'
-                                      : 'bg-white/70 text-on-lavender dark:bg-black/25'
+                                      : 'bg-lavender/70 text-on-lavender dark:bg-black/30'
                                   }`}
                                 >
                                   {dueLabel}
@@ -519,25 +533,25 @@ export const MemberDashboardPage: React.FC = () => {
                               </div>
                             </div>
                           </div>
-                          <span className="text-body-md font-medium text-on-lavender money tabular-nums shrink-0">
+                          <span className="text-body-md font-semibold text-on-lavender money tabular-nums shrink-0">
                             {formatCurrency(Number(subscription.amount || 0))}
                           </span>
                         </div>
                       );
                     })}
                     {upcomingSubscriptions.length > 3 && (
-                      <p className="text-body-xs text-on-lavender/75">
+                      <p className="text-body-xs text-on-lavender/90">
                         + {upcomingSubscriptions.length - 3} more{' '}
                         {pluralize(upcomingSubscriptions.length - 3, 'renewal')} in the next 30 days.
                       </p>
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center text-center gap-2 rounded-xl bg-white/60 dark:bg-black/20 p-gutter-md">
-                    <FinIllustration kind="calendar" className="w-14 h-14" />
+                  <div className="flex flex-col items-center text-center gap-2 rounded-xl bg-white/85 dark:bg-black/30 p-gutter-md border border-black/[0.04] dark:border-white/[0.06]">
+                    <FinIllustration kind="calendar" animated className="w-16 h-16" />
                     <div className="min-w-0">
                       <p className="text-body-md font-medium text-on-lavender">No upcoming renewals</p>
-                      <p className="text-body-sm text-on-lavender/75">Nothing is due in the next 30 days.</p>
+                      <p className="text-body-sm text-on-lavender/90">Nothing is due in the next 30 days.</p>
                     </div>
                     <Link
                       to="/member/subscriptions"
