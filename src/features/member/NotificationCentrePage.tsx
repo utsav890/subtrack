@@ -310,8 +310,8 @@ export const NotificationCentrePage: React.FC = () => {
                 className={[
                   'relative shrink-0 inline-flex min-h-11 sm:min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-body-sm font-label transition-colors',
                   active
-                    ? 'border-transparent text-on-mint'
-                    : 'border-outline-variant text-on-surface hover:bg-surface-container-lowest',
+                    ? 'border-transparent text-on-mint font-semibold'
+                    : 'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low',
                 ].join(' ')}
               >
                 {active && (
@@ -329,7 +329,7 @@ export const NotificationCentrePage: React.FC = () => {
                 <span className="relative z-10">{item.label}</span>
                 <span
                   className={`relative z-10 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${
-                    active ? 'bg-white/45 text-on-mint' : 'bg-surface-container text-on-surface-variant'
+                    active ? 'bg-white/80 dark:bg-black/25 text-on-mint' : 'bg-surface-container text-on-surface-variant'
                   }`}
                 >
                   {counts[item.value]}
@@ -403,13 +403,13 @@ export const NotificationCentrePage: React.FC = () => {
             {grouped.map((group) => (
               <section key={group.label} className="space-y-2" aria-label={group.label}>
                 <div className="flex items-center gap-2.5">
-                  <h2 className="text-body-sm font-semibold text-on-surface">{group.label}</h2>
+                  <h2 className="text-label-md font-label uppercase tracking-wider text-on-surface-variant">{group.label}</h2>
                   <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-surface-container px-1.5 py-0.5 text-[11px] font-medium leading-none text-on-surface-variant tabular-nums">
                     {group.items.length}
                   </span>
                   <span className="h-px flex-1 bg-outline-variant/70" aria-hidden="true" />
                 </div>
-                <Card className="overflow-hidden">
+                <Card className="overflow-hidden shadow-card">
                   <ul className="divide-y divide-outline-variant/60">
                     <AnimatePresence initial={false}>
                       {group.items.map((notification) => {
@@ -434,10 +434,10 @@ export const NotificationCentrePage: React.FC = () => {
                             transition={
                               prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }
                             }
-                            className={`overflow-hidden border-l-2 transition-colors duration-200 ${
+                            className={`overflow-hidden border-l-[3px] transition-colors duration-200 ${
                               notification.read
                                 ? 'border-l-transparent bg-surface-container-lowest'
-                                : 'border-l-accent bg-accent-tint/30'
+                                : 'border-l-primary bg-mint/25 dark:bg-accent-tint/25'
                             }`}
                           >
                             <div className="flex items-start gap-0.5 sm:gap-2">
@@ -488,7 +488,7 @@ export const NotificationCentrePage: React.FC = () => {
                                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                       {meta.status && (
                                         <span
-                                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
+                                          className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
                                         >
                                           {meta.status}
                                         </span>
@@ -519,7 +519,7 @@ export const NotificationCentrePage: React.FC = () => {
                                       onClick={() => requestPaymentDecision(notification, 'reject')}
                                       disabled={busyId === notification.id || paymentBusy}
                                       leftIcon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
-                                      className="text-danger hover:text-danger"
+                                      className="text-text-danger hover:text-text-danger"
                                     >
                                       Reject
                                     </Button>

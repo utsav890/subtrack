@@ -233,13 +233,15 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md min-w-0">
         <Card className="min-w-0 h-full">
           <CardHeader className="py-gutter-md">
-            <div className="flex items-center justify-between gap-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
-                <PieChart className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="h-8 w-8 rounded-lg bg-mint text-on-mint flex items-center justify-center shrink-0">
+                  <PieChart className="h-4 w-4" aria-hidden="true" />
+                </span>
                 <span className="text-title-sm font-title text-on-surface">Spending by category</span>
               </div>
               {topCategories.length > 0 && (
-                <span className="text-body-xs text-on-surface-variant shrink-0">
+                <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label text-on-surface shrink-0">
                   Top {pluralize(topCategories.length, 'category', 'categories')}
                 </span>
               )}
@@ -248,52 +250,68 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
           <CardContent>
             {topCategories.length > 0 ? (
               <div className="space-y-gutter-sm">
-                <p className="text-body-sm text-on-surface">
-                  <span className="font-medium">{categoryLabel(topCategories[0].category)}</span> is your
-                  highest spending category at{' '}
-                  <span className="font-medium tabular-nums">{topCategories[0].percentage}%</span>.
-                </p>
-                <p className="text-body-xs text-on-surface-variant">
-                  Category shares use your group-expense share plus personal expenses, not full group totals
-                  or amounts you paid for others.
-                </p>
-                <div className="space-y-gutter-sm">
+                <div className="rounded-xl bg-mint/45 dark:bg-surface-container/60 px-3 py-2.5 text-body-sm text-on-surface">
+                  <span className="font-semibold">{categoryLabel(topCategories[0].category)}</span> leads your
+                  spending this month.
+                </div>
+                <div className="space-y-2">
                   {topCategories.map((row, index) => (
-                    <div key={row.category} className="space-y-1">
+                    <div
+                      key={row.category}
+                      className="rounded-xl border border-outline-variant/70 bg-surface-container-low/70 dark:bg-surface-container/40 p-gutter-sm space-y-2"
+                    >
                       <div className="flex items-center justify-between gap-gutter-sm text-body-sm">
-                        <span className="flex items-center gap-gutter-sm text-on-surface min-w-0">
-                          <CategoryIcon category={row.category} className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
-                          <span className="truncate">{categoryLabel(row.category)}</span>
+                        <span className="flex items-center gap-2 text-on-surface min-w-0">
+                          <span className="h-7 w-7 rounded-lg bg-surface-container-lowest dark:bg-surface-container flex items-center justify-center shrink-0 border border-outline-variant/50">
+                            <CategoryIcon category={row.category} className="h-3.5 w-3.5 text-on-surface" aria-hidden="true" />
+                          </span>
+                          <span className="font-medium truncate">{categoryLabel(row.category)}</span>
                         </span>
-                        <span className="font-medium text-on-surface money tabular-nums shrink-0">
-                          {formatCurrency(row.amount)}{' '}
-                          <span className="text-on-surface-variant font-normal">({row.percentage}%)</span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="font-semibold text-on-surface money tabular-nums">
+                            {formatCurrency(row.amount)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-xs font-label tabular-nums ${
+                              index === 0
+                                ? 'bg-lime-soft text-on-accent-tint'
+                                : 'bg-surface-container text-on-surface-variant'
+                            }`}
+                          >
+                            {row.percentage}%
+                          </span>
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-surface-container-high overflow-hidden">
+                      <div className="h-2 w-full rounded-full bg-surface-container-high overflow-hidden">
                         <motion.div
                           initial={{ width: prefersReducedMotion ? `${Math.min(100, row.percentage)}%` : 0 }}
                           animate={{ width: `${Math.min(100, row.percentage)}%` }}
                           transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.5, delay: index * 0.05, ease: EASE }}
-                          className="h-full rounded-full bg-accent"
+                          className={`h-full rounded-full ${index === 0 ? 'bg-accent' : 'bg-sage-strong'}`}
                         />
                       </div>
                     </div>
                   ))}
                 </div>
                 {categories.length > topCategories.length && (
-                  <p className="text-body-xs text-on-surface-variant">
+                  <p className="text-body-xs text-on-surface-variant pt-0.5">
                     + {categories.length - topCategories.length} more{' '}
                     {pluralize(categories.length - topCategories.length, 'category', 'categories')} with spending this month.
                   </p>
                 )}
+                <p className="text-body-xs text-on-surface-variant pt-0.5">
+                  Category shares use your group-expense share plus personal expenses, not full group totals
+                  or amounts you paid for others.
+                </p>
               </div>
             ) : (
-              <p className="text-body-sm text-on-surface-variant">
-                {hasCurrentData
-                  ? 'Categories appear when expenses are recorded.'
-                  : 'No spending recorded this month yet. Add an expense to see category insights.'}
-              </p>
+              <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low p-gutter-md">
+                <p className="text-body-sm text-on-surface-variant">
+                  {hasCurrentData
+                    ? 'Categories appear when expenses are recorded.'
+                    : 'No spending recorded this month yet. Add an expense to see category insights.'}
+                </p>
+              </div>
             )}
           </CardContent>
         </Card>

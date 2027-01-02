@@ -801,39 +801,61 @@ export const SettlementPage: React.FC = () => {
       )}
 
       {pendingSettlements.length > 0 && (
-        <Card variant="outlined">
+        <Card className="shadow-card">
           <CardHeader>
-            <span className="text-title-md font-title text-on-surface">
-              Payment methods
-            </span>
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <span className="text-title-md font-title text-on-surface">
+                Payment methods
+              </span>
+              <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label text-on-surface-variant shrink-0">
+                Supported options
+              </span>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-gutter-md">
-            <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <Smartphone className="h-5 w-5 text-on-surface-variant shrink-0" />
-              <p className="text-body-sm text-on-surface-variant">
-                Pay with UPI using the recipient’s saved UPI ID, then report
-                the payment for confirmation.
-              </p>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <div className="flex items-start gap-gutter-sm rounded-xl border border-outline-variant/70 bg-surface-container-low/75 dark:bg-surface-container/40 p-gutter-md">
+              <span className="h-9 w-9 rounded-xl bg-mint text-on-mint flex items-center justify-center shrink-0" aria-hidden="true">
+                <Smartphone className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface">UPI transfer</p>
+                <p className="mt-0.5 text-body-xs text-on-surface-variant leading-relaxed">
+                  Pay with UPI using the recipient’s saved UPI ID, then report the payment for confirmation.
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <Banknote className="h-5 w-5 text-on-surface-variant shrink-0" />
-              <p className="text-body-sm text-on-surface-variant">
-                Cash and bank transfers can also be reported. The recipient
-                confirms only after receiving the payment.
-              </p>
+            <div className="flex items-start gap-gutter-sm rounded-xl border border-outline-variant/70 bg-surface-container-low/75 dark:bg-surface-container/40 p-gutter-md">
+              <span className="h-9 w-9 rounded-xl bg-peach text-on-peach flex items-center justify-center shrink-0" aria-hidden="true">
+                <Banknote className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface">Cash &amp; bank transfer</p>
+                <p className="mt-0.5 text-body-xs text-on-surface-variant leading-relaxed">
+                  Cash and bank transfers can also be reported. The recipient confirms only after receiving the payment.
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <QrCode className="h-5 w-5 text-on-surface-variant shrink-0" />
-              <p className="text-body-sm text-on-surface-variant">
-                Add your UPI ID under Profile so recipients can pay you.
-              </p>
+            <div className="flex items-start gap-gutter-sm rounded-xl border border-outline-variant/70 bg-surface-container-low/75 dark:bg-surface-container/40 p-gutter-md">
+              <span className="h-9 w-9 rounded-xl bg-sky text-on-sky flex items-center justify-center shrink-0" aria-hidden="true">
+                <QrCode className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface">UPI ID &amp; QR</p>
+                <p className="mt-0.5 text-body-xs text-on-surface-variant leading-relaxed">
+                  Add your UPI ID under Profile so recipients can pay you.
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-gutter-md p-gutter-md bg-surface-container-lowest rounded-lg">
-              <ExternalLink className="h-5 w-5 text-on-surface-variant shrink-0" />
-              <p className="text-body-sm text-on-surface-variant">
-                SubTrack records reports and confirmations; it does not process
-                or verify money transfers automatically.
-              </p>
+            <div className="flex items-start gap-gutter-sm rounded-xl border border-outline-variant/70 bg-surface-container-low/75 dark:bg-surface-container/40 p-gutter-md">
+              <span className="h-9 w-9 rounded-xl bg-lavender text-on-lavender flex items-center justify-center shrink-0" aria-hidden="true">
+                <ExternalLink className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-md font-medium text-on-surface">Manual confirmation</p>
+                <p className="mt-0.5 text-body-xs text-on-surface-variant leading-relaxed">
+                  SubTrack records reports and confirmations; it does not process or verify money transfers automatically.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>

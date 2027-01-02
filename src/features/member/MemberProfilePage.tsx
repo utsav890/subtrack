@@ -705,10 +705,10 @@ export const MemberProfilePage: React.FC = () => {
               </div>
             )}
 
-            <div>
-              <p className="text-label-md font-label text-on-surface mb-2">Choose an avatar</p>
+            <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low/70 dark:bg-surface-container/40 p-gutter-sm sm:p-gutter-md">
+              <p className="text-label-md font-label text-on-surface mb-2.5">Choose an avatar</p>
               <div
-                className="grid grid-cols-5 sm:grid-cols-9 gap-2 justify-items-center"
+                className="grid grid-cols-5 sm:grid-cols-9 gap-2.5 justify-items-center"
                 role="group"
                 aria-label="Choose profile avatar"
               >
@@ -720,10 +720,10 @@ export const MemberProfilePage: React.FC = () => {
                   aria-pressed={!profile?.avatar}
                   title="Initials"
                   className={[
-                    'relative rounded-full p-1 transition-all cursor-pointer disabled:opacity-60',
+                    'relative rounded-full p-0.5 transition-transform hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-60',
                     !profile?.avatar
                       ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
-                      : 'opacity-80 hover:opacity-100',
+                      : 'opacity-85 hover:opacity-100',
                   ].join(' ')}
                 >
                   <Avatar name={profile?.name || 'User'} size="md" />
@@ -745,10 +745,10 @@ export const MemberProfilePage: React.FC = () => {
                       aria-pressed={selected}
                       title={preset.label}
                       className={[
-                        'relative rounded-full p-1 transition-all cursor-pointer disabled:opacity-60',
+                        'relative rounded-full p-0.5 transition-transform hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-60',
                         selected
                           ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest'
-                          : 'opacity-80 hover:opacity-100',
+                          : 'opacity-85 hover:opacity-100',
                       ].join(' ')}
                     >
                       <Avatar name={profile?.name || 'User'} src={preset.id} size="md" />
@@ -903,18 +903,18 @@ export const MemberProfilePage: React.FC = () => {
                 </div>
 
                 {qrError && (
-                  <p className="text-body-xs text-danger" role="alert">
+                  <p className="text-body-xs text-text-danger" role="alert">
                     {qrError}
                   </p>
                 )}
 
                 {paymentProfile.qrCodeUrl ? (
-                  <div className="flex flex-col items-start gap-3">
-                    <div className="rounded-xl border border-outline-variant bg-white p-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-outline-variant/70 bg-surface-container-low/70 dark:bg-surface-container/40 p-gutter-md">
+                    <div className="rounded-xl border border-outline-variant bg-white p-3 shadow-xs shrink-0 self-start">
                       <img
                         src={paymentProfile.qrCodeUrl}
                         alt="Your payment QR code preview"
-                        className="h-44 w-44 max-w-full rounded-md object-contain"
+                        className="h-40 w-40 max-w-full rounded-md object-contain"
                       />
                     </div>
                     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">

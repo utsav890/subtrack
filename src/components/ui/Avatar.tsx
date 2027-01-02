@@ -16,17 +16,18 @@ export interface AvatarPreset {
   label: string;
   bgClass: string;
   textClass: string;
+  imageSrc?: string;
   Icon: React.FC<{ className?: string }>;
 }
 
 export const AVATAR_PRESETS: AvatarPreset[] = [
-  { id: 'preset:sprout', label: 'Sprout', bgClass: 'bg-[#E6F1E9]', textClass: 'text-[#253D32]', Icon: Sprout },
-  { id: 'preset:wallet', label: 'Wallet', bgClass: 'bg-[#DDF796]', textClass: 'text-[#14291F]', Icon: Wallet },
-  { id: 'preset:sparkles', label: 'Sparkles', bgClass: 'bg-[#253D32]', textClass: 'text-[#C6F352]', Icon: Sparkles },
-  { id: 'preset:compass', label: 'Compass', bgClass: 'bg-[#E0F2FE]', textClass: 'text-[#075985]', Icon: Compass },
-  { id: 'preset:coffee', label: 'Coffee', bgClass: 'bg-[#FEF3C7]', textClass: 'text-[#92400E]', Icon: Coffee },
-  { id: 'preset:music', label: 'Music', bgClass: 'bg-[#FCE7F3]', textClass: 'text-[#9D174D]', Icon: Music },
-  { id: 'preset:gamepad', label: 'Arcade', bgClass: 'bg-[#EDE9FE]', textClass: 'text-[#5B21B6]', Icon: Gamepad2 },
+  { id: 'preset:sprout', label: 'Sprout', bgClass: 'bg-[#E6F1E9]', textClass: 'text-[#253D32]', imageSrc: '/avatars/sprout.webp', Icon: Sprout },
+  { id: 'preset:wallet', label: 'Wallet', bgClass: 'bg-[#DDF796]', textClass: 'text-[#14291F]', imageSrc: '/avatars/wallet.webp', Icon: Wallet },
+  { id: 'preset:sparkles', label: 'Sparkles', bgClass: 'bg-[#253D32]', textClass: 'text-[#C6F352]', imageSrc: '/avatars/sparkles.webp', Icon: Sparkles },
+  { id: 'preset:compass', label: 'Compass', bgClass: 'bg-[#E0F2FE]', textClass: 'text-[#075985]', imageSrc: '/avatars/compass.webp', Icon: Compass },
+  { id: 'preset:coffee', label: 'Coffee', bgClass: 'bg-[#FEF3C7]', textClass: 'text-[#92400E]', imageSrc: '/avatars/coffee.webp', Icon: Coffee },
+  { id: 'preset:music', label: 'Music', bgClass: 'bg-[#FCE7F3]', textClass: 'text-[#9D174D]', imageSrc: '/avatars/music.webp', Icon: Music },
+  { id: 'preset:gamepad', label: 'Arcade', bgClass: 'bg-[#EDE9FE]', textClass: 'text-[#5B21B6]', imageSrc: '/avatars/gamepad.webp', Icon: Gamepad2 },
   { id: 'preset:flame', label: 'Flame', bgClass: 'bg-[#FFEDD5]', textClass: 'text-[#9A3412]', Icon: Flame },
 ];
 
@@ -64,6 +65,20 @@ export const Avatar: React.FC<AvatarProps> = ({
   const preset = src ? AVATAR_PRESETS.find((p) => p.id === src) : undefined;
 
   if (preset) {
+    if (preset.imageSrc && !imgError) {
+      return (
+        <img
+          src={preset.imageSrc}
+          alt={name}
+          onError={() => setImgError(true)}
+          className={[
+            'rounded-full object-cover shrink-0 select-none border border-outline-variant/70 shadow-2xs',
+            sizeMap[size],
+            className,
+          ].join(' ')}
+        />
+      );
+    }
     const PresetIcon = preset.Icon;
     return (
       <div

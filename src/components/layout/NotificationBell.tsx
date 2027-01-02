@@ -173,13 +173,13 @@ export const NotificationBell: React.FC = () => {
             aria-label="Recent notifications"
             {...panelMotion}
             transition={prefersReducedMotion ? { duration: 0.12 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[360px] z-50 flex max-h-[min(72dvh,520px)] flex-col overflow-hidden overflow-x-hidden rounded-xl border border-outline-variant bg-surface-container-lowest shadow-popover origin-top-right"
+            className="fixed left-3 right-3 top-[calc(4.5rem+env(safe-area-inset-top))] sm:absolute sm:left-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[376px] z-50 flex max-h-[min(74dvh,540px)] flex-col overflow-hidden overflow-x-hidden rounded-2xl border border-outline-variant/80 bg-surface-container-lowest shadow-popover origin-top-right"
           >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-outline-variant px-3 py-2.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-outline-variant/80 bg-surface-container-low/70 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="text-title-md font-title text-on-surface">Notifications</h2>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-accent-tint px-2 py-0.5 text-[11px] font-semibold leading-none text-on-accent-tint tabular-nums">
+                  <span className="rounded-full bg-lime-soft px-2 py-0.5 text-[11px] font-semibold leading-none text-on-accent-tint tabular-nums whitespace-nowrap">
                     {unreadCount} unread
                   </span>
                 )}
@@ -291,10 +291,10 @@ export const NotificationBell: React.FC = () => {
                                 ? { duration: 0 }
                                 : { duration: 0.14, ease: 'easeOut', delay: Math.min(index * 0.025, 0.1) }
                             }
-                            className={`group/row overflow-hidden border-l-2 ${
+                            className={`group/row overflow-hidden border-l-[3px] ${
                               notification.read
                                 ? 'border-l-transparent bg-surface-container-lowest'
-                                : 'border-l-accent bg-accent-tint/35'
+                                : 'border-l-primary bg-mint/30 dark:bg-accent-tint/25'
                             }`}
                           >
                             <div className="flex items-start">
@@ -339,7 +339,7 @@ export const NotificationBell: React.FC = () => {
                                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     {meta.status && (
                                       <span
-                                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
+                                        className={`inline-flex items-center whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${notificationStatusClasses[meta.tone]}`}
                                       >
                                         {meta.status}
                                       </span>
@@ -373,7 +373,7 @@ export const NotificationBell: React.FC = () => {
             <Link
               to="/member/notifications"
               onClick={() => setOpen(false)}
-              className="flex shrink-0 items-center justify-center gap-1.5 border-t border-outline-variant px-3 py-2.5 text-body-sm font-medium text-primary transition-colors hover:bg-surface-container"
+              className="flex shrink-0 items-center justify-center gap-1.5 border-t border-outline-variant/80 bg-surface-container-low/70 px-3 py-2.5 text-body-sm font-semibold text-primary transition-colors hover:bg-surface-container"
             >
               View all notifications
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
