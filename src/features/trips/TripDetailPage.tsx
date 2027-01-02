@@ -16,6 +16,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Input, Select, Textarea } from '../../components/ui/FormControls';
 import { StaggerGroup, memberListItemVariants } from '../../components/ui/Motion';
 import { FinIllustration } from '../../components/illustrations/FinIllustrations';
+import { CategoryIcon } from '../../components/ui/CategoryIcon';
 import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { apiClient } from '../../services/apiClient';
 import { useToast } from '../../context/ToastContext';
@@ -31,10 +32,6 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 const CATEGORIES = ['travel', 'food', 'transport', 'entertainment', 'shopping', 'bills', 'health', 'other'];
-const CATEGORY_ICONS: Record<string, string> = {
-  travel: 'flight', food: 'restaurant', transport: 'directions_car', entertainment: 'movie',
-  shopping: 'shopping_bag', bills: 'receipt_long', health: 'medical_services', other: 'category',
-};
 const STATUS_STYLES: Record<string, string> = {
   active: 'bg-accent-tint text-on-accent-tint',
   upcoming: 'bg-surface-container-high text-on-surface-variant',
@@ -899,9 +896,11 @@ export const TripDetailPage: React.FC = () => {
                 <motion.div key={expense.id} variants={memberListItemVariants} className="p-gutter-md">
                   <div className="flex items-start gap-3">
                     <span className="h-9 w-9 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-[18px] text-on-accent-tint" aria-hidden="true">
-                        {CATEGORY_ICONS[String(expense.category).toLowerCase()] || 'category'}
-                      </span>
+                      <CategoryIcon
+                        category={expense.category}
+                        className="h-[18px] w-[18px] text-on-accent-tint"
+                        aria-hidden="true"
+                      />
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">

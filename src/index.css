@@ -14,9 +14,9 @@
   --color-on-accent: #171923;
   --color-accent-tint: #FAFFE4;
   --color-on-accent-tint: #263500;
-  --color-primary: #171923;
+  --color-primary: #163A2B;
   --color-on-primary: #FFFFFF;
-  --color-secondary: #2E303B;
+  --color-secondary: #2A4D3D;
   --color-on-secondary: #FFFFFF;
   --color-surface: #F6F6F2;
   --color-on-surface: #171923;
@@ -455,13 +455,6 @@ summary,
     transition-timing-function: cubic-bezier(0.3, 0, 1, 1);
   }
 
-  /* Material Symbols sizing */
-  .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-  }
-  .material-symbols-filled {
-    font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

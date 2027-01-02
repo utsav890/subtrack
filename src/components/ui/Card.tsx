@@ -1,4 +1,6 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { hoverCardVariants } from './Motion';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -13,21 +15,29 @@ export const Card: React.FC<CardProps> = ({
   variant = 'default',
   interactive = false,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const baseClasses = 'rounded-xl bg-surface-container-lowest transition-[box-shadow,border-color,background-color] duration-200 ease-out';
   const variantClasses = {
     default: 'border border-outline-variant shadow-card',
     outlined: 'border-2 border-outline-variant shadow-card',
     elevated: 'shadow-popover border-none',
   };
+  const cardClass = `${baseClasses} ${variantClasses[variant]} ${className} ${
+    interactive ? 'hover:border-accent/70 hover:shadow-card-hover hover:bg-surface-container-low' : ''
+  }`;
+
+  if (!interactive) return <div className={cardClass}>{children}</div>;
 
   return (
-    <div
-      className={`${baseClasses} ${variantClasses[variant]} ${className} ${
-        interactive ? 'hover:border-accent/70 hover:shadow-card-hover hover:bg-surface-container-low' : ''
-      }`}
+    <motion.div
+      variants={hoverCardVariants}
+      initial="rest"
+      whileHover={prefersReducedMotion ? undefined : 'hover'}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+      className={cardClass}
     >
       {children}
-    </div>
+    </motion.div>
   );
 };
 

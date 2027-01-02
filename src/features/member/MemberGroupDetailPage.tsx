@@ -356,9 +356,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-gutter-sm min-w-0">
                         <div className="w-10 h-10 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                          <span className="material-symbols-outlined text-[20px] text-on-accent-tint" aria-hidden="true">
-                            receipt
-                          </span>
+                          <Receipt className="h-5 w-5 text-on-accent-tint" aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>
@@ -417,9 +415,7 @@ export const MemberGroupDetailPage: React.FC = () => {
                   >
                     <div className="flex items-center gap-gutter-md min-w-0">
                       <div className="w-12 h-12 rounded-lg bg-accent-tint flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-[24px] text-on-accent-tint" aria-hidden="true">
-                          receipt
-                        </span>
+                        <Receipt className="h-6 w-6 text-on-accent-tint" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-body-md font-medium text-on-surface truncate">{expense.title}</p>

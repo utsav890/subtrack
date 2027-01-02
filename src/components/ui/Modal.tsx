@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Button';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { fadeInScale, slideInRight } from '../motion/MotionPrimitives';
 
 export interface ModalProps {
@@ -14,6 +14,8 @@ export interface ModalProps {
   footer?: React.ReactNode;
   variant?: 'modal' | 'drawer';
   size?: 'sm' | 'md' | 'lg';
+  closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
 }
 
 const sizeClasses = {
@@ -31,9 +33,13 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   variant = 'modal',
   size = 'md',
+  closeOnBackdrop = true,
+  closeOnEscape = true,
 }) => {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const closeOnEscapeRef = useRef(closeOnEscape);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -42,12 +48,45 @@ export const Modal: React.FC<ModalProps> = ({
   }, [onClose]);
 
   useEffect(() => {
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape]);
+
+  useEffect(() => {
     if (!open) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     panelRef.current?.focus();
 
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (closeOnEscapeRef.current) onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!panel.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && (active === first || active === panel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', handleKey);
     document.body.style.overflow = 'hidden';
@@ -64,9 +103,9 @@ export const Modal: React.FC<ModalProps> = ({
         {open && (
         <motion.div
           key="drawer"
-          initial="hidden"
-          animate="visible"
-          exit="exit"
+          initial={prefersReducedMotion ? false : 'hidden'}
+          animate={prefersReducedMotion ? { opacity: 1 } : 'visible'}
+          exit={prefersReducedMotion ? { opacity: 0, transition: { duration: 0 } } : 'exit'}
           variants={slideInRight}
           className="fixed inset-0 z-50 flex justify-end"
           role="dialog"
@@ -76,7 +115,7 @@ export const Modal: React.FC<ModalProps> = ({
         >
           <div
             className="fixed inset-0 bg-black/30 transition-opacity"
-            onClick={onClose}
+            onClick={closeOnBackdrop ? onClose : undefined}
             aria-hidden="true"
           />
           <div
@@ -112,9 +151,9 @@ export const Modal: React.FC<ModalProps> = ({
       {open && (
       <motion.div
         key="modal"
-        initial="hidden"
-        animate="visible"
-        exit="exit"
+        initial={prefersReducedMotion ? false : 'hidden'}
+        animate={prefersReducedMotion ? { opacity: 1, scale: 1 } : 'visible'}
+        exit={prefersReducedMotion ? { opacity: 0, transition: { duration: 0 } } : 'exit'}
         variants={fadeInScale}
         className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
         role="dialog"
@@ -124,7 +163,7 @@ export const Modal: React.FC<ModalProps> = ({
       >
         <div
           className="fixed inset-0 bg-black/30 transition-opacity"
-          onClick={onClose}
+          onClick={closeOnBackdrop ? onClose : undefined}
           aria-hidden="true"
         />
         <div

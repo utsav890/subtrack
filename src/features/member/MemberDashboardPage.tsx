@@ -19,6 +19,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronRight,
+  CircleAlert,
   Plus,
   Scale,
   Sparkles,
@@ -185,7 +186,7 @@ export const MemberDashboardPage: React.FC = () => {
     return (
       <div className="max-w-4xl mx-auto">
         <EmptyState
-          icon={<span className="material-symbols-outlined text-[24px] text-on-surface-variant">error</span>}
+          icon={<CircleAlert className="h-6 w-6 text-on-surface-variant" aria-hidden="true" />}
           title="Unable to load dashboard"
           description={error}
           action={<Button onClick={() => window.location.reload()}>Retry</Button>}

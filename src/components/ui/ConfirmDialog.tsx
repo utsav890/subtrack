@@ -31,6 +31,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onClose={onClose}
       title={title}
       size="sm"
+      closeOnBackdrop={!loading}
+      closeOnEscape={!loading}
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
           <Button
