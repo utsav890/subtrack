@@ -158,8 +158,23 @@ export const MonthlyWrappedPage: React.FC = () => {
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`min-h-dvh h-dvh bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col transition-colors duration-500 select-none overflow-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#C6F352] motion-reduce:transition-none`}
+      className={`relative min-h-dvh h-dvh bg-gradient-to-br ${SCENE_BACKGROUNDS[sceneIndex]} text-white flex flex-col transition-colors duration-500 select-none overflow-hidden [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#C6F352] motion-reduce:transition-none`}
     >
+      {/* Subtle live ambient glows */}
+      {!instant && (
+        <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+          <motion.div
+            className="absolute -top-24 -left-20 h-72 w-72 rounded-full bg-[radial-gradient(circle_at_center,rgba(198,243,82,0.12),transparent_68%)] blur-3xl"
+            animate={{ x: [0, 32, 0], y: [0, 18, 0], opacity: [0.45, 0.75, 0.45] }}
+            transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.div
+            className="absolute -bottom-24 -right-20 h-80 w-80 rounded-full bg-[radial-gradient(circle_at_center,rgba(78,203,144,0.11),transparent_70%)] blur-3xl"
+            animate={{ x: [0, -28, 0], y: [0, -20, 0], opacity: [0.4, 0.7, 0.4] }}
+            transition={{ duration: 13, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        </div>
+      )}
       {/* Top Progress + Controls */}
       <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] space-y-3 shrink-0">
         <div
@@ -266,7 +281,32 @@ export const MonthlyWrappedPage: React.FC = () => {
               aria-label={`Wrapped scene ${sceneIndex + 1}`}
             >
               {sceneIndex === 0 && (
-                <div className="text-center space-y-5">
+                <div className="text-center space-y-4 sm:space-y-5">
+                  <motion.div
+                    initial={instant ? false : { opacity: 0, scale: 0.88, y: 14 }}
+                    animate={
+                      instant
+                        ? { opacity: 1, scale: 1, y: 0 }
+                        : { opacity: 1, scale: 1, y: [0, -6, 0], rotate: [0, -1.5, 1.5, 0] }
+                    }
+                    transition={
+                      instant
+                        ? { duration: 0 }
+                        : {
+                            opacity: { duration: 0.45 },
+                            scale: { duration: 0.45 },
+                            y: { duration: 4.8, repeat: Infinity, ease: 'easeInOut' },
+                            rotate: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
+                          }
+                    }
+                    className="mx-auto h-24 w-24 sm:h-28 sm:w-28 rounded-3xl overflow-hidden border border-[#C6F352]/25 bg-[#0E2219] shadow-[0_20px_50px_-14px_rgba(198,243,82,0.3)]"
+                  >
+                    <img
+                      src="/illustrations/wrapped-hero.webp"
+                      alt=""
+                      className="h-full w-full object-cover select-none"
+                    />
+                  </motion.div>
                   <motion.p
                     initial={instant ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -287,16 +327,22 @@ export const MonthlyWrappedPage: React.FC = () => {
                     initial={instant ? false : { opacity: 0, scale: 0.94 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={instant ? { duration: 0 } : { delay: 0.28 }}
-                    className="pt-2"
+                    className="pt-1"
                   >
                     <p className="text-5xl sm:text-7xl font-black text-[#C6F352] tracking-tight tabular-nums">
                       <WrappedCounter value={data.totalSpent} skipAnimation={skipAnimations} />
                     </p>
-                    <p className="text-sm text-emerald-100/80 mt-3 tabular-nums">
-                      Across {data.expenseCount} {data.expenseCount === 1 ? 'expense' : 'expenses'} ·{' '}
-                      Shared <WrappedCounter value={data.sharedSpent} skipAnimation={skipAnimations} /> · Personal{' '}
-                      <WrappedCounter value={data.personalSpent} skipAnimation={skipAnimations} />
-                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-emerald-100/90 tabular-nums">
+                      <span className="rounded-full border border-white/12 bg-white/[0.06] px-3 py-1">
+                        {data.expenseCount} {data.expenseCount === 1 ? 'expense' : 'expenses'}
+                      </span>
+                      <span className="rounded-full border border-white/12 bg-white/[0.06] px-3 py-1">
+                        Shared <WrappedCounter value={data.sharedSpent} skipAnimation={skipAnimations} />
+                      </span>
+                      <span className="rounded-full border border-white/12 bg-white/[0.06] px-3 py-1">
+                        Personal <WrappedCounter value={data.personalSpent} skipAnimation={skipAnimations} />
+                      </span>
+                    </div>
                   </motion.div>
                 </div>
               )}
@@ -409,13 +455,35 @@ export const MonthlyWrappedPage: React.FC = () => {
 
               {sceneIndex === 3 && (
                 <div className="space-y-6 text-center">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold">
-                      Top Highlights
-                    </p>
-                    <h2 className="text-2xl sm:text-4xl font-bold text-white mt-1">
-                      Your leading group &amp; category
-                    </h2>
+                  <div className="flex flex-col items-center gap-3">
+                    <motion.div
+                      initial={instant ? false : { opacity: 0, scale: 0.9 }}
+                      animate={
+                        instant
+                          ? { opacity: 1, scale: 1 }
+                          : { opacity: 1, scale: 1, y: [0, -5, 0] }
+                      }
+                      transition={
+                        instant
+                          ? { duration: 0 }
+                          : { y: { duration: 4.5, repeat: Infinity, ease: 'easeInOut' } }
+                      }
+                      className="h-20 w-20 rounded-2xl overflow-hidden border border-[#C6F352]/25 bg-[#0E2219] shadow-[0_16px_40px_-12px_rgba(198,243,82,0.26)]"
+                    >
+                      <img
+                        src="/illustrations/wrapped-flow.webp"
+                        alt=""
+                        className="h-full w-full object-cover select-none"
+                      />
+                    </motion.div>
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.2em] text-[#C6F352] font-semibold">
+                        Top Highlights
+                      </p>
+                      <h2 className="text-2xl sm:text-4xl font-bold text-white mt-1">
+                        Your leading group &amp; category
+                      </h2>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
@@ -423,10 +491,11 @@ export const MonthlyWrappedPage: React.FC = () => {
                       layout
                       initial={instant ? false : { opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
+                      whileHover={instant ? undefined : { y: -3 }}
                       transition={instant ? { duration: 0 } : { delay: 0.08 }}
-                      className="rounded-2xl border border-white/15 bg-white/5 p-5"
+                      className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-sm p-5 shadow-lg"
                     >
-                      <p className="text-xs uppercase tracking-wider text-emerald-200/70">
+                      <p className="text-xs uppercase tracking-wider text-emerald-200/80">
                         Top Category
                       </p>
                       <p className="text-xl font-bold text-[#C6F352] mt-2">
@@ -438,10 +507,11 @@ export const MonthlyWrappedPage: React.FC = () => {
                       layout
                       initial={instant ? false : { opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
+                      whileHover={instant ? undefined : { y: -3 }}
                       transition={instant ? { duration: 0 } : { delay: 0.16 }}
-                      className="rounded-2xl border border-white/15 bg-white/5 p-5"
+                      className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-sm p-5 shadow-lg"
                     >
-                      <p className="text-xs uppercase tracking-wider text-emerald-200/70">
+                      <p className="text-xs uppercase tracking-wider text-emerald-200/80">
                         Most Active Group
                       </p>
                       <p className="text-xl font-bold text-white mt-2 truncate">
@@ -453,10 +523,11 @@ export const MonthlyWrappedPage: React.FC = () => {
                       layout
                       initial={instant ? false : { opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
+                      whileHover={instant ? undefined : { y: -3 }}
                       transition={instant ? { duration: 0 } : { delay: 0.24 }}
-                      className="rounded-2xl border border-white/15 bg-white/5 p-5"
+                      className="rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-sm p-5 shadow-lg"
                     >
-                      <p className="text-xs uppercase tracking-wider text-emerald-200/70">
+                      <p className="text-xs uppercase tracking-wider text-emerald-200/80">
                         Open Net Balance
                       </p>
                       <p className="text-xl font-bold text-white mt-2 tabular-nums">

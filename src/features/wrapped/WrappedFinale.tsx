@@ -91,14 +91,18 @@ export const WrappedFinale: React.FC<{
         </span>
       </div>
 
-      <div className="finale-card rounded-3xl border border-white/15 bg-gradient-to-br from-[#173127] via-[#11251D] to-[#0D1B15] p-6 sm:p-8 shadow-2xl text-left">
+      <div className="finale-card relative overflow-hidden rounded-3xl border border-[#C6F352]/20 bg-gradient-to-br from-[#173127] via-[#11251D] to-[#0D1B15] p-6 sm:p-8 shadow-2xl text-left">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <p className="text-xs uppercase tracking-widest text-emerald-200/70">SubTrack Recap</p>
+            <p className="text-xs uppercase tracking-widest text-emerald-200/80">SubTrack Recap</p>
             <h2 className="text-xl font-bold text-white mt-0.5">{userName}</h2>
           </div>
-          <div className="h-10 w-10 rounded-xl bg-[#C6F352] text-[#11221B] flex items-center justify-center font-bold text-sm">
-            ST
+          <div className="h-12 w-12 rounded-2xl overflow-hidden border border-[#C6F352]/30 bg-[#0E2219] shadow-md shrink-0">
+            <img
+              src="/illustrations/wrapped-hero.webp"
+              alt=""
+              className="h-full w-full object-cover select-none"
+            />
           </div>
         </div>
 

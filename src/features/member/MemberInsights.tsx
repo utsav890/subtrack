@@ -300,69 +300,79 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
 
         <Card className="min-w-0 h-full">
           <CardHeader className="py-gutter-md">
-            <div className="flex items-center justify-between gap-gutter-sm">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <div className="flex items-center gap-gutter-sm min-w-0">
-                <BarChart3 className="h-4 w-4 text-on-surface-variant shrink-0" aria-hidden="true" />
+                <span className="h-8 w-8 rounded-lg bg-lime-soft text-on-accent-tint flex items-center justify-center shrink-0">
+                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                </span>
                 <span className="text-title-sm font-title text-on-surface">Spending trends</span>
               </div>
-              <span className="text-body-xs text-on-surface-variant shrink-0 tabular-nums">
+              <span className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 text-label-sm font-label text-on-surface money tabular-nums shrink-0">
                 {hasCurrentData ? `Avg ${formatCurrency(insights.averageDaily)}/day` : 'No average yet'}
               </span>
             </div>
           </CardHeader>
-          <CardContent className="space-y-gutter-md">
+          <CardContent className="space-y-gutter-sm">
             {hasCurrentData ? (
               <>
-                <div>
-                  <p className="text-label-sm font-label text-on-surface-variant mb-2">This month by week</p>
-                  <div className="flex items-end justify-center gap-2 h-24">
+                <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low/70 dark:bg-surface-container/40 p-gutter-sm sm:p-gutter-md">
+                  <p className="text-label-sm font-label text-on-surface-variant mb-2.5">This month by week</p>
+                  <div className="flex items-end justify-evenly gap-2 h-24">
                     {weekly.map((row, index) => {
                       const height =
-                        row.amountPaise > 0 ? Math.max(6, Math.round((row.amountPaise / weekMax) * 100)) : 0;
+                        row.amountPaise > 0 ? Math.max(8, Math.round((row.amountPaise / weekMax) * 100)) : 0;
                       return (
-                        <div key={row.week} className="w-12 sm:w-14 flex-none flex flex-col items-center gap-1 min-w-0">
-                          <span className="text-[10px] leading-none text-on-surface-variant money tabular-nums truncate max-w-full">
+                        <div key={row.week} className="w-12 sm:w-14 flex-none flex flex-col items-center gap-1.5 min-w-0">
+                          <span className="text-[10.5px] font-medium leading-none text-on-surface money tabular-nums truncate max-w-full">
                             {row.amountPaise > 0 ? formatCurrency(row.amount) : '—'}
                           </span>
-                          <div className="mx-auto w-7 sm:w-8 flex items-end h-16">
+                          <div className="mx-auto w-7 sm:w-8 flex items-end h-14 rounded-t-md bg-surface-container-high/55 border-b border-outline-variant/80 overflow-hidden">
                             <motion.div
                               initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
                               animate={{ height: `${height}%` }}
                               transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.05, ease: EASE }}
                               className={`w-full rounded-t-md ${
-                                row.amountPaise > 0 ? 'bg-accent' : 'bg-surface-container-high'
+                                row.amountPaise > 0 ? 'bg-accent' : 'bg-transparent'
                               }`}
                               title={`Week ${row.week}: ${formatCurrency(row.amount)}`}
                             />
                           </div>
-                          <span className="text-[10px] leading-none text-on-surface-variant">W{row.week}</span>
+                          <span className="text-[11px] font-medium leading-none text-on-surface-variant">W{row.week}</span>
                         </div>
                       );
                     })}
                   </div>
                 </div>
 
-                <div>
-                  <p className="text-label-sm font-label text-on-surface-variant mb-2">Last 6 months</p>
+                <div className="rounded-xl border border-outline-variant/70 bg-surface-container-low/70 dark:bg-surface-container/40 p-gutter-sm sm:p-gutter-md">
+                  <p className="text-label-sm font-label text-on-surface-variant mb-2.5">Last 6 months</p>
                   <div className="flex items-end gap-2 h-20">
                     {monthly.map((row, index) => {
                       const height =
-                        row.amountPaise > 0 ? Math.max(6, Math.round((row.amountPaise / monthMax) * 100)) : 0;
+                        row.amountPaise > 0 ? Math.max(8, Math.round((row.amountPaise / monthMax) * 100)) : 0;
                       const isCurrent = row.month === insights.month;
                       return (
-                        <div key={row.month} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-                          <div className="w-full flex items-end h-12">
+                        <div key={row.month} className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
+                          <div className="mx-auto w-6 sm:w-7 flex items-end h-14 rounded-t-md bg-surface-container-high/45 border-b border-outline-variant/80 overflow-hidden">
                             <motion.div
                               initial={{ height: prefersReducedMotion ? `${height}%` : 0 }}
                               animate={{ height: `${height}%` }}
                               transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.45, delay: index * 0.04, ease: EASE }}
                               className={`w-full rounded-t-md ${
-                                isCurrent ? 'bg-accent' : row.amountPaise > 0 ? 'bg-accent/40' : 'bg-surface-container-high'
+                                isCurrent
+                                  ? 'bg-accent'
+                                  : row.amountPaise > 0
+                                    ? 'bg-sage-strong/55 dark:bg-accent/45'
+                                    : 'bg-outline-variant/70'
                               }`}
                               title={`${insightsMonthLabel(row.month)}: ${formatCurrency(row.amount)}`}
                             />
                           </div>
-                          <span className="text-[10px] leading-none text-on-surface-variant truncate">
+                          <span
+                            className={`text-[11px] leading-none truncate ${
+                              isCurrent ? 'font-semibold text-on-surface' : 'font-medium text-on-surface-variant'
+                            }`}
+                          >
                             {insightsMonthShort(row.month)}
                           </span>
                         </div>
@@ -371,7 +381,7 @@ export const MemberInsights: React.FC<MemberInsightsProps> = ({
                   </div>
                 </div>
 
-                <p className="text-body-xs text-on-surface-variant">
+                <p className="text-body-xs text-on-surface-variant pt-0.5">
                   Average daily spending is based on {insights.daysElapsed} of {insights.daysInMonth}{' '}
                   {pluralize(insights.daysInMonth, 'day')} this month.
                 </p>
