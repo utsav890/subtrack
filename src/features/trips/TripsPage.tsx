@@ -267,8 +267,10 @@ export const TripsPage: React.FC = () => {
                 <PastelPanel tone={tone} className="p-gutter-md sm:p-gutter-lg shadow-card h-full">
                   <PastelDecoration tone={tone} />
                   <div className="relative flex items-center justify-between gap-2">
-                    <p className="text-label-sm font-label opacity-80">{label}</p>
-                    <Icon className="h-4 w-4 shrink-0 opacity-75" aria-hidden="true" />
+                    <p className="text-label-sm font-label opacity-90">{label}</p>
+                    <span className="w-8 h-8 rounded-lg bg-white/80 dark:bg-black/25 flex items-center justify-center shrink-0" aria-hidden="true">
+                      <Icon className="h-4 w-4" />
+                    </span>
                   </div>
                   <p className="relative text-2xl font-display money tabular-nums mt-1 break-words">{value}</p>
                 </PastelPanel>
@@ -280,7 +282,7 @@ export const TripsPage: React.FC = () => {
             <Card>
               <CardContent className="py-gutter-xl">
                 <EmptyState
-                  icon={<Luggage className="h-5 w-5 text-on-surface-variant" />}
+                  icon={<FinIllustration kind="suitcase" animated className="w-20 h-20" />}
                   title="No trips yet"
                   description="Create a trip to track shared travel costs, budgets, itinerary and settlements in one place."
                   action={

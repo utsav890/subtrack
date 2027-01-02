@@ -216,7 +216,7 @@ export const MemberDashboardPage: React.FC = () => {
 
   return (
     <>
-      <StaggerGroup respectReducedMotion className="space-y-gutter-lg sm:space-y-gutter-xl">
+      <StaggerGroup respectReducedMotion className="space-y-gutter-md sm:space-y-gutter-lg">
         {/* Header */}
         <motion.div variants={prefersReducedMotion ? undefined : sectionVariants}>
           <PageHeading
@@ -281,8 +281,7 @@ export const MemberDashboardPage: React.FC = () => {
                 />
                 <p className="mt-1 text-body-sm font-medium text-on-mint/90">{netLabel(netBalance)}</p>
                 <p className="mt-0.5 text-body-xs text-on-mint/85">
-                  This is what groups owe you minus what you owe. It is not cash in a wallet.
-                  Pending confirmations are listed separately below and are not included until confirmed.
+                  Pending confirmations are listed separately below.
                 </p>
               </div>
               <FinIllustration
@@ -296,9 +295,9 @@ export const MemberDashboardPage: React.FC = () => {
                 whileHover={prefersReducedMotion ? undefined : { y: -2 }}
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="rounded-xl bg-white/75 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
+                className="rounded-xl bg-white/85 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
               >
-                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/85">
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/90">
                   <ArrowDownLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">You are owed</span>
                 </div>
@@ -306,15 +305,15 @@ export const MemberDashboardPage: React.FC = () => {
                   value={totalOwed}
                   className="mt-1 block text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words"
                 />
-                <p className="text-body-xs text-on-mint/75 mt-0.5">From all groups</p>
+                <p className="text-body-xs text-on-mint/85 mt-0.5">From all groups</p>
               </motion.div>
               <motion.div
                 whileHover={prefersReducedMotion ? undefined : { y: -2 }}
                 whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="rounded-xl bg-white/75 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
+                className="rounded-xl bg-white/85 p-gutter-sm min-w-0 dark:bg-black/30 shadow-xs"
               >
-                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/85">
+                <div className="flex items-center gap-1.5 text-label-md font-label text-on-mint/90">
                   <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">You owe</span>
                 </div>
@@ -322,7 +321,7 @@ export const MemberDashboardPage: React.FC = () => {
                   value={totalOwe}
                   className="mt-1 block text-title-lg sm:text-headline-md font-display text-on-mint money tabular-nums break-words"
                 />
-                <p className="text-body-xs text-on-mint/75 mt-0.5">To all groups</p>
+                <p className="text-body-xs text-on-mint/85 mt-0.5">To all groups</p>
               </motion.div>
             </div>
           </PastelPanel>
@@ -397,9 +396,6 @@ export const MemberDashboardPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-                <p className="mt-auto text-body-xs text-on-peach/90">
-                  Settlement transfers are not counted as expenses.
-                </p>
               </div>
             </PastelPanel>
 
@@ -469,9 +465,6 @@ export const MemberDashboardPage: React.FC = () => {
                     </Link>
                   </div>
                 )}
-                <p className="mt-auto text-body-xs text-on-mint/90">
-                  SubTrack tracks your personal spending only. It does not hold money.
-                </p>
               </div>
             </PastelPanel>
 
@@ -487,6 +480,7 @@ export const MemberDashboardPage: React.FC = () => {
                 </div>
                 <Link
                   to="/member/subscriptions"
+                  aria-label="Manage subscriptions"
                   className="inline-flex min-h-9 items-center rounded-full bg-white/80 dark:bg-black/25 px-3 text-label-sm font-label text-on-lavender hover:bg-white dark:hover:bg-black/40 transition-colors shrink-0"
                 >
                   Manage
@@ -547,19 +541,12 @@ export const MemberDashboardPage: React.FC = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center text-center gap-2 rounded-xl bg-white/85 dark:bg-black/30 p-gutter-md border border-black/[0.04] dark:border-white/[0.06]">
-                    <FinIllustration kind="calendar" animated className="w-16 h-16" />
+                  <div className="flex items-center gap-gutter-md rounded-xl bg-white/85 dark:bg-black/30 p-gutter-md border border-black/[0.04] dark:border-white/[0.06]">
+                    <FinIllustration kind="calendar" animated className="w-14 h-14 shrink-0" />
                     <div className="min-w-0">
                       <p className="text-body-md font-medium text-on-lavender">No upcoming renewals</p>
-                      <p className="text-body-sm text-on-lavender/90">Nothing is due in the next 30 days.</p>
+                      <p className="text-body-sm text-on-lavender/90">Nothing due in the next 30 days.</p>
                     </div>
-                    <Link
-                      to="/member/subscriptions"
-                      className="inline-flex items-center justify-center gap-1.5 min-h-11 sm:min-h-9 rounded-md border border-black/10 bg-white/70 px-gutter-md text-label-md font-label text-on-lavender transition-colors hover:bg-white dark:border-white/10 dark:bg-black/30 dark:hover:bg-black/40"
-                    >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      Manage subscriptions
-                    </Link>
                   </div>
                 )}
               </div>
@@ -650,7 +637,7 @@ export const MemberDashboardPage: React.FC = () => {
                                   </span>
                                 )}
                                 <span
-                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-label-sm font-label ${settlementStatusPill[status.tone]}`}
+                                  className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-label-sm font-label ${settlementStatusPill[status.tone]}`}
                                 >
                                   {status.label}
                                 </span>

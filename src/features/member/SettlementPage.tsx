@@ -12,7 +12,7 @@ import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { StateBanner } from '../../components/ui/StateBanner';
 import { NettedBreakdown } from '../../components/ui/NettedBreakdown';
-import { PastelPanel } from '../../components/finance/FinUI';
+import { PastelDecoration, PastelPanel } from '../../components/finance/FinUI';
 import { FinIllustration } from '../../components/illustrations/FinIllustrations';
 import { NettedSettlementConfirmDialog, type NettedSettlementConfirmPayload } from '../../components/ui/NettedSettlementConfirmDialog';
 import { formatCurrency, formatRelativeDate } from '../../utils/format';
@@ -409,25 +409,34 @@ export const SettlementPage: React.FC = () => {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-        <PastelPanel tone="peach" className="p-gutter-lg text-center shadow-card">
-          <p className="text-label-md font-label text-on-peach/75">You Owe</p>
-          <p className="text-2xl font-display text-on-peach money tabular-nums mt-1">
-            {formatCurrency(youOwe)}
-          </p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm sm:gap-gutter-md">
+        <PastelPanel tone="peach" className="p-gutter-md sm:p-gutter-lg text-center shadow-card">
+          <PastelDecoration tone="peach" />
+          <div className="relative flex flex-col items-center">
+            <p className="text-label-md font-label text-on-peach/90">You Owe</p>
+            <p className="text-2xl font-display text-on-peach money tabular-nums mt-1">
+              {formatCurrency(youOwe)}
+            </p>
+          </div>
         </PastelPanel>
-        <PastelPanel tone="mint" className="p-gutter-lg text-center shadow-card">
-          <p className="text-label-md font-label text-on-mint/75">You’re Owed</p>
-          <p className="text-2xl font-display text-on-mint money tabular-nums mt-1">
-            {formatCurrency(youAreOwed)}
-          </p>
+        <PastelPanel tone="mint" className="p-gutter-md sm:p-gutter-lg text-center shadow-card">
+          <PastelDecoration tone="mint" />
+          <div className="relative flex flex-col items-center">
+            <p className="text-label-md font-label text-on-mint/90">You’re Owed</p>
+            <p className="text-2xl font-display text-on-mint money tabular-nums mt-1">
+              {formatCurrency(youAreOwed)}
+            </p>
+          </div>
         </PastelPanel>
-        <PastelPanel tone="sky" className="p-gutter-lg text-center shadow-card flex flex-col items-center justify-center">
-          <FinIllustration kind="handshake" className="w-12 h-12 mb-1" />
-          <p className="text-label-md font-label text-on-sky/75">Pending Count</p>
-          <p className="text-2xl font-display text-on-sky money tabular-nums mt-1">
-            {pendingSettlements.length}
-          </p>
+        <PastelPanel tone="sky" className="col-span-2 sm:col-span-1 p-gutter-md sm:p-gutter-lg text-center shadow-card flex flex-col items-center justify-center">
+          <PastelDecoration tone="sky" />
+          <div className="relative flex flex-col items-center">
+            <FinIllustration kind="handshake" className="w-11 h-11 mb-1" />
+            <p className="text-label-md font-label text-on-sky/90">Pending Count</p>
+            <p className="text-2xl font-display text-on-sky money tabular-nums mt-0.5">
+              {pendingSettlements.length}
+            </p>
+          </div>
         </PastelPanel>
       </div>
 
@@ -438,7 +447,7 @@ export const SettlementPage: React.FC = () => {
               <span className="text-title-md font-title text-on-surface">
                 Open Settlements
               </span>
-              <span className="text-body-sm text-warning font-medium">
+              <span className="inline-flex items-center rounded-full bg-warning-container px-2.5 py-0.5 text-label-sm font-label text-on-warning-container shrink-0">
                 {pendingSettlements.length} open
               </span>
             </div>

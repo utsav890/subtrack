@@ -249,13 +249,13 @@ export const SubscriptionsPage: React.FC = () => {
             <div className="relative flex items-center justify-between gap-gutter-md">
               <div className="min-w-0 flex-1 grid grid-cols-2 gap-gutter-md">
                 <div className="min-w-0">
-                  <p className="text-label-sm font-label text-on-lavender/75">Active subscriptions</p>
+                  <p className="text-label-sm font-label text-on-lavender/90">Active subscriptions</p>
                   <p className="text-headline-lg font-display text-on-lavender money tabular-nums mt-1">
                     {activeSubscriptions.length}
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1 text-label-sm font-label text-on-lavender/75">
+                  <p className="flex items-center gap-1 text-label-sm font-label text-on-lavender/90">
                     <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
                     Next renewal
                   </p>
@@ -270,7 +270,7 @@ export const SubscriptionsPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <FinIllustration kind="calendar" animated className="hidden sm:block w-20 h-20 shrink-0" />
+              <FinIllustration kind="calendar" animated className="w-16 h-16 sm:w-20 sm:h-20 shrink-0" />
             </div>
           </PastelPanel>
 
